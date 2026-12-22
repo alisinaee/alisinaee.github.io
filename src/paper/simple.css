@@ -78,6 +78,16 @@ a {
 a:hover {
   text-decoration-color: currentColor;
 }
+/* Numbers, places and packages: that they lead somewhere shows under the pointer. */
+:is(.installs, .status, .skills, .facts, .entry-job, .entry-when) a {
+  text-decoration-color: transparent;
+}
+:is(.installs, .status, .skills, .facts, .entry-job, .entry-when) a:hover {
+  text-decoration-color: currentColor;
+}
+.installs a {
+  display: block;
+}
 :focus-visible {
   outline: 2px solid var(--full);
   outline-offset: 3px;
@@ -328,7 +338,7 @@ h2 {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 20px 12px;
+  gap: 20px 8px;
   margin-top: 32px;
 }
 .installs strong {
@@ -515,6 +525,12 @@ strong {
     grid-column: 1 / -1;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 15em), 1fr));
     gap: 2px 28px;
+  }
+}
+@media (min-width: 861px) and (max-width: 1270px) {
+  .installs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
   }
 }
 @media (max-width: 860px) {

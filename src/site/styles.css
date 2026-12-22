@@ -8,6 +8,13 @@
   --display-k: 1.058;
   --display-space: -0.03em;
   --head-ink: #fff;
+  --title: 'Lane Google';
+  --title-w: 500;
+  --title-k: 1.045;
+  --title-space: -0.02em;
+  --title-ink: #fff;
+  --word-k: 1;
+  --word-w: 480;
   --letters: 'Lane Mona';
   --letters-w: 460;
   --text: 1;
@@ -106,16 +113,21 @@ button {
 a {
   color: inherit;
 }
-h1,
-h2,
-h3,
-.headline,
-.words,
-.ways-label {
+h1 {
   font-family: var(--display), 'Lane Mona', sans-serif;
   font-weight: var(--display-w);
   letter-spacing: var(--display-space);
   color: var(--head-ink);
+}
+/* The titles in the boxes are calm: not much larger than the text, and not much bolder. */
+h2,
+h3,
+.headline,
+.ways-label {
+  font-family: var(--title), 'Lane Mona', sans-serif;
+  font-weight: var(--title-w);
+  letter-spacing: var(--title-space);
+  color: var(--title-ink);
 }
 .hero,
 .section,
@@ -227,6 +239,9 @@ svg[class*='ic-'] {
 .gl.is-ready #stage {
   opacity: 1;
 }
+#stage.is-link {
+  cursor: pointer;
+}
 .no-gl #stage {
   display: none;
 }
@@ -299,7 +314,7 @@ html:not(.is-ready) .menu {
 }
 
 .facts dt,
-.stack h4,
+:is(.stack, .uses) h4,
 .stores :is(h3, h4) {
   display: flex;
   align-items: center;
@@ -315,6 +330,65 @@ html:not(.is-ready) .menu {
   font-weight: var(--w-bold);
   line-height: 1.4;
   text-wrap: balance;
+}
+
+/* A part that leads somewhere lights up under the pointer or the finger. */
+.tap {
+  border-radius: 14px;
+  text-decoration: none;
+  transition: background 0.2s ease;
+}
+.tap:active {
+  background: rgb(255 255 255 / 0.16);
+}
+/* Where it leads: along to another part, or up and away to another site. */
+.tap :is(.i-go, .i-out) {
+  width: 1em;
+  height: 1em;
+  opacity: 0.6;
+  transition:
+    transform 0.4s var(--spring),
+    opacity 0.2s ease;
+}
+/* Links in a text have a thin line, and the whole line of a fact can be pressed. */
+:is(.prose, .points, .facts, .stack, .detail-head, .brief, .hero-skills, .role, .intro, .status, h1) a {
+  text-decoration: none;
+  text-underline-offset: 0.2em;
+}
+:is(.prose, .points) a {
+  text-decoration: underline 1px rgb(255 255 255 / 0.45);
+}
+:is(.facts > div, .brief > div, .chain li, .status, .role) {
+  position: relative;
+}
+:is(.facts, .brief, .status) a::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+.chain a {
+  position: relative;
+}
+.chain a::after {
+  content: '';
+  position: absolute;
+  inset: -0.35em -0.4em;
+}
+@media (hover: hover) {
+  .tap:hover {
+    background: rgb(255 255 255 / 0.11);
+  }
+  .tap:hover .i-go {
+    opacity: 1;
+    transform: translateX(3px);
+  }
+  .tap:hover .i-out {
+    opacity: 1;
+    transform: translate(2px, -2px);
+  }
+  :is(.prose, .points, .facts, .stack, .detail-head, .brief, .hero-skills, .role, .intro, .status) a:hover {
+    text-decoration: underline 1px currentColor;
+  }
 }
 
 .links {
@@ -394,6 +468,9 @@ html:not(.is-ready) .menu {
   align-items: center;
   gap: clamp(16px, 4cqi, 34px);
 }
+.photo-link {
+  display: contents;
+}
 .photo {
   flex: none;
   width: calc(clamp(84px, 22cqi, 176px) * var(--grow));
@@ -456,6 +533,11 @@ html:not(.is-ready) .menu {
   margin-top: 12px;
   padding-top: 12px;
   border-top: 1px solid var(--line);
+}
+.installs .tap {
+  display: block;
+  margin: -6px -8px;
+  padding: 6px 8px;
 }
 .installs strong {
   display: block;
@@ -717,19 +799,19 @@ html:not(.is-ready) .menu {
   margin-bottom: calc(var(--u) * 1.375);
 }
 .pane-head h2 {
-  font-size: calc(clamp(2.25rem, 11cqi, 4rem) * var(--display-k) * var(--grow));
-  line-height: 1;
+  font-size: calc(clamp(1.5rem, 5.6cqi, 1.875rem) * var(--title-k) * var(--grow));
+  line-height: 1.1;
 }
 .head-title {
   display: inline-flex;
   align-items: center;
-  gap: 0.34em;
+  gap: 0.4em;
 }
 .head-title svg {
-  width: 0.78em;
-  height: 0.78em;
+  width: 0.92em;
+  height: 0.92em;
   /* its drawing starts where the text below starts */
-  margin-left: -0.1em;
+  margin-left: -0.12em;
 }
 .pane-head p {
   margin-top: 6px;
@@ -738,16 +820,24 @@ html:not(.is-ready) .menu {
   text-wrap: balance;
 }
 .lead {
-  font-size: calc(clamp(1.75rem, 6cqi, 2.75rem) * var(--display-k) * var(--grow));
-  line-height: 1.05;
+  font-size: calc(clamp(1.3125rem, 3.8cqi, 1.625rem) * var(--title-k) * var(--grow));
+  line-height: 1.15;
 }
 
 .services {
   margin-top: calc(var(--u) * 0.625);
 }
 .services li {
-  padding: calc(var(--u) * 1.0625) 0;
+  padding: calc(var(--u) * 0.375) 0;
   border-bottom: 1px solid var(--line);
+}
+.services .tap {
+  display: block;
+  margin: 0 calc(var(--u) * -0.75);
+  padding: calc(var(--u) * 0.6875) calc(var(--u) * 0.75);
+}
+.services .i-go {
+  margin-left: auto;
 }
 .services h4 {
   display: flex;
@@ -797,6 +887,13 @@ html:not(.is-ready) .menu {
   transition:
     background 0.2s ease,
     color 0.2s ease;
+}
+.filter[hidden] {
+  display: none;
+}
+.filter[data-filter='only'] > :last-child {
+  margin-right: -0.2em;
+  opacity: 0.7;
 }
 .filter svg {
   width: 1.08em;
@@ -951,7 +1048,7 @@ html:not(.is-ready) .menu {
 @container (max-width: 330px) {
   .row-meta,
   .filter svg,
-  .stores .i-out,
+  .stores :is(.i-out, .i-go),
   .ways .i-out {
     display: none;
   }
@@ -1008,17 +1105,16 @@ html:not(.is-ready) .menu {
   line-height: 1.35;
   color: var(--ink-2);
 }
-.stores .i-out {
+.stores :is(.i-out, .i-go) {
   width: 1.05em;
   height: 1.05em;
   margin-left: 2px;
   vertical-align: -0.12em;
-  transition: transform 0.4s var(--spring);
 }
-@media (hover: hover) {
-  .stores a:hover .i-out {
-    transform: translate(2px, -2px);
-  }
+.stores .tap,
+.uses .tap {
+  margin-inline: -0.5em;
+  padding-inline: 0.5em;
 }
 .pane-main .stores {
   margin-top: calc(var(--u) * 1.5);
@@ -1051,19 +1147,21 @@ html:not(.is-ready) .menu {
   gap: 1.125em;
 }
 .detail-icon {
-  width: calc(clamp(64px, 11cqi, 104px) * var(--grow));
+  width: calc(clamp(56px, 9cqi, 76px) * var(--grow));
   height: auto;
   aspect-ratio: 1;
   border-radius: 24%;
   font-size: 1.6em;
 }
 .detail-head h3 {
-  font-size: calc(clamp(1.875rem, 6.4cqi, 3.75rem) * var(--display-k) * var(--grow));
-  line-height: 1;
+  font-size: calc(clamp(1.4375rem, 3.7cqi, 1.875rem) * var(--title-k) * var(--grow));
+  line-height: 1.1;
+  text-wrap: balance;
 }
 .detail-head p {
-  margin-top: 0.45em;
-  font-weight: var(--w-bold);
+  margin-top: 0.3em;
+  font-weight: var(--w-mid);
+  color: var(--ink-2);
 }
 .detail-head p .i-star {
   margin: 0 0.2em 0 0.5em;
@@ -1111,9 +1209,103 @@ html:not(.is-ready) .menu {
   height: 0.3em;
   margin: 0 0.56em;
 }
+/* the skills of a group: one on each line, in as many columns as there is room for */
 .words {
-  font-size: calc(clamp(1.5rem, 5.2cqi, 3rem) * var(--display-k) * var(--fit, 1));
-  line-height: 1.32;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.25em), 1fr));
+  column-gap: 1.75em;
+  font-size: calc(var(--u) * 1.125 * var(--word-k));
+  font-weight: var(--word-w);
+  line-height: 1.25;
+}
+.words.is-few {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16em), 1fr));
+}
+.words li {
+  display: grid;
+  border-bottom: 1px solid var(--line);
+}
+.words li > * {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  min-height: max(40px, 2.5em);
+  margin: 3px 0;
+  overflow-wrap: anywhere;
+}
+.words li > * > span {
+  text-wrap: balance;
+}
+@container (min-width: 660px) {
+  .detail.is-on > .words {
+    flex: 1;
+    grid-auto-rows: minmax(min-content, 4em);
+    align-content: start;
+  }
+  /* Few of them leave their room to the work below. */
+  .detail.is-on > .words.is-few {
+    flex: none;
+  }
+}
+@container (max-width: 420px) {
+  .words {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 1.25em;
+    font-size: calc(var(--u) * var(--word-k));
+  }
+  .words.is-few {
+    grid-template-columns: 1fr;
+  }
+}
+.words li > .tap {
+  margin-inline: -0.6em;
+  padding-inline: 0.6em;
+}
+.words small {
+  font-size: calc(0.8em * var(--note-k));
+  font-weight: var(--letters-w);
+  color: var(--ink-2);
+}
+.words :is(small, a > span + svg) {
+  margin-left: auto;
+}
+/* the work that a group of skills was used in */
+.uses ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5em), 1fr));
+  gap: 4px 14px;
+  margin-top: 0.5em;
+}
+.uses a {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  min-height: 3.25em;
+}
+.uses-icon {
+  flex: none;
+  width: 2.25em;
+  height: 2.25em;
+  border-radius: 27%;
+  object-fit: cover;
+}
+.uses a > span:last-child {
+  min-width: 0;
+}
+.uses strong {
+  display: block;
+  font-weight: var(--w-bold);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.uses span span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: calc(var(--u) * 0.8125 * var(--note-k));
+  line-height: 1.35;
+  color: var(--ink-2);
 }
 /* Wide: the story in large type, what it did in two columns below, the rest at the bottom. */
 @container (min-width: 660px) {
@@ -1122,9 +1314,33 @@ html:not(.is-ready) .menu {
     flex-direction: column;
     min-height: 100%;
   }
-  .detail > :is(.facts, .stores) {
+  .detail > :is(.facts, .stores, .uses) {
     padding-top: calc(var(--u) * 1.125);
     border-top: 1px solid var(--line);
+  }
+  .detail > .uses {
+    margin-top: auto;
+  }
+  .detail > :has(+ .uses) {
+    margin-bottom: calc(var(--u) * 1.375);
+  }
+  .detail > .is-few + .uses {
+    margin-top: 0;
+    padding-top: calc(var(--u) * 1.375);
+    border-top: 0;
+  }
+  .is-few + .uses ul {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16em), 1fr));
+    gap: 8px 1.75em;
+    margin-top: 0.9em;
+    font-size: calc(var(--u) * 1.125);
+  }
+  .is-few + .uses a {
+    min-height: 3.75em;
+  }
+  .is-few + .uses .uses-icon {
+    width: 2.75em;
+    height: 2.75em;
   }
   .detail > .facts + .stores {
     margin-top: calc(var(--u) * 1.125);
@@ -1161,10 +1377,10 @@ html:not(.is-ready) .menu {
 
 /* contact */
 .headline {
-  font-size: calc(clamp(1.75rem, 8.4cqi, 4.5rem) * var(--display-k) * var(--grow));
-  line-height: 1.05;
+  font-size: calc(clamp(1.375rem, 4.6cqi, 1.875rem) * var(--title-k) * var(--grow));
+  line-height: 1.22;
   text-wrap: balance;
-  margin-bottom: 0.45em;
+  margin-bottom: 0.6em;
 }
 .mail {
   display: grid;
@@ -1210,8 +1426,8 @@ html:not(.is-ready) .menu {
 }
 .ways-label {
   align-self: end;
-  font-size: calc(var(--u) * 1.5 * var(--display-k));
-  line-height: 1.05;
+  font-size: calc(var(--u) * 1.1875 * var(--title-k));
+  line-height: 1.15;
 }
 .ways-note {
   grid-area: 2 / 2;
@@ -1290,7 +1506,7 @@ html:not(.is-ready) .menu {
   }
   .ways-label {
     grid-area: 2 / 1 / auto / -1;
-    font-size: min(clamp(1.5rem, 6.4cqi, 2.75rem) * var(--display-k) * var(--fit, 1), max(1.5rem, 5.4dvh));
+    font-size: calc(clamp(1.25rem, 3.6cqi, 1.5rem) * var(--title-k) * var(--grow));
     transition: transform 0.5s var(--spring);
   }
   /* An email address of the usual length stays on one line. */
@@ -1315,6 +1531,7 @@ html:not(.is-ready) .menu {
 
 .dock {
   position: fixed;
+  z-index: 2;
   left: 0;
   right: 0;
   top: var(--dock-gap);

@@ -217,9 +217,11 @@ export class StripCache {
     const start = cap * (once ? GAP : gap / 2);
     let x = start;
     const starts: [number, number][] = [];
+    const spans: Strip['spans'] = [];
     const air = (cap * type.icon * AIR) / (ICON - AIR * 2);
     items.forEach((item, i) => {
       if (layers[i] >= 0) starts.push([(x - air) / total, layers[i]]);
+      spans.push([x / total, (x + cap * lead[i] + widths[i]) / total]);
       x += cap * lead[i];
       ctx.fillText(itemText(item), x, middle + cap / 2);
       x += widths[i];
@@ -235,7 +237,7 @@ export class StripCache {
           box: [size / total, (middle - size / 2) / h, size / h],
         }
       : null;
-    return { canvas, icons, mid: (start + (widths[0] + cap * lead[0]) / 2) / total };
+    return { canvas, icons, spans, mid: (start + (widths[0] + cap * lead[0]) / 2) / total };
   }
 
   /** Separator: an app-icon shape that stands upright on screen while the lane is tilted. */

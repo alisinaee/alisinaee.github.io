@@ -2,14 +2,9 @@
 // browser (live preview in the admin panel). Every value is escaped here.
 import { logo, logoOf, logoSheet } from './logos.js';
 import { fontFile, lookCss } from './look.js';
+import { factLink, linksOf, mapLink, SECTIONS, slug, slugs, storeLink, workItems } from './links.js';
 
-export const SECTIONS = /** @type {const} */ (['about', 'skills', 'experience', 'contact']);
-
-/** Experience jobs and open-source projects together, in one list. @param {any} c */
-export const workItems = (c) => [
-  ...(c.experience ?? []).map((/** @type {any} */ x) => ({ ...x, kind: 'experience' })),
-  ...(c.projects ?? []).map((/** @type {any} */ x) => ({ ...x, kind: 'project' })),
-];
+export { SECTIONS, slug, slugs, workItems };
 
 /** @param {unknown} v */
 export const esc = (v) =>
@@ -19,7 +14,7 @@ export const esc = (v) =>
 export const safeUrl = (v) => {
   const url = String(v ?? '').trim();
   if (/^(https?:\/\/|mailto:|tel:)/i.test(url)) return url;
-  if (/^\/(?!\/)/.test(url)) return url;
+  if (/^\/(?!\/)/.test(url) || /^#[\p{L}\p{N}-]+$/u.test(url)) return url;
   return '';
 };
 
@@ -33,27 +28,6 @@ export const whole = (v) => esc(v).replace(/[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)+/gu,
 
 /** Escaped text that breaks behind the @ of an email address, when it has to break at all. @param {unknown} v */
 export const soft = (v) => esc(v).replace(/(?<=[^\s])@(?=[^\s])/, '@<wbr>');
-
-/** @param {string} name */
-export const slug = (name) =>
-  String(name ?? '')
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[^\p{L}\p{N}]+/gu, '-')
-    .replace(/^-+|-+$/g, '') || 'item';
-
-/** One address for every entry of a list; a second "Freelance" becomes "freelance-2". @param {{ name: string }[]} items @returns {string[]} */
-export const slugs = (items) => {
-  /** @type {Set<string>} */
-  const used = new Set();
-  return (items ?? []).map((x) => {
-    const base = slug(x.name);
-    let s = base;
-    for (let n = 2; used.has(s); n++) s = `${base}-${n}`;
-    used.add(s);
-    return s;
-  });
-};
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -81,11 +55,40 @@ const years = (x) => {
   return !a ? '' : a === b ? a : `${a} to ${b}`;
 };
 
-export const paragraphs = (/** @type {string} */ text) =>
+/** Opens a site of somebody else in a tab of its own. @param {string} href */
+const away = (href) => (/^https?:/i.test(href) ? ' target="_blank" rel="noopener"' : '');
+/** Puts a link around markup, when there is somewhere to go. @param {string} url @param {string} body @param {string} [cls] */
+export const to = (url, body, cls = '') => {
+  const href = safeUrl(url);
+  return href ? `<a${cls ? ` class="${cls}"` : ''} href="${esc(href)}"${away(href)}>${body}</a>` : body;
+};
+
+/**
+ * Escapes text and links the names in it to their pages, each page once.
+ * @param {{ name: string, url: string }[]} names the longest first
+ * @param {string} [here] the page that the text is on
+ */
+export const linker = (names, here = '') => {
+  const used = new Set([here]);
+  /** @param {string} text @returns {string} */
+  const run = (text) => {
+    for (const { name, url } of names) {
+      if (used.has(url)) continue;
+      const at = text.search(new RegExp(`(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u'));
+      if (at < 0) continue;
+      used.add(url);
+      return run(text.slice(0, at)) + to(url, esc(name)) + run(text.slice(at + name.length));
+    }
+    return esc(text);
+  };
+  return run;
+};
+
+export const paragraphs = (/** @type {string} */ text, /** @type {(text: string) => string} */ write = esc) =>
   String(text ?? '')
     .split(/\n{2,}/)
     .filter((p) => p.trim())
-    .map((p) => `<p>${esc(p.trim())}</p>`)
+    .map((p) => `<p>${write(p.trim())}</p>`)
     .join('');
 
 const svg = (d, cls = '') => `<svg${cls ? ` class="${cls}"` : ''} viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -95,6 +98,8 @@ export const icon = {
   out: svg('<path d="M8 16 16.5 7.5M9 7h8v8"/>', 'i-out'),
   back: svg('<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>'),
   next: svg('<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>', 'i-next'),
+  go: svg('<path d="M5 12h13.500M13 6.500l5.500 5.500-5.500 5.500"/>', 'i-go'),
+  close: svg('<path d="m7 7 10 10M17 7 7 17"/>'),
   simple: svg('<path d="M5 6.500h14M5 12h14M5 17.500h8.500"/>'),
   sun: svg('<circle cx="12" cy="12" r="3.800"/><path d="M12 3.200v1.800M12 19v1.800M3.200 12H5M19 12h1.800M5.800 5.800 7 7M17 17l1.200 1.200M18.200 5.800 17 7M7 17l-1.200 1.200"/>', 'i-sun'),
   moon: svg('<path d="M19.500 14.200A8 8 0 0 1 9.800 4.500a8 8 0 1 0 9.700 9.700Z"/>', 'i-moon'),
@@ -195,6 +200,8 @@ export const marketTotals = (c) => {
   return { total, stores };
 };
 export const normUrl = (/** @type {unknown} */ u) => String(u ?? '').trim().replace(/\/+$/, '').toLowerCase();
+/** Says where a link leads: up and away to another site, or along to another part of this one. @param {string} url */
+const arrow = (url) => (/^https?:/i.test(url) ? icon.out : icon.go);
 /** Where an app can be found: the mark of each store, its number of installs and its name. @param {any[]} items @param {number} total @param {string} [tag] */
 const stores = (items, total, tag = 'h4') => {
   if (!items?.length) return '';
@@ -202,8 +209,8 @@ const stores = (items, total, tag = 'h4') => {
         <ul>${items
           .map((m) => {
             const href = safeUrl(m.url);
-            const body = `${logo(logoOf(m.store, m.url) || 'store')}<span><strong>${esc(m.downloads || 'Live')}</strong><span>${esc(m.store)}${href ? icon.out : ''}</span></span>`;
-            return `<li>${href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${body}</a>` : `<div>${body}</div>`}</li>`;
+            const body = `${logo(logoOf(m.store, m.url) || 'store')}<span><strong>${esc(m.downloads || 'Live')}</strong><span>${esc(m.store)}${href ? arrow(href) : ''}</span></span>`;
+            return `<li>${href ? to(href, body, 'tap') : `<div>${body}</div>`}</li>`;
           })
           .join('')}</ul></div>`;
 };
@@ -233,18 +240,18 @@ export const picture = (src, name, cls, size) => {
 export const link = (url, label, cls = 'link', lead = '') => {
   const href = safeUrl(url);
   if (!href) return '';
-  const out = /^https?:/i.test(href) || /\.pdf$/i.test(href);
-  return `<a class="${cls}" href="${esc(href)}"${out ? ' target="_blank" rel="noopener"' : ''}>${lead}${esc(label)}${/^https?:/i.test(href) ? icon.out : ''}</a>`;
+  return `<a class="${cls}" href="${esc(href)}"${/\.pdf$/i.test(href) ? ' target="_blank" rel="noopener"' : away(href)}>${lead}${esc(label)}${/^https?:/i.test(href) ? icon.out : ''}</a>`;
 };
 
-/** @param {any} c @param {boolean} first */
+/** The first box. Its photo and its sentence lead to the same page as the name, so the keyboard passes them. @param {any} c @param {boolean} first */
 const hero = (c, first) => {
   const p = c.profile;
   const photo = safeUrl(p.photo);
+  const links = linksOf(c);
   const job = (c.experience ?? []).find((/** @type {any} */ x) => x.start && !x.end);
   const rows = [
-    ...(job ? [{ label: 'Now', value: [job.name, brief(job.company)].filter(Boolean).join(' at ') }] : []),
-    ...(c.about.facts ?? []).slice(0, 5),
+    ...(job ? [{ label: 'Now', value: [job.name, brief(job.company)].filter(Boolean).join(' at '), url: links.entry(job.name) }] : []),
+    ...(c.about.facts ?? []).slice(0, 5).map((/** @type {any} */ f) => ({ ...f, url: factLink(f.label, f.value) || '/about' })),
   ];
   const ways = [
     ...(c.contact.email ? [{ label: 'Email', url: `mailto:${c.contact.email}` }] : []),
@@ -252,23 +259,23 @@ const hero = (c, first) => {
   ];
   const installs = marketTotals(c);
   const numbers = [
-    { value: installs.total, name: 'installs', pic: icon.download },
-    ...installs.stores.filter((x) => x.total > 0).map((x) => ({ value: x.total, name: x.store, pic: logo(logoOf(x.store) || 'store') })),
+    { value: installs.total, name: 'installs', pic: icon.download, url: '/experience' },
+    ...installs.stores.filter((x) => x.total > 0).map((x) => ({ value: x.total, name: x.store, pic: logo(logoOf(x.store) || 'store'), url: storeLink(x.store) })),
   ];
   return `<section class="hero${first ? ' is-first' : ''}" id="home" data-scene="home" aria-labelledby="hero-name">
   <div class="hero-in">
     <div class="who">
-      ${photo ? `<img class="photo" src="${esc(photo)}" alt="Portrait of ${esc(p.name)}" width="176" height="176" fetchpriority="high" draggable="false">` : ''}
+      ${photo ? `<a class="photo-link" href="/about" tabindex="-1"><img class="photo" src="${esc(photo)}" alt="Portrait of ${esc(p.name)}" width="176" height="176" fetchpriority="high" draggable="false"></a>` : ''}
       <div>
-        <h1 id="hero-name">${esc(p.name)}</h1>
-        <p class="role">${whole(p.role)}${p.role2 ? `<br>${whole(p.role2)}` : ''}</p>
+        <h1 id="hero-name">${to('/about', esc(p.name))}</h1>
+        <p class="role">${to('/experience', whole(p.role))}${p.role2 ? `<br>${to(links.group(p.role2) || '/experience', whole(p.role2))}` : ''}</p>
       </div>
     </div>
-    ${p.intro ? `<p class="intro">${whole(p.intro)}</p>` : ''}
-    <dl class="brief">${rows.map((f) => `<div><dt>${factIcon(f.label)}<span>${esc(f.label)}</span></dt><dd>${whole(f.value)}</dd></div>`).join('')}</dl>
-    ${installs.total > 0 ? `<ul class="installs" aria-label="Installs by app store">${numbers.map((n) => `<li><strong>${esc(formatDownloads(n.value))}</strong><span>${n.pic}${esc(n.name)}</span></li>`).join('')}</ul>` : ''}
-    <ul class="hero-skills chain" aria-label="Main skills">${(p.skills ?? []).map((/** @type {string} */ s) => `<li>${esc(s)}</li>`).join('')}</ul>
-    <div class="reach">${p.status ? `<p class="status">${esc(p.status)}</p>` : ''}<p class="links">${ways.map((w) => link(w.url, w.label, 'link', mark(w.label, w.url))).join('')}</p></div>
+    ${p.intro ? `<p class="intro"><a href="/about" tabindex="-1">${whole(p.intro)}</a></p>` : ''}
+    <dl class="brief">${rows.map((f) => `<div><dt>${factIcon(f.label)}<span>${esc(f.label)}</span></dt><dd>${to(f.url, whole(f.value))}</dd></div>`).join('')}</dl>
+    ${installs.total > 0 ? `<ul class="installs" aria-label="Installs by app store">${numbers.map((n) => `<li>${to(n.url, `<strong>${esc(formatDownloads(n.value))}</strong><span>${n.pic}${esc(n.name)}</span>`, 'tap')}</li>`).join('')}</ul>` : ''}
+    <ul class="hero-skills chain" aria-label="Main skills">${(p.skills ?? []).map((/** @type {string} */ s) => `<li>${to(links.group(s) || '/skills', esc(s))}</li>`).join('')}</ul>
+    <div class="reach">${p.status ? `<p class="status">${to('/contact', esc(p.status))}</p>` : ''}<p class="links">${ways.map((w) => link(w.url, w.label, 'link', mark(w.label, w.url))).join('')}</p></div>
   </div>
 </section>`;
 };
@@ -295,13 +302,19 @@ const section = (id, title, main, detail, o = {}) => `<section class="section${o
 /** @param {any} c */
 const about = (c) => {
   const a = c.about;
+  const links = linksOf(c);
   const installs = marketTotals(c);
-  const byStore = installs.stores.map((x) => ({ store: x.store, downloads: x.total > 0 ? formatDownloads(x.total) : `${x.apps} ${x.apps === 1 ? 'app' : 'apps'}` }));
-  const main = `<div class="prose">${paragraphs(a.summary)}</div>
-      ${facts((a.facts ?? []).map((/** @type {any} */ f) => [f.label, f.value]))}
+  const byStore = installs.stores.map((x) => ({ store: x.store, url: storeLink(x.store), downloads: x.total > 0 ? formatDownloads(x.total) : `${x.apps} ${x.apps === 1 ? 'app' : 'apps'}` }));
+  const main = `<div class="prose">${paragraphs(a.summary, linker(links.names))}</div>
+      ${facts((a.facts ?? []).map((/** @type {any} */ f) => [f.label, f.value, factLink(f.label, f.value)]))}
       ${stores(byStore, installs.total, 'h3')}`;
   const detail = `<h3 class="lead">${esc(a.servicesTitle)}</h3>
-      <ul class="services">${(a.services ?? []).map((/** @type {any} */ s) => `<li><h4>${inlineIcon(serviceIcon(s.title))}<span>${esc(s.title)}</span></h4><p>${esc(s.text)}</p></li>`).join('')}</ul>`;
+      <ul class="services">${(a.services ?? [])
+        .map((/** @type {any} */ s) => {
+          const url = links.topic(`${s.title}, ${s.text}`) || '/contact';
+          return `<li>${to(url, `<h4>${inlineIcon(serviceIcon(s.title))}<span>${esc(s.title)}</span>${icon.go}</h4><p>${esc(s.text)}</p>`, 'tap')}</li>`;
+        })
+        .join('')}</ul>`;
   return section('about', c.menu.about, main, detail, { glyph: icon.about });
 };
 
@@ -323,11 +336,11 @@ const articles = (id, items, body) =>
     .map((key, i) => `<article class="detail${i === 0 ? ' is-on' : ''}" id="${id}-${esc(key)}" data-detail="${esc(key)}">${body(items[i])}</article>`)
     .join('');
 
-export const points = (/** @type {string[]} */ v) => (v?.length ? `<ul class="points">${v.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '');
-/** @param {[string, string][]} rows */
+export const points = (/** @type {string[]} */ v, /** @type {(text: string) => string} */ write = esc) => (v?.length ? `<ul class="points">${v.map((t) => `<li>${write(t)}</li>`).join('')}</ul>` : '');
+/** A name, a value, and where it leads. @param {string[][]} rows */
 const facts = (rows) => {
   const full = rows.filter(([, v]) => v);
-  return full.length ? `<dl class="facts">${full.map(([k, v]) => `<div><dt>${factIcon(k)}<span>${esc(k)}</span></dt><dd>${whole(v)}</dd></div>`).join('')}</dl>` : '';
+  return full.length ? `<dl class="facts">${full.map(([k, v, url = '']) => `<div><dt>${factIcon(k)}<span>${esc(k)}</span></dt><dd>${to(url, whole(v))}</dd></div>`).join('')}</dl>` : '';
 };
 /** Where else an entry can be found. Its stores have links of their own. @param {any} x */
 export const moreLinks = (x) => {
@@ -336,43 +349,57 @@ export const moreLinks = (x) => {
 };
 /** What the main link of a project says. @param {string} url */
 export const projectLink = (url) => (/github\.com/i.test(url) ? 'View on GitHub' : /pub\.dev/i.test(url) ? 'View on pub.dev' : 'Open project');
-/** The end of an entry: what it is made with, and where to find it. @param {string[]} stack @param {string} ways */
-const foot = (stack, ways) =>
+/** The end of an entry: what it is made with, and where to find it. @param {string[]} stack @param {string} ways @param {(word: string) => string} group where a skill is */
+const foot = (stack, ways, group) =>
   stack?.length || ways
-    ? `<div class="detail-foot">${stack?.length ? `<div class="stack"><h4>${icon.code}<span>Made with</span></h4><ul class="chain">${stack.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>` : ''}${ways ? `<p class="links">${ways}</p>` : ''}</div>`
+    ? `<div class="detail-foot">${stack?.length ? `<div class="stack"><h4>${icon.code}<span>Made with</span></h4><ul class="chain">${stack.map((s) => `<li>${to(group(s), esc(s))}</li>`).join('')}</ul></div>` : ''}${ways ? `<p class="links">${ways}</p>` : ''}</div>`
     : '';
+
+/** What a part of Work is about, for the button that shows all of it again: the mark and name of a store, or a skill. @param {{ kind: string, name: string }} o */
+export const onlyLabel = ({ kind, name }) => `${kind === 'store' ? logo(logoOf(name) || 'store') : icon.code}<span>${esc(name)}</span>`;
+
+/** On the row of an app: its installs, or the store when there is no number. With a store it says what the app has there. @param {any} x @param {string} [there] */
+export const rowInstalls = (x, there = '') => {
+  const total = itemDownloads(x);
+  const m = (x.markets ?? []).find((/** @type {any} */ m) => !there || slug(m.store) === there);
+  if (!m) return '';
+  const body =
+    !there && total > 0
+      ? `${icon.download}<span class="sr">Installs: </span>${esc(formatDownloads(total))}`
+      : `${logo(logoOf(m.store, m.url) || 'store')}${there && m.downloads ? `<span class="sr">On ${esc(m.store)}: </span>${esc(m.downloads)}` : esc(m.store)}`;
+  return `<span class="row-installs">${body}</span>`;
+};
 
 /** Experience products and open-source projects merged into one section with filters. @param {any} c */
 const experience = (c) => {
   const exp = c.experience ?? [];
   const proj = c.projects ?? [];
   const items = workItems(c);
+  const keys = slugs(items);
+  const links = linksOf(c);
   const installs = marketTotals(c);
   const stars = (/** @type {any} */ x) => `<span>${Number(x.stars) > 0 ? `${icon.star}<span class="sr">Stars: </span>${esc(x.stars)}` : `${icon.code}OSS`}</span>`;
-  /** The number of installs, or the store when it has no number. @param {any} x */
-  const found = (x) => {
-    const total = itemDownloads(x);
-    if (total > 0) return `<span class="row-installs">${icon.download}<span class="sr">Installs: </span>${esc(formatDownloads(total))}</span>`;
-    const store = x.markets?.[0]?.store;
-    return store ? `<span class="row-installs">${logo(logoOf(store) || 'store')}${esc(store)}</span>` : '';
-  };
   const detail = articles(
     'experience',
     items,
     (x) => {
+      const write = linker(links.names, `/experience/${keys[items.indexOf(x)]}`);
       if (x.kind === 'project') {
-        return `<header class="detail-head">${picture(x.icon, x.name, 'detail-icon', 64)}<div><h3 tabindex="-1">${esc(x.name)}</h3><p>Open source${Number(x.stars) > 0 ? ` ${icon.star}${esc(x.stars)}<span class="sr"> stars on GitHub</span>` : ''}</p></div></header>
-        <div class="prose">${paragraphs(x.summary)}</div>${points(x.points)}
+        const code = /^https:\/\/github\.com\/[^/]+\/[^/]+\/?$/i.test(x.url) ? `${x.url.replace(/\/$/, '')}/stargazers` : '';
+        const stars = Number(x.stars) > 0 ? ` ${to(code, `${icon.star}${esc(x.stars)}<span class="sr"> stars on GitHub</span>`)}` : '';
+        return `<header class="detail-head">${picture(x.icon, x.name, 'detail-icon', 64)}<div><h3 tabindex="-1">${esc(x.name)}</h3><p>Open source${stars}</p></div></header>
+        <div class="prose">${paragraphs(x.summary, write)}</div>${points(x.points, write)}
         ${foot(
           x.stack,
           `${link(x.url, projectLink(x.url), 'link', mark('', x.url))}${(x.links ?? []).map((/** @type {any} */ l) => link(l.url, l.label, 'link', mark(l.label, l.url))).join('')}`,
+          links.group,
         )}`;
       }
       return `<header class="detail-head">${picture(x.icon, x.name, 'detail-icon', 64)}<div><h3 tabindex="-1">${esc(x.name)}</h3><p>${[x.role, x.type].filter(Boolean).map(whole).join(' · ')}</p></div></header>
-        ${facts([['Company', x.company], ['Dates', span(x)], ['Location', x.place]])}
-        ${stores(x.markets, itemDownloads(x))}
-        <div class="prose">${paragraphs(x.summary)}</div>${points(x.points)}
-        ${foot(x.stack, moreLinks(x).map((/** @type {any} */ l) => link(l.url, l.label, 'link', mark(l.label, l.url))).join(''))}`;
+        ${facts([['Company', x.company], ['Dates', span(x)], ['Location', x.place, mapLink('Location', x.place)]])}
+        ${stores((x.markets ?? []).map((/** @type {any} */ m) => ({ ...m, url: links.market(m) })), itemDownloads(x))}
+        <div class="prose">${paragraphs(x.summary, write)}</div>${points(x.points, write)}
+        ${foot(x.stack, moreLinks(x).map((/** @type {any} */ l) => link(l.url, l.label, 'link', mark(l.label, l.url))).join(''), links.group)}`;
     },
   );
   const filters =
@@ -381,13 +408,14 @@ const experience = (c) => {
         <button type="button" class="filter" data-filter="all" aria-pressed="true">${icon.grid}<span>All</span></button>
         <button type="button" class="filter" data-filter="experience" aria-pressed="false">${inlineIcon(icon.experience)}<span>Experience</span></button>
         <button type="button" class="filter" data-filter="project" aria-pressed="false">${icon.code}<span>Projects</span></button>
+        <button type="button" class="filter" data-filter="only" aria-pressed="false" hidden></button>
       </div>`
       : '';
   const main = `${filters}${list(
     'experience',
     items,
     (x) => (x.kind === 'project' ? (x.stack ?? []).slice(0, 2).join(', ') : brief(x.company)),
-    (x) => (x.kind === 'project' ? stars(x) : `${years(x) ? `<span>${esc(years(x))}</span>` : ''}${found(x)}`),
+    (x) => (x.kind === 'project' ? stars(x) : `${years(x) ? `<span>${esc(years(x))}</span>` : ''}${rowInstalls(x)}`),
     (x) => picture(x.icon, x.name, 'row-icon', 40),
   )}`;
   const parts = [];
@@ -405,12 +433,28 @@ const experience = (c) => {
 /** @param {any} c */
 const skills = (c) => {
   const items = c.skills ?? [];
+  const links = linksOf(c);
+  /** A skill on a line of its own, with a link to where it was used or to its page. @param {any} g @param {string} text */
+  const word = (g, text) => {
+    const { url, count } = links.skill(g, text);
+    // A long name like "flutter_blue_plus" breaks between its parts.
+    return to(url, `<span>${esc(text).replace(/_(?=.)/g, '_<wbr>')}</span>${count ? `<small><span class="sr">, used in </span>${count}<span class="sr"> ${count === 1 ? 'product' : 'products'}</span></small>` : ''}${url ? arrow(url) : ''}`, 'tap');
+  };
+  /** The work that a group of skills was used in. @param {any} g */
+  const uses = (g) => {
+    const list = links.usersOf(g);
+    return list.length
+      ? `<div class="uses"><h4>${inlineIcon(icon.experience)}<span>Used in</span></h4><ul>${list
+          .map((u) => `<li>${to(`/experience/${u.key}`, `${picture(u.x.icon, u.x.name, 'uses-icon', 36)}<span><strong>${esc(u.x.name)}</strong><span>${esc(u.words.slice(0, 2).map((w) => w.replace(/\s+with\s.*$/, '')).join(', '))}${u.words.length > 2 ? ` +${u.words.length - 2}` : ''}</span></span>`, 'tap')}</li>`)
+          .join('')}</ul></div>`
+      : '';
+  };
   const badge = (/** @type {any} */ x, /** @type {string} */ cls) => `<span class="${cls} is-badge ${skillTone(x.name)}" aria-hidden="true">${skillIcon(x.name)}</span>`;
   const detail = articles(
     'skills',
     items,
     (x) => `<header class="detail-head">${badge(x, 'detail-icon')}<div><h3 tabindex="-1">${esc(x.name)}</h3>${x.note ? `<p>${esc(x.note)}</p>` : ''}</div></header>
-        <ul class="words chain">${(x.items ?? []).map((/** @type {string} */ t) => `<li>${esc(t)}</li>`).join('')}</ul>`,
+        <ul class="words${(x.items ?? []).length < 7 ? ' is-few' : ''}">${(x.items ?? []).map((/** @type {string} */ t) => `<li>${word(x, t)}</li>`).join('')}</ul>${uses(x)}`,
   );
   return section('skills', c.menu.skills, list('skills', items, (x) => x.note, (x) => `<span>${(x.items ?? []).length}</span>`, (x) => badge(x, 'row-icon')), detail, {
     list: true,
@@ -473,16 +517,16 @@ export const sceneOf = (path) => {
 
 /** Everything inside #app. `first` is the box that shows before the script runs. @param {any} content @param {string} [first] */
 export const renderApp = (content, first = '') =>
-  `${logoSheet()}<main id="main">${hero(content, first === 'home')}${menu(content)}${[about, skills, experience, contact]
+  `${logoSheet()}${bar(content)}<main id="main">${hero(content, first === 'home')}${menu(content)}${[about, skills, experience, contact]
     .map((part) => part(content))
     .join('')
     .replace(`<section class="section" id="${first}"`, `<section class="section is-first" id="${first}"`)
-    .replace(`<section class="section is-list" id="${first}"`, `<section class="section is-list is-first" id="${first}"`)}</main>${bar(content)}`;
+    .replace(`<section class="section is-list" id="${first}"`, `<section class="section is-list is-first" id="${first}"`)}</main>`;
 
 /** Fonts that a page needs from the start. @param {string[]} fonts */
 export const preload = (fonts) => [...new Set(fonts)].map((f) => `<link rel="preload" href="${fontFile(f)}" as="font" type="font/woff2" crossorigin>`).join('\n');
 
-/** Title, description and share data for <head>. @param {any} content @param {string} origin @param {{ fonts?: string[], css?: string }} [o] of a page that is not the site itself */
+/** Title, description and share data for <head>. @param {any} content @param {string} origin @param {{ first?: string, fonts?: string[], css?: string }} [o] what the site opens with, or the fonts and rules of a page that is not the site itself */
 export const renderHead = (content, origin = '', o = {}) => {
   const { site, profile, contact: x } = content;
   const base = (site.url || origin || '').replace(/\/$/, '');
@@ -499,8 +543,9 @@ export const renderHead = (content, origin = '', o = {}) => {
     sameAs: (x.links ?? []).map((/** @type {any} */ l) => l.url).filter((/** @type {string} */ u) => /^https?:/.test(u)),
     knowsAbout: profile.skills,
   };
-  const { headFont, textFont, font, smallFont } = content.look;
-  return `${preload(o.fonts ?? [textFont, headFont, font, smallFont])}
+  const { headFont, titleFont, textFont, font, smallFont } = content.look;
+  // The first box has no titles.
+  return `${preload(o.fonts ?? [textFont, headFont, font, smallFont, ...((o.first ?? 'home') === 'home' ? [] : [titleFont])])}
 <style>${o.css ?? lookCss(content.look)}</style>
 <title>${esc(site.title)}</title>
 <meta name="description" content="${esc(site.description)}">

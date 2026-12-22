@@ -80,7 +80,7 @@ const DICE: Partial<Record<Area, () => Partial<Look>>> = {
   Text: () => {
     const head = any(Object.keys(FACES));
     const text = any(Object.keys(FACES).filter((k) => ['Modern', 'Round', 'Serif'].includes(FACES[k].kind) && FACES[k].thin <= 400 && FACES[k].thick >= 700));
-    return { headFont: head, font: head, menuFont: head, simpleHead: head, pdfHead: head, textFont: text, smallFont: text, simpleFont: text, pdfFont: text };
+    return { headFont: head, titleFont: head, font: head, menuFont: head, simpleHead: head, pdfHead: head, textFont: text, smallFont: text, simpleFont: text, pdfFont: text };
   },
   Motion: () => ({
     ...Object.fromEntries(['boxIn', 'textIn', 'turn', 'turnFrom', 'flow'].map((key) => [key, anyOf(key)])),
@@ -317,7 +317,7 @@ export function playground(host: Host): Playground {
   /** One font after the other with two buttons, or all of them in a list where every font shows itself. */
   function fonts(f: Setting) {
     const key = f.key as Key;
-    const bold = /head|menu|^font$/i.test(f.key);
+    const bold = /head|title|menu|^font$/i.test(f.key);
     const all = Object.keys(FACES);
     const face = (el: HTMLElement, value: string) => Object.assign(el.style, { fontFamily: `"${familyOf(value)}"`, fontWeight: String(weightOf(value, bold ? 760 : 460)), fontSize: `${Math.min(FACES[value].size, 1.2)}em` });
     const name = h('span', { className: 'play-face' });

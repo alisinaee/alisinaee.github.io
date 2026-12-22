@@ -280,7 +280,7 @@ describe('templates', () => {
 
   test('only safe links are linked', () => {
     for (const bad of ['javascript:alert(1)', ' JaVaScRiPt:alert(1)', 'data:text/html,x', '//evil.example', 'vbscript:x']) assert.equal(safeUrl(bad), '', bad);
-    for (const good of ['https://a.example/x', 'mailto:a@b.example', 'tel:+1', '/media/a.png']) assert.equal(safeUrl(good), good);
+    for (const good of ['https://a.example/x', 'mailto:a@b.example', 'tel:+1', '/media/a.png', '#tobank']) assert.equal(safeUrl(good), good);
   });
 
   test('addresses are readable in any script', () => {
@@ -325,7 +325,7 @@ describe('templates', () => {
     assert.deepEqual(texts('home', 'installs'), ['1.8M+ installs', '1.3M+ Café Bazaar', '500K+ Myket']);
     assert.deepEqual(texts('about', 'stores'), ['1.3M+ Café Bazaar', '500K+ Myket', '1 app Sibche']);
     assert.match(part('experience'), /class="row-installs">.*?1\.6M\+<\/span>/);
-    assert.match(part('experience'), /<a href="https:\/\/myket\.ir\/app\/a"[^>]*><svg class="logo"[^>]*><use href="#logo-myket"\/>/);
+    assert.match(part('experience'), /<a class="tap" href="https:\/\/myket\.ir\/app\/a"[^>]*><svg class="logo"[^>]*><use href="#logo-myket"\/>/);
     assert.doesNotMatch(renderApp(sample), /class="(installs|stores)"/, 'nothing is shown without stores');
   });
 
@@ -613,7 +613,7 @@ describe('editing', () => {
     const res = await s.call('PUT', '/api/content', { content, tag });
     assert.equal(res.status, 200);
     assert.notEqual(res.data.tag, tag);
-    assert.match((await s.call('GET', '/')).data, /<h1 id="hero-name">New Name &amp; Co<\/h1>/);
+    assert.match((await s.call('GET', '/')).data, /<h1 id="hero-name"><a href="\/about">New Name &amp; Co<\/a><\/h1>/);
     const backups = await readdir(join(s.dir, 'data', 'backups'));
     assert.equal(backups.length, 1);
     assert.equal(JSON.parse(await readFile(join(s.dir, 'data', 'backups', backups[0]), 'utf8')).profile.name, sample.profile.name);
@@ -759,7 +759,7 @@ describe('the export', () => {
     assert.deepEqual(await run(), { pages: 13, linked: false, pdf: true });
     for (const path of ['', 'about/', 'skills/', 'experience/', 'experience/second-job/', 'experience/two/', 'contact/']) {
       const html = await read(`${path}index.html`);
-      assert.match(html, /<h1 id="hero-name">Sam Sample<\/h1>/, path);
+      assert.match(html, /<h1 id="hero-name"><a href="\/about">Sam Sample<\/a><\/h1>/, path);
       assert.doesNotMatch(html, /<!--(head|app|content)-->|name="github"/, path);
     }
     assert.match(await read('404.html'), /Sam Sample/);

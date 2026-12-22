@@ -165,6 +165,8 @@ export class LaneField {
   moves: LaneMoves = { turn: 'flip', from: 'near', flow: 'mixed' };
   /** menu lane pointed at, or null */
   active: number | null = null;
+  /** a running lane that waits, so its text can be hit, or null */
+  held: number | null = null;
   private extent = 1;
   private width = 1;
   private height = 1;
@@ -336,6 +338,7 @@ export class LaneField {
   show(scene: LaneScene, what: Change, from = 0, again = false) {
     this.scene = scene;
     this.active = null;
+    this.held = null;
     this.aim(what === 'cut');
     const { pace, step } = this.style;
     const { turn, from: start } = this.moves;
@@ -434,6 +437,22 @@ export class LaneField {
     return MENU_LANES.find((i) => Math.abs(v - this.lane(i).v) <= this.lane(i).h / 2) ?? null;
   }
 
+  /** The phrase under a screen point and the lane it is on. Null between two phrases, and while a lane turns. */
+  textAt(x: number, y: number): { lane: number; text: string } | null {
+    const v = this.across(x, y);
+    const lane = this.lanes.find((l) => l.h > 0.5 && Math.abs(v - l.v) <= l.h / 2);
+    if (!lane) return null;
+    // A lane is as good as turned a while before its spring is still.
+    const side = !lane.b ? lane.a : Math.abs(1 - lane.turn.value) < 0.02 ? lane.b : null;
+    if (!side?.strip || side.once) return null;
+    const { mid, aspect, spans } = side.strip;
+    const u = (x - this.width / 2) * Math.cos(this.angle) + (y - this.height / 2) * Math.sin(this.angle);
+    const at = mid + (side.shift + (u - side.anchor) / lane.h) / aspect;
+    const part = at - Math.floor(at);
+    const i = spans.findIndex(([from, to]) => part >= from && part <= to);
+    return i < 0 ? null : { lane: lane.index, text: itemText(side.items[i]) };
+  }
+
   lane(index: number): Lane {
     return this.lanes[index + OUTER];
   }
@@ -521,7 +540,7 @@ export class LaneField {
 
     for (const lane of this.lanes) {
       lane.height.step(dt);
-      lane.run = lerp(lane.run, this.way(lane), swing);
+      lane.run = lerp(lane.run, lane.index === this.held ? 0 : this.way(lane), lane.index === this.held ? fade : swing);
       if (lane.b) {
         if (lane.wait > 0) lane.wait -= dt;
         else {

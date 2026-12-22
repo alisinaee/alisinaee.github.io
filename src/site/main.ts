@@ -2,7 +2,8 @@ import '../shared/fonts.css';
 import './styles.css';
 import { familyOf, lookVars, weightOf, type Look } from '../shared/look.js';
 import { lend, ownEdits, ownFiles } from '../shared/own';
-import { renderApp, SECTIONS } from '../shared/render.js';
+import { linksOf } from '../shared/links.js';
+import { icon, onlyLabel, renderApp, rowInstalls, SECTIONS, workItems } from '../shared/render.js';
 import { MENU_LANES, LaneField, type Change, type LaneMoves, type Letters } from './gl/lanes';
 import { clamp, Spring } from './gl/spring';
 import { Stage, type GlassDraw } from './gl/stage';
@@ -115,13 +116,26 @@ function bind() {
 interface Route {
   scene: SceneId;
   item: string | null;
+  /** the part of Work that a link asks for, as it stands in the address: "store=google-play" or "with=bloc" */
+  only?: string;
 }
-const parse = (path: string): Route => {
+const parse = (path: string, search = ''): Route => {
   const [a, b] = path.split('/').filter(Boolean);
   const mapped = a === 'projects' ? 'experience' : a;
-  return mapped && isSection(mapped as SceneId) ? { scene: mapped as SectionId, item: b ? decodeURIComponent(b) : null } : { scene: 'home', item: null };
+  if (!mapped || !isSection(mapped as SceneId)) return { scene: 'home', item: null };
+  const only = mapped === 'experience' ? linksOf(content).only(search) : null;
+  return { scene: mapped as SectionId, item: b ? decodeURIComponent(b) : null, ...(only ? { only: `${only.kind}=${only.key}` } : {}) };
 };
+/** The place that the address of this page names. */
+const here = () => parse(location.pathname, location.search);
 const pathOf = (r: Route) => (r.scene === 'home' || r.scene === 'menu' ? '/' : `/${r.scene}${r.item ? `/${encodeURIComponent(r.item)}` : ''}`);
+/** What an address can say besides the place, like ?preview. It stays when the place changes. */
+const flags = new URLSearchParams(location.search);
+for (const key of ['store', 'with']) flags.delete(key);
+const address = (r: Route) => {
+  const search = [r.only, flags.toString()].filter(Boolean).join('&');
+  return pathOf(r) + (search && `?${search}`);
+};
 /** A place as the admin panel names it: an address, or the menu, which has none. */
 const toRoute = (place: string): Route => (place === 'menu' ? { scene: 'menu', item: null } : parse(place));
 const laneOf = (id: SceneId) => (isSection(id) ? MENU_LANES[SECTIONS.indexOf(id)] : 0);
@@ -143,6 +157,7 @@ function enter(next: Route, o: { how?: Change; from?: number; focus?: boolean; a
   if (isSection(scene)) {
     const el = sectionEl(scene);
     if (prev !== scene) for (const s of $$('.scroll', el)) s.scrollTop = 0;
+    if (scene === 'experience' && (next.only || only)) sift(el, next.only ?? 'all');
     if (el.classList.contains('is-list')) pick(el, item, prev !== scene || Boolean(o.again));
     else fitSection(el);
   }
@@ -169,7 +184,7 @@ function enter(next: Route, o: { how?: Change; from?: number; focus?: boolean; a
   waiting = null;
   if (o.focus) {
     if (scene === 'menu') focusOn(links[prev !== 'home' && isSection(prev) ? SECTIONS.indexOf(prev) : 0] ?? links[0]);
-    else if (isSection(scene) && !item) focusOn($('h2', sectionEl(scene)));
+    else if (isSection(scene)) focusOn($(item ? '.detail.is-on h3' : 'h2', sectionEl(scene)));
     else if (scene === 'home') focusOn(button);
   }
 }
@@ -209,32 +224,68 @@ function openMenu(focus: boolean) {
 }
 function closeMenu() {
   if (history.state?.menu) history.back();
-  else enter(parse(location.pathname), { how: 'menu', focus: true });
+  else enter(here(), { how: 'menu', focus: true });
 }
 function goto(r: Route, o: { from?: number; focus?: boolean } = {}) {
-  const url = pathOf(r) + location.search;
-  if (history.state?.menu) history.replaceState({}, '', url);
-  else history.pushState({}, '', url);
+  if (history.state?.menu) history.replaceState({}, '', address(r));
+  else if (address(r) !== location.pathname + location.search) history.pushState({}, '', address(r));
   enter(r, o);
+}
+/** Opens what a text on a row leads to: a part of the site here, anything else like a link. */
+function follow(url: string) {
+  const { pathname, search } = new URL(url, location.href);
+  if (url.startsWith('/')) goto(parse(pathname, search));
+  else if (/^https?:/i.test(url)) window.open(url, '_blank', 'noopener');
+  else location.href = url;
 }
 
 window.addEventListener('popstate', () => {
   if (history.state?.menu) return enter({ scene: 'menu', item: null }, { how: 'menu' });
-  const r = parse(location.pathname);
-  enter(r, { how: scene === 'menu' ? 'menu' : 'place', focus: scene === 'menu' });
+  enter(here(), { how: scene === 'menu' ? 'menu' : 'place', focus: scene === 'menu' });
+});
+
+// Links to other parts of the site turn the rows instead of loading a page.
+app.addEventListener('click', (e) => {
+  const a = (e.target as Element).closest<HTMLAnchorElement>('a[href^="/"]');
+  if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button || a.target || a.hasAttribute('download')) return;
+  const { pathname, search } = new URL(a.href);
+  const to = parse(pathname, search);
+  if (to.scene === 'home' && pathname !== '/') return;
+  e.preventDefault();
+  goto(to, { focus: e.detail === 0 });
 });
 
 // ------------------------------------------------------------------ lists
 
+/** What a link asked to see of Work, or nothing. */
+let only = '';
+/** Shows a part of Work: all of it, one kind of entry, or what a link asks for. That gets a button of its own. */
+function sift(el: HTMLElement, wanted: string) {
+  const asked = linksOf(content).only(wanted);
+  const items = workItems(content);
+  only = asked ? wanted : '';
+  $$<HTMLLIElement>('.list > li[data-kind]', el).forEach((li, i) => {
+    li.hidden = asked ? !asked.entries.includes($('.row', li).dataset.item!) : wanted !== 'all' && li.dataset.kind !== wanted;
+    // Among the apps of one store, each says what it has there.
+    const found = li.querySelector('.row-installs');
+    if (found) found.outerHTML = rowInstalls(items[i], asked?.kind === 'store' ? asked.key : '') || rowInstalls(items[i]);
+  });
+  for (const b of $$<HTMLButtonElement>('.filter', el)) {
+    b.setAttribute('aria-pressed', String(b.dataset.filter === (asked ? 'only' : wanted)));
+    if (b.dataset.filter !== 'only') continue;
+    b.hidden = !asked;
+    if (!asked) continue;
+    b.innerHTML = `${onlyLabel(asked)}${icon.close}`;
+    b.setAttribute('aria-label', `${asked.name}. Show all work again`);
+  }
+}
+
 /** Shows one entry of a list section. On a phone an entry slides over the list. */
 function pick(el: HTMLElement, id: string | null, quiet = false) {
   const allRows = $$<HTMLButtonElement>('.row', el);
-  let target = id ? allRows.find((r) => r.dataset.item === id) : undefined;
-  if (target && target.closest('li')?.hidden) {
-    // Deep link to a filtered-out entry: reset the filter so it is visible.
-    for (const b of $$<HTMLButtonElement>('.filter', el)) b.setAttribute('aria-pressed', String(b.dataset.filter === 'all'));
-    for (const li of $$<HTMLLIElement>('.list > li[data-kind]', el)) li.hidden = false;
-  }
+  const target = id ? allRows.find((r) => r.dataset.item === id) : undefined;
+  // A link to an entry that is filtered out shows all of them again.
+  if (target?.closest('li')?.hidden) sift(el, 'all');
   const rows = allRows.filter((r) => !r.closest('li')?.hidden);
   const chosen = target ?? rows[0];
   if (!chosen) return;
@@ -267,11 +318,12 @@ function bindLists() {
     const filters = $$<HTMLButtonElement>('.filter', el);
     filters.forEach((btn) => {
       btn.addEventListener('click', () => {
-        const wanted = btn.dataset.filter ?? 'all';
-        for (const b of filters) b.setAttribute('aria-pressed', String(b === btn));
-        for (const li of $$<HTMLLIElement>('.list > li[data-kind]', el)) {
-          li.hidden = wanted !== 'all' && li.dataset.kind !== wanted;
-        }
+        const asked = only;
+        const focus = document.activeElement === btn && btn.dataset.filter === 'only';
+        sift(el, btn.dataset.filter === 'only' ? 'all' : btn.dataset.filter!);
+        if (asked) history.replaceState(history.state, '', address({ scene: id, item }));
+        // The button that is pressed goes away.
+        if (focus) filters[0].focus();
         const active = rows.find((r) => r.getAttribute('aria-current') === 'true');
         if (active && !active.closest('li')?.hidden) pick(el, active.dataset.item!, false);
         else {
@@ -287,15 +339,15 @@ function bindLists() {
     rows.forEach((row, i) => {
       row.addEventListener('click', () => {
         const key = row.dataset.item!;
-        const r: Route = { scene: id, item: key };
+        const r: Route = { scene: id, item: key, only };
         if (wide.matches) {
           if (item === key) return;
-          history.replaceState({}, '', pathOf(r) + location.search);
+          history.replaceState({}, '', address(r));
           item = key;
           pick(el, key);
           slabs(id)[1]?.nudge();
         } else {
-          history.pushState({ detail: true }, '', pathOf(r) + location.search);
+          history.pushState({ detail: true }, '', address(r));
           item = key;
           pick(el, key);
           focusOn($('.detail.is-on h3', el));
@@ -316,7 +368,7 @@ function bindLists() {
       const last = item;
       if (history.state?.detail) history.back();
       else {
-        history.replaceState({}, '', `/${id}${location.search}`);
+        history.replaceState({}, '', address({ scene: id, item: null, only }));
         item = null;
         pick(el, null);
       }
@@ -491,6 +543,23 @@ if (!('requestPermission' in (window.DeviceOrientationEvent ?? {}))) {
   window.addEventListener('deviceorientation', (e) => e.gamma !== null && (turned = clamp(e.gamma / 50, -0.7, 0.7)), { passive: true });
 }
 
+/** Where the mouse is on the rows, when it is not on a box. */
+let onRows: { x: number; y: number } | null = null;
+const canvas = $<HTMLCanvasElement>('#stage');
+canvas.addEventListener('pointermove', (e) => (onRows = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null), { passive: true });
+canvas.addEventListener('pointerleave', () => (onRows = null));
+canvas.addEventListener('click', (e) => {
+  const url = scenes.links.get(field?.textAt(e.clientX, e.clientY)?.text ?? '');
+  if (url) follow(url);
+});
+/** A row waits while the mouse is on a text that leads somewhere, also when the text comes to the mouse. */
+function holdRow() {
+  const hit = onRows && field ? field.textAt(onRows.x, onRows.y) : null;
+  const leads = hit !== null && scenes.links.has(hit.text);
+  if (field) field.held = leads ? hit.lane : null;
+  canvas.classList.toggle('is-link', leads);
+}
+
 window.addEventListener(
   'wheel',
   (e) => {
@@ -589,7 +658,7 @@ function fitSection(el: HTMLElement) {
   fitted.add(el);
 }
 /** The most that text grows to fill a box. */
-const MOST_TEXT = 1.36;
+const MOST_TEXT = 1.22;
 
 /** Takes over new settings while the page keeps running, from the test page or the admin panel. */
 function restyle(next: Look) {
@@ -604,8 +673,8 @@ function restyle(next: Look) {
     field?.recolor(rowsOf(scene));
   }
   layout();
-  const fonts = ['font', 'smallFont', 'menuFont', 'headFont', 'textFont'] as const;
-  if (fonts.some((k) => before[k] !== next[k])) loadFonts().then(() => (field?.strips.reset(), layout()));
+  const fonts = ['font', 'smallFont', 'menuFont', 'headFont', 'titleFont', 'textFont'] as const;
+  if (fonts.some((k) => before[k] !== next[k])) loadFonts(true).then(() => (field?.strips.reset(), layout()));
 }
 
 function frame(now: number) {
@@ -619,6 +688,7 @@ function frame(now: number) {
     field.lean.target = (turned * 2 * o.lean * Math.PI) / 180;
     field.near = { x: pointer.x.value, y: pointer.y.value, k: pointer.k.value };
   }
+  holdRow();
   const lanes = field?.update(dt) ?? [];
   if (!calm.matches) orbit = (orbit + o.lightSpin * dt) % 360;
   numbers.step(now);
@@ -655,7 +725,7 @@ function preheat() {
 
 /** Opens a place without a new step in the history, because the buttons for it are outside this page. */
 function jump(to: Route, how?: Change) {
-  if (to.scene !== 'menu' && location.pathname !== pathOf(to)) history.replaceState({}, '', pathOf(to) + location.search);
+  if (to.scene !== 'menu' && location.pathname !== pathOf(to)) history.replaceState({}, '', address(to));
   enter(to, { how });
 }
 
@@ -699,11 +769,13 @@ window.addEventListener('resize', () => {
 });
 calm.addEventListener('change', layout);
 
-/** Lane text is drawn into pictures, so its fonts have to be there first. */
-function loadFonts() {
+/** Lane text is drawn into pictures, so its fonts have to be there first. The one of the titles can come a little later when the first box opens. */
+function loadFonts(all = isSection(here().scene)) {
   const o = look();
-  const fonts = [o.font, o.smallFont, o.menuFont, o.headFont, o.textFont].map((f) => document.fonts.load(`40px "${familyOf(f)}"`, 'Ab'));
-  return Promise.race([Promise.all(fonts), new Promise((r) => setTimeout(r, 2500))]);
+  const load = (font: string) => document.fonts.load(`40px "${familyOf(font)}"`, 'Ab');
+  const fonts = [o.font, o.smallFont, o.menuFont, o.headFont, o.textFont].map(load);
+  const titles = load(o.titleFont);
+  return Promise.race([Promise.all(all ? [...fonts, titles] : fonts), new Promise((r) => setTimeout(r, 2500))]);
 }
 
 async function start() {
@@ -715,7 +787,7 @@ async function start() {
       layout();
     };
   }
-  const route = parse(location.pathname);
+  const route = here();
   if (history.state?.menu) history.replaceState({}, '', location.href);
   moveLanes();
   layout();

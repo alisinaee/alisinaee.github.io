@@ -128,5 +128,13 @@
   "pdfFont": ["geist", "inter", "google", "mona", "figtree", "onest", "manrope", "jakarta", "instrument", "dm", "hanken", "host", "funnel", "redhat", "urbanist", "outfit", "sora", "lexend", "space", "bricolage", "unbounded", "monawide", "archivo", "gothic", "syne", "shoulders", "anton", "snpro", "nunito", "fraunces", "newsreader", "serif4", "editorial", "geistmono", "jetbrains"],
   "pdfSize": [80, 125],
   "pdfInk": [50, 100],
-  "pdfMargin": [8, 24]
+  "pdfMargin": [8, 24],
+  "titleFont": ["geist", "inter", "google", "mona", "figtree", "onest", "manrope", "jakarta", "instrument", "dm", "hanken", "host", "funnel", "redhat", "urbanist", "outfit", "sora", "lexend", "space", "bricolage", "unbounded", "monawide", "archivo", "gothic", "syne", "shoulders", "anton", "snpro", "nunito", "fraunces", "newsreader", "serif4", "editorial", "geistmono", "jetbrains"],
+  "titleSize": [60, 200],
+  "titleWeight": [200, 900],
+  "titleSpace": [-8, 10],
+  "titleLight": [0, 100],
+  "titleSolid": [10, 100],
+  "wordSize": [70, 220],
+  "wordWeight": [200, 900]
 }

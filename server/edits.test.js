@@ -86,4 +86,11 @@ describe('edits and updates', () => {
     assert.deepEqual(cleanLook(before), { ...before, menuWhite: 72, menuBlack: 9, growSpeed: 100, growBounce: 22, growDim: 0 });
     assert.deepEqual(cleanLook({ ...before, menuWhite: 100, menuBlack: 0 }).menuWhite, 100);
   });
+
+  test('titles take over how bright and solid headings were, and nothing else', () => {
+    const { titleLight, titleSolid, ...before } = { ...DEFAULT_LOOK, headLight: 80, headSolid: 90, headFont: 'anton', headWeight: 900 };
+    const now = cleanLook(before);
+    assert.deepEqual([now.titleLight, now.titleSolid], [80, 90]);
+    assert.deepEqual([now.headFont, now.headWeight, now.titleFont, now.titleWeight], ['anton', 900, DEFAULT_LOOK.titleFont, DEFAULT_LOOK.titleWeight]);
+  });
 });

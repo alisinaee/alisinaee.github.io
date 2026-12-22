@@ -16,6 +16,8 @@ export interface Strip {
   aspect: number;
   /** where the middle of the first phrase is, 0..1 */
   mid: number;
+  /** from where to where each phrase goes, 0..1 */
+  spans: [number, number][];
   /** what it was drawn for */
   key: string;
   bytes: number;
@@ -291,7 +293,7 @@ export class Stage {
   }
 
   /** Uploads white-on-black text as a one-channel texture that repeats sideways. */
-  upload({ canvas: source, icons, mid }: { canvas: HTMLCanvasElement; icons: Strip['icons']; mid: number }, key: string): Strip {
+  upload({ canvas: source, icons, mid, spans }: { canvas: HTMLCanvasElement } & Pick<Strip, 'icons' | 'mid' | 'spans'>, key: string): Strip {
     const gl = this.gl;
     const tex = gl.createTexture()!;
     gl.activeTexture(gl.TEXTURE0);
@@ -304,7 +306,7 @@ export class Stage {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     if (this.aniso > 1) gl.texParameterf(gl.TEXTURE_2D, 0x84fe, this.aniso);
-    return { tex, icons, mid, key, aspect: source.width / source.height, bytes: source.width * source.height * 1.33, used: 0 };
+    return { tex, icons, mid, spans, key, aspect: source.width / source.height, bytes: source.width * source.height * 1.33, used: 0 };
   }
 
   free(strip: Strip) {

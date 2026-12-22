@@ -1,7 +1,8 @@
 import { MENU_LANES, type LaneScene, type Paint } from './gl/lanes';
 import type { RGB } from './gl/stage';
 import type { LaneItem } from './gl/strips';
-import { brief, safeUrl, SECTIONS } from '../shared/render.js';
+import { factLink, linksOf, mapLink } from '../shared/links.js';
+import { brief, safeUrl, SECTIONS, ways } from '../shared/render.js';
 
 export type SectionId = (typeof SECTIONS)[number];
 export type SceneId = 'home' | 'menu' | SectionId;
@@ -10,6 +11,8 @@ export interface Scenes {
   home: LaneScene;
   menu: LaneScene;
   section: Record<SectionId, LaneScene>;
+  /** where the texts on the rows lead */
+  links: Map<string, string>;
 }
 
 const grey = (v: number, blue = 0): RGB => [v, v, v + blue];
@@ -72,14 +75,39 @@ function buildTopics(c: any) {
   };
 }
 
+const address = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+const fact = (f: any): string => (f.value.length > 42 ? brief(f.value) : f.value);
+
 /** Small lanes: name, email, phone and the other facts. */
 function notes(c: any): string[][] {
-  const address = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
   return [
     unique([c.profile.name, c.contact.email, c.profile.phone, c.profile.place]),
     unique((c.contact.links ?? []).map((l: any) => address(l.url))),
-    unique((c.about.facts ?? []).map((f: any) => (f.value.length > 42 ? brief(f.value) : f.value))),
+    unique((c.about.facts ?? []).map(fact)),
   ].filter((list) => list.length);
+}
+
+/** The texts on the rows lead to the same places as in the boxes. */
+function linksFor(c: any): Scenes['links'] {
+  const links = linksOf(c);
+  const p = c.profile;
+  const all = new Map<string, string>();
+  const add = (text: unknown, url: string) => {
+    const key = String(text ?? '').trim();
+    if (key && safeUrl(url) && !all.has(key)) all.set(key, url);
+  };
+  for (const x of [...(c.experience ?? []), ...(c.projects ?? [])]) add(x.name, links.entry(x.name));
+  add(p.name, '/about');
+  add(p.role, '/experience');
+  add(p.role2, links.group(p.role2 ?? '') || '/experience');
+  add(p.status, '/contact');
+  add(p.place, mapLink('Location', p.place));
+  add(c.contact.email, `mailto:${c.contact.email}`);
+  add(p.phone, ways(c).find((w) => w.note === String(p.phone).trim())?.url ?? '');
+  for (const l of c.contact.links ?? []) for (const text of [l.label, address(l.url)]) add(text, l.url);
+  for (const f of c.about.facts ?? []) add(fact(f), factLink(f.label, f.value) || '/about');
+  for (const text of [...(p.skills ?? []), ...(c.skills ?? []).flatMap((g: any) => g.items ?? [])]) add(text, links.entry(text) || links.group(text) || '/skills');
+  return all;
 }
 
 /** A handful of phrases from a topic. The next lane with the same topic shows the next handful. */
@@ -144,5 +172,5 @@ export function buildScenes(c: any): Scenes {
     SECTIONS.map((id) => [id, { text: (i: number) => (even(i) ? handful(topic[id], i / 2) : small(i)), color, drift: sectionSpeed }]),
   ) as Record<SectionId, LaneScene>;
 
-  return { home, menu, section };
+  return { home, menu, section, links: linksFor(c) };
 }

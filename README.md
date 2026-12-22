@@ -27,7 +27,7 @@ Open **Playground** in the admin panel. It has the settings on the left and a la
 | --- | --- |
 | **Glass** | warp, edge, light, blur and colour |
 | **Boxes** | width and height in % of the screen, for computers and phones |
-| **Text** | fonts, sizes, boldness and opacity, for headings, text and small text each |
+| **Text** | fonts, sizes, boldness and opacity, separately for your name, the titles in the boxes, the text, the small text and the words in Skills |
 | **Rows** | big rows, small rows and menu rows, each with its own font. The menu has its own black and white, and you set how big the row under the pointer gets |
 | **Motion** | how boxes and text come in, how rows change and run |
 | **Simple** | colours, fonts, size and width of the simple page |
@@ -60,6 +60,20 @@ npm run password
 Then sign in at `/admin`. The same command sets a new password if you lose the old one. Without a password, the server also prints a one-time setup link when it starts.
 
 Every save keeps a backup; the last 20 are in `data/backups`.
+
+### Links make themselves
+
+You never set these by hand. They follow from the content:
+
+| What | Where it leads |
+| --- | --- |
+| a store and its number of installs | your apps in that store, or the page of the app |
+| a skill | the work you used it in. A package leads to its page on pub.dev |
+| the name of an app or project, in any text | its page |
+| a place | the map |
+| a text on the moving rows | the same place as in the boxes. The row waits while the mouse is on it |
+
+A skill finds its work through **Made with**: use the same word there as under **Skills**.
 
 ## Put it online
 

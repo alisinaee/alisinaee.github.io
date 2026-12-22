@@ -149,15 +149,33 @@ export const LOOK = [
   },
   {
     area: 'Text',
-    title: 'Headings',
+    title: 'Your name in the first box',
     open: true,
     fields: [
       font('headFont', 'Font', 'geist'),
-      range('headSize', 'Size', 60, 160, 1, '%', 100, 'Your name, the titles and the big words.'),
+      range('headSize', 'Size', 60, 160, 1, '%', 100),
       range('headWeight', 'Boldness', 200, 900, 10, '', 800),
       range('headSpace', 'Space between letters', -8, 10, 0.5, '%', -3),
       ...light('head', 100, 100),
     ],
+  },
+  {
+    area: 'Text',
+    title: 'Titles in the boxes',
+    open: true,
+    fields: [
+      font('titleFont', 'Font', 'google'),
+      range('titleSize', 'Size', 60, 200, 1, '%', 100, 'Skills, Work, the name of an app, Email and Phone.'),
+      range('titleWeight', 'Boldness', 200, 900, 10, '', 500),
+      range('titleSpace', 'Space between letters', -8, 10, 0.5, '%', -2),
+      ...light('title', 100, 100),
+    ],
+  },
+  {
+    area: 'Text',
+    title: 'Words in Skills',
+    open: true,
+    fields: [range('wordSize', 'Size', 70, 220, 1, '%', 100), range('wordWeight', 'Boldness', 200, 900, 10, '', 480, 'The font is the one of the text.')],
   },
   {
     area: 'Text',
@@ -357,13 +375,16 @@ export const DEFAULT_LOOK = /** @type {any} */ (Object.fromEntries(SETTINGS.map(
  */
 export const upgradeLook = (look) => {
   if (!look || typeof look !== 'object') return look;
-  const { cardWidth, fill, font: big, white, black } = look;
+  const { cardWidth, fill, font: big, white, black, headLight, headSolid } = look;
   return {
     ...(cardWidth ? { heroWidth: Math.round(cardWidth / 14.4) } : {}),
     ...(fill ? { boxWidth: fill, boxHeight: fill } : {}),
     ...(big ? { headFont: big, menuFont: big } : {}),
     ...(white === undefined ? {} : { menuWhite: white }),
     ...(black === undefined ? {} : { menuBlack: black }),
+    // The titles in the boxes have a font of their own now. Only their colour is the one they had.
+    ...(headLight === undefined ? {} : { titleLight: headLight }),
+    ...(headSolid === undefined ? {} : { titleSolid: headSolid }),
     ...look,
   };
 };
@@ -376,6 +397,7 @@ const PLAIN = { bulge: 46, zoom: 1.08, touch: 25, edge: 36, bend: 62, blur: 24, 
 /** Two fonts that go well together: one for the headings and big rows, one for the text. @returns {Partial<Look>} */
 const pair = (/** @type {string} */ head, /** @type {string} */ text, bold = 800) => ({
   headFont: head,
+  titleFont: head,
   font: head,
   menuFont: head,
   simpleHead: head,

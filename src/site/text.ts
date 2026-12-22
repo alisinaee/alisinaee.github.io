@@ -28,7 +28,7 @@ export function fitText(parts: HTMLElement[], over: () => boolean, most: number,
 }
 
 /** Parts that are made of several lines. */
-const GROUPS = '.scroll, .hero-in, .list, .services, .ways, .brief, .installs, .points, .prose, .stores, .stores ul, .facts, .detail, .detail-foot, .mail, .pane';
+const GROUPS = '.scroll, .hero-in, .list, .services, .ways, .brief, .installs, .points, .prose, .stores, .stores ul, .facts, .words, .uses, .uses ul, .detail, .detail-foot, .mail, .pane';
 /** The visible lines of a box from top to bottom, as many as the eye can follow. */
 export const lines = (box: Element): Element[] => {
   const all = (el: Element): Element[] => [...el.children].flatMap((c) => (c.matches(GROUPS) ? all(c) : c.matches('.thumb') || !c.getClientRects().length ? [] : [c]));

@@ -15,7 +15,7 @@ const fill = (template, content, head, app, css) => ({
   css,
 });
 /** The site at one of its addresses. */
-export const fillPage = (template, content, origin, path = '/') => fill(template, content, renderHead(content, origin), renderApp(content, sceneOf(path)), lookCss(content.look));
+export const fillPage = (template, content, origin, path = '/') => fill(template, content, renderHead(content, origin, { first: sceneOf(path) }), renderApp(content, sceneOf(path)), lookCss(content.look));
 /** @param {string} template @param {'simple'|'print'} kind */
 export const fillPaper = (template, kind, content, origin) => {
   // The colours that a visitor chose are there from the first moment on, so the script goes first.
