@@ -87,33 +87,33 @@ const icon = {
   back: svg('<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>'),
   next: svg('<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>', 'i-next'),
   star: svg('<path d="m12 4.2 2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.6-4.8 2.6.9-5.4-3.9-3.8 5.4-.8Z"/>', 'i-star'),
-  about: svg('<circle cx="12" cy="8.2" r="3.6"/><path d="M4.8 19.6a7.2 7.2 0 0 1 14.4 0"/>'),
-  skills: svg('<path d="m12 4 8.5 4.5L12 13 3.5 8.5Z"/><path d="m3.5 12.6 8.5 4.5 8.5-4.5M3.5 16.5 12 21l8.5-4.5"/>'),
-  experience: svg('<rect x="3.5" y="7.5" width="17" height="12" rx="2.4"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5M3.5 12.8h17"/>'),
-  contact: svg('<rect x="3.5" y="5.5" width="17" height="13" rx="2.4"/><path d="m4.5 7 7.5 6 7.5-6"/>'),
-  pin: svg('<path d="M12 20.8s6.5-5.6 6.5-10.8a6.5 6.5 0 1 0-13 0c0 5.2 6.5 10.8 6.5 10.8Z"/><circle cx="12" cy="10" r="2.2"/>', 'i-inline'),
-  clock: svg('<circle cx="12" cy="12" r="8.2"/><path d="M12 7.5V12l3.2 2"/>', 'i-inline'),
-  globe: svg('<circle cx="12" cy="12" r="8.2"/><path d="M3.8 12h16.4M12 3.8a12.5 12.5 0 0 1 0 16.4M12 3.8a12.5 12.5 0 0 0 0 16.4"/>', 'i-inline'),
-  edu: svg('<path d="m2.8 9.6 9.2-4.4 9.2 4.4-9.2 4.4Z"/><path d="M6.4 11.4v4.4c0 1.4 2.5 2.7 5.6 2.7s5.6-1.3 5.6-2.7v-4.4M21.2 9.6v5"/>', 'i-inline'),
-  building: svg('<rect x="4.5" y="3.5" width="11" height="17" rx="1.6"/><path d="M15.5 9.5h2.5a1.5 1.5 0 0 1 1.5 1.5v9.5H15.5M8.2 7.8h3.6M8.2 11.5h3.6M8.2 15.2h3.6"/>', 'i-inline'),
-  code: svg('<path d="m8.2 8.2-4.2 3.8 4.2 3.8M15.8 8.2 20 12l-4.2 3.8M13.5 6l-3 12"/>', 'i-inline'),
-  spark: svg('<path d="m12 3.5 1.9 5.6L19.5 11l-5.6 1.9L12 18.5l-1.9-5.6L4.5 11l5.6-1.9Z"/>', 'i-inline'),
-  phone: svg('<rect x="6.5" y="3.2" width="11" height="17.6" rx="2.4"/><path d="M10.8 17.4h2.4"/>'),
-  cpu: svg('<rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M10 10h4v4h-4ZM9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/>'),
-  layers: svg('<path d="m12 4 8.5 4.5L12 13 3.5 8.5Z"/><path d="m3.5 12.6 8.5 4.5 8.5-4.5M3.5 16.5 12 21l8.5-4.5"/>'),
-  branch: svg('<circle cx="6.8" cy="6.5" r="2.2"/><circle cx="6.8" cy="17.5" r="2.2"/><circle cx="17.2" cy="9.2" r="2.2"/><path d="M6.8 8.7v6.6M17.2 11.4c0 3.2-3.4 4-10.4 4"/>'),
-  wrench: svg('<path d="M14.6 6.2a4.6 4.6 0 0 0-5.4 5.4L4.2 16.6a2.1 2.1 0 0 0 3 3l5-5a4.6 4.6 0 0 0 5.4-5.4l-2.6 2.6-2.8-.6-.6-2.8Z"/>'),
-  pkg: svg('<path d="m12 3.2 8 4.2v9.2l-8 4.2-8-4.2V7.4Z"/><path d="m4 7.4 8 4.2 8-4.2M12 11.6v9.2"/>'),
-  bluetooth: svg('<path d="m7.2 7.5 9.6 9L12 20.8V3.2l4.8 4.3-9.6 9"/>'),
-  rocket: svg('<path d="M12 3.5c3.5 2.4 5 6.4 5 10.2l-5 3.6-5-3.6c0-3.8 1.5-7.8 5-10.2Z"/><path d="M7 13.7 4.2 16.5l2.8.8M17 13.7l2.8 2.8-2.8.8M12 17.3v3.2"/><circle cx="12" cy="10" r="1.6"/>'),
-  mail: svg('<rect x="3.5" y="5.5" width="17" height="13" rx="2.4"/><path d="m4.5 7 7.5 6 7.5-6"/>', 'i-inline'),
+  about: svg('<circle cx="12" cy="8.2" r="3.6"/><path d="M4.8 19.6a7.2 7.2 0 0 1 14.4 0"/>', 'ic-sky'),
+  skills: svg('<path d="m12 4 8.5 4.5L12 13 3.5 8.5Z"/><path d="m3.5 12.6 8.5 4.5 8.5-4.5M3.5 16.5 12 21l8.5-4.5"/>', 'ic-violet'),
+  experience: svg('<rect x="3.5" y="7.5" width="17" height="12" rx="2.4"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5M3.5 12.8h17"/>', 'ic-amber'),
+  contact: svg('<rect x="3.5" y="5.5" width="17" height="13" rx="2.4"/><path d="m4.5 7 7.5 6 7.5-6"/>', 'ic-green'),
+  pin: svg('<path d="M12 20.8s6.5-5.6 6.5-10.8a6.5 6.5 0 1 0-13 0c0 5.2 6.5 10.8 6.5 10.8Z"/><circle cx="12" cy="10" r="2.2"/>', 'i-inline ic-coral'),
+  clock: svg('<circle cx="12" cy="12" r="8.2"/><path d="M12 7.5V12l3.2 2"/>', 'i-inline ic-sky'),
+  globe: svg('<circle cx="12" cy="12" r="8.2"/><path d="M3.8 12h16.4M12 3.8a12.5 12.5 0 0 1 0 16.4M12 3.8a12.5 12.5 0 0 0 0 16.4"/>', 'i-inline ic-teal'),
+  edu: svg('<path d="m2.8 9.6 9.2-4.4 9.2 4.4-9.2 4.4Z"/><path d="M6.4 11.4v4.4c0 1.4 2.5 2.7 5.6 2.7s5.6-1.3 5.6-2.7v-4.4M21.2 9.6v5"/>', 'i-inline ic-indigo'),
+  building: svg('<rect x="4.5" y="3.5" width="11" height="17" rx="1.6"/><path d="M15.5 9.5h2.5a1.5 1.5 0 0 1 1.5 1.5v9.5H15.5M8.2 7.8h3.6M8.2 11.5h3.6M8.2 15.2h3.6"/>', 'i-inline ic-sky'),
+  code: svg('<path d="m8.2 8.2-4.2 3.8 4.2 3.8M15.8 8.2 20 12l-4.2 3.8M13.5 6l-3 12"/>', 'i-inline ic-green'),
+  spark: svg('<path d="m12 3.5 1.9 5.6L19.5 11l-5.6 1.9L12 18.5l-1.9-5.6L4.5 11l5.6-1.9Z"/>', 'i-inline ic-amber'),
+  phone: svg('<rect x="6.5" y="3.2" width="11" height="17.6" rx="2.4"/><path d="M10.8 17.4h2.4"/>', 'ic-sky'),
+  cpu: svg('<rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M10 10h4v4h-4ZM9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/>', 'ic-violet'),
+  layers: svg('<path d="m12 4 8.5 4.5L12 13 3.5 8.5Z"/><path d="m3.5 12.6 8.5 4.5 8.5-4.5M3.5 16.5 12 21l8.5-4.5"/>', 'ic-indigo'),
+  branch: svg('<circle cx="6.8" cy="6.5" r="2.2"/><circle cx="6.8" cy="17.5" r="2.2"/><circle cx="17.2" cy="9.2" r="2.2"/><path d="M6.8 8.7v6.6M17.2 11.4c0 3.2-3.4 4-10.4 4"/>', 'ic-green'),
+  wrench: svg('<path d="M14.6 6.2a4.6 4.6 0 0 0-5.4 5.4L4.2 16.6a2.1 2.1 0 0 0 3 3l5-5a4.6 4.6 0 0 0 5.4-5.4l-2.6 2.6-2.8-.6-.6-2.8Z"/>', 'ic-amber'),
+  pkg: svg('<path d="m12 3.2 8 4.2v9.2l-8 4.2-8-4.2V7.4Z"/><path d="m4 7.4 8 4.2 8-4.2M12 11.6v9.2"/>', 'ic-orange'),
+  bluetooth: svg('<path d="m7.2 7.5 9.6 9L12 20.8V3.2l4.8 4.3-9.6 9"/>', 'ic-bluetooth'),
+  rocket: svg('<path d="M12 3.5c3.5 2.4 5 6.4 5 10.2l-5 3.6-5-3.6c0-3.8 1.5-7.8 5-10.2Z"/><path d="M7 13.7 4.2 16.5l2.8.8M17 13.7l2.8 2.8-2.8.8M12 17.3v3.2"/><circle cx="12" cy="10" r="1.6"/>', 'ic-orange'),
+  mail: svg('<rect x="3.5" y="5.5" width="17" height="13" rx="2.4"/><path d="m4.5 7 7.5 6 7.5-6"/>', 'i-inline ic-mail'),
   copy: svg('<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M5.5 15.5h-1a1.5 1.5 0 0 1-1.5-1.5V5.5A1.5 1.5 0 0 1 4.5 4h8.5a1.5 1.5 0 0 1 1.5 1.5v1"/>', 'i-inline'),
-  doc: svg('<path d="M7 3.5h6.6L18.5 8.4V19a1.8 1.8 0 0 1-1.8 1.8H7A1.8 1.8 0 0 1 5.2 19V5.3A1.8 1.8 0 0 1 7 3.5Z"/><path d="M13.5 3.5v5h5M8.6 13h6.8M8.6 16.5h4.5"/>'),
-  github: svg('<path d="M9.5 19.2c-4 .9-4-2-5.6-2.4m11.2 4.8v-3a2.6 2.6 0 0 0-.8-2c2.5-.3 5.2-1.2 5.2-5.6a4.4 4.4 0 0 0-1.2-3 4 4 0 0 0-.1-3s-1-.3-3.1 1.2a10.6 10.6 0 0 0-5.6 0C7.4 4.7 6.4 5 6.4 5a4 4 0 0 0-.1 3 4.4 4.4 0 0 0-1.2 3c0 4.4 2.7 5.3 5.2 5.6a2.6 2.6 0 0 0-.8 2v3"/>'),
-  linkedin: svg('<rect x="3.8" y="3.8" width="16.4" height="16.4" rx="2.6"/><path d="M8.2 10.2v6M8.2 7.4v.1M12 16.2v-3.5a2.3 2.3 0 0 1 4.6 0v3.5M12 10.2v6"/>'),
-  instagram: svg('<rect x="3.8" y="3.8" width="16.4" height="16.4" rx="4.4"/><circle cx="12" cy="12" r="3.6"/><path d="M16.8 7.2v.1"/>'),
-  grid: svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>', 'i-inline'),
-  tel: svg('<path d="M6.4 4.5h3.2l1.4 3.8-2 1.4a11.5 11.5 0 0 0 5.3 5.3l1.4-2 3.8 1.4v3.2a1.8 1.8 0 0 1-2 1.8A15.4 15.4 0 0 1 4.6 6.5a1.8 1.8 0 0 1 1.8-2Z"/>'),
+  doc: svg('<path d="M7 3.5h6.6L18.5 8.4V19a1.8 1.8 0 0 1-1.8 1.8H7A1.8 1.8 0 0 1 5.2 19V5.3A1.8 1.8 0 0 1 7 3.5Z"/><path d="M13.5 3.5v5h5M8.6 13h6.8M8.6 16.5h4.5"/>', 'ic-pdf'),
+  github: svg('<path d="M9.5 19.2c-4 .9-4-2-5.6-2.4m11.2 4.8v-3a2.6 2.6 0 0 0-.8-2c2.5-.3 5.2-1.2 5.2-5.6a4.4 4.4 0 0 0-1.2-3 4 4 0 0 0-.1-3s-1-.3-3.1 1.2a10.6 10.6 0 0 0-5.6 0C7.4 4.7 6.4 5 6.4 5a4 4 0 0 0-.1 3 4.4 4.4 0 0 0-1.2 3c0 4.4 2.7 5.3 5.2 5.6a2.6 2.6 0 0 0-.8 2v3"/>', 'ic-github'),
+  linkedin: svg('<rect x="3.8" y="3.8" width="16.4" height="16.4" rx="2.6"/><path d="M8.2 10.2v6M8.2 7.4v.1M12 16.2v-3.5a2.3 2.3 0 0 1 4.6 0v3.5M12 10.2v6"/>', 'ic-linkedin'),
+  instagram: svg('<rect x="3.8" y="3.8" width="16.4" height="16.4" rx="4.4"/><circle cx="12" cy="12" r="3.6"/><path d="M16.8 7.2v.1"/>', 'ic-instagram'),
+  grid: svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>', 'i-inline ic-sky'),
+  tel: svg('<path d="M6.4 4.5h3.2l1.4 3.8-2 1.4a11.5 11.5 0 0 0 5.3 5.3l1.4-2 3.8 1.4v3.2a1.8 1.8 0 0 1-2 1.8A15.4 15.4 0 0 1 4.6 6.5a1.8 1.8 0 0 1 1.8-2Z"/>', 'ic-phone'),
 };
 
 const factIcon = (/** @type {string} */ label) => {
@@ -158,7 +158,28 @@ const wayIcon = (/** @type {string} */ label, /** @type {string} */ url) => {
   if (/r[eé]sum[eé]|cv|\.pdf/.test(s)) return icon.doc;
   return icon.globe;
 };
-const inlineIcon = (markup) => (markup.includes('class=') ? markup : markup.replace('<svg ', '<svg class="i-inline" '));
+const skillTone = (/** @type {string} */ name) => {
+  const s = String(name ?? '').toLowerCase();
+  if (/mobile|app|flutter/.test(s) && !/package/.test(s)) return 'ic-sky';
+  if (/ai|llm|agent/.test(s)) return 'ic-violet';
+  if (/arch|sdui|system/.test(s)) return 'ic-indigo';
+  if (/state|bloc|riverpod/.test(s)) return 'ic-green';
+  if (/tool|ci|cd|devops/.test(s)) return 'ic-amber';
+  if (/lang|code|other/.test(s)) return 'ic-pink';
+  if (/pack|lib|pub/.test(s)) return 'ic-orange';
+  return 'ic-indigo';
+};
+const wayTone = (/** @type {string} */ label, /** @type {string} */ url) => {
+  const s = `${label ?? ''} ${url ?? ''}`.toLowerCase();
+  if (/mailto:|email/.test(s)) return 'ic-mail';
+  if (/tel:|phone/.test(s)) return 'ic-phone';
+  if (/github/.test(s)) return 'ic-github';
+  if (/linkedin/.test(s)) return 'ic-linkedin';
+  if (/instagram/.test(s)) return 'ic-instagram';
+  if (/r[eé]sum[eé]|cv|\.pdf/.test(s)) return 'ic-pdf';
+  return 'ic-teal';
+};
+const inlineIcon = (markup) => (markup.includes('i-inline') ? markup : markup.includes('class="') ? markup.replace('class="', 'class="i-inline ') : markup.replace('<svg ', '<svg class="i-inline" '));
 
 /** @param {string} src @param {string} name @param {string} cls @param {number} size */
 const picture = (src, name, cls, size) => {
@@ -314,7 +335,7 @@ const experience = (c) => {
 /** @param {any} c */
 const skills = (c) => {
   const items = c.skills ?? [];
-  const badge = (/** @type {any} */ x, /** @type {string} */ cls) => `<span class="${cls} is-badge" aria-hidden="true">${skillIcon(x.name)}</span>`;
+  const badge = (/** @type {any} */ x, /** @type {string} */ cls) => `<span class="${cls} is-badge ${skillTone(x.name)}" aria-hidden="true">${skillIcon(x.name)}</span>`;
   const detail = articles(
     'skills',
     items,
@@ -340,7 +361,7 @@ const contact = (c) => {
     .filter((r) => safeUrl(r.url))
     .map(
       (r) =>
-        `<li><a href="${esc(safeUrl(r.url))}"${/^tel:/.test(r.url) ? '' : ' target="_blank" rel="noopener"'}><span class="way-icon" aria-hidden="true">${wayIcon(r.label, r.url)}</span><span class="ways-label">${esc(r.label)}</span><span class="ways-note">${esc(r.note)}</span>${icon.out}</a></li>`,
+        `<li><a href="${esc(safeUrl(r.url))}"${/^tel:/.test(r.url) ? '' : ' target="_blank" rel="noopener"'}><span class="way-icon ${wayTone(r.label, r.url)}" aria-hidden="true">${wayIcon(r.label, r.url)}</span><span class="ways-label">${esc(r.label)}</span><span class="ways-note">${esc(r.note)}</span>${icon.out}</a></li>`,
     )
     .join('')}</ul>`;
   return section('contact', c.menu.contact, main, detail, { glyph: icon.contact });

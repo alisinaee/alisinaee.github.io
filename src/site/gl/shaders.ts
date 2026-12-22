@@ -26,6 +26,8 @@ precision highp float;
 in vec2 vQ;
 uniform sampler2D uTexA;
 uniform sampler2D uTexB;
+uniform sampler2D uPicA;
+uniform sampler2D uPicB;
 uniform vec4 uMapA;  // u scale, u shift, mirror (-1 on the back face), roll offset
 uniform vec4 uMapB;
 uniform float uHasB;
@@ -37,24 +39,29 @@ uniform vec3 uFgA;
 uniform vec3 uFgB;
 uniform float uShade;
 out vec4 o;
-vec2 ink(sampler2D t, vec4 m, float once, vec2 q) {
+float ink(sampler2D t, vec4 m, float once, vec2 q) {
   float u = q.x * m.x + m.y;
   float v = (m.z < 0.0 ? 1.0 - q.y : q.y) + m.w;
   float inside = step(0.0, v) * step(v, 1.0) * max(1.0 - once, step(0.0, u) * step(u, 1.0));
-  return texture(t, vec2(u, clamp(v, 0.0, 1.0)), -0.3).rg * inside;
+  return texture(t, vec2(u, clamp(v, 0.0, 1.0)), -0.3).r * inside;
 }
-vec3 paint(vec3 bg, vec3 fg, vec2 s) {
-  vec3 text = mix(bg, fg, s.r);
-  vec3 pic = mix(min(bg, fg), max(bg, fg), s.r);
-  return mix(text, pic, s.g);
+vec4 pic(sampler2D t, vec4 m, float once, vec2 q) {
+  float u = q.x * m.x + m.y;
+  float v = (m.z < 0.0 ? 1.0 - q.y : q.y) + m.w;
+  float inside = step(0.0, v) * step(v, 1.0) * max(1.0 - once, step(0.0, u) * step(u, 1.0));
+  vec4 c = texture(t, vec2(u, clamp(v, 0.0, 1.0)), -0.3);
+  return vec4(c.rgb, c.a * inside);
+}
+vec3 paint(vec3 bg, vec3 fg, float r, vec4 c) {
+  return mix(mix(bg, fg, r), c.rgb, c.a);
 }
 void main() {
   float e = vQ.y / max(fwidth(vQ.y), 1e-5);
   float edge = clamp(e + 0.5, 0.0, 1.0);
-  vec3 col = paint(uBgA, uFgA, ink(uTexA, uMapA, uOnceA, vQ));
+  vec3 col = paint(uBgA, uFgA, ink(uTexA, uMapA, uOnceA, vQ), pic(uPicA, uMapA, uOnceA, vQ));
   if (uHasB > 0.5) {
     // Rolling text: the incoming face pushes the old one up and out of the lane.
-    vec3 next = paint(uBgB, uFgB, ink(uTexB, uMapB, uOnceB, vQ));
+    vec3 next = paint(uBgB, uFgB, ink(uTexB, uMapB, uOnceB, vQ), pic(uPicB, uMapB, uOnceB, vQ));
     float at = vQ.y + uMapB.w;
     col = mix(col, next, clamp(at / max(fwidth(vQ.y), 1e-5) + 0.5, 0.0, 1.0));
   }

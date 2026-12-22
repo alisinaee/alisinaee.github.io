@@ -95,7 +95,7 @@ export class LaneField {
   speed = 1;
   calm = false;
   scene: LaneScene | null = null;
-  style: LaneStyle = { family: 'Lane Black', bold: 900, weight: 480, letters: 1, gap: 1, rows: 8.2, small: 0.36, grow: 1.3, menuHeight: 1, menuOuterHeight: 0.5, iconSize: 0.94, iconContrast: 1.15 };
+  style: LaneStyle = { family: 'Lane Black', bold: 900, weight: 480, letters: 1, gap: 1, rows: 8.2, small: 0.36, grow: 1.45, menuHeight: 1, menuOuterHeight: 0.5, iconSize: 0.94, iconContrast: 1 };
   /** menu lane pointed at, or null */
   active: number | null = null;
   private extent = 1;

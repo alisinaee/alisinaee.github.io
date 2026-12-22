@@ -6,6 +6,8 @@ export type RGB = [number, number, number];
 export interface Strip {
   /** null once it was let go */
   tex: WebGLTexture | null;
+  /** optional full-color RGBA texture for project/experience icons */
+  pic: WebGLTexture | null;
   /** width / height of one repeat */
   aspect: number;
   /** where the middle of the first phrase is, 0..1 */
@@ -122,6 +124,7 @@ export class Stage {
   private shadow!: Program;
   private quad!: WebGLBuffer;
   private vao!: WebGLVertexArrayObject;
+  private blank!: WebGLTexture;
   private scene: Target | null = null;
   private chain: Target[] = [];
   private soft: Target[][] = [];
@@ -175,6 +178,11 @@ export class Stage {
     const ext = gl.getExtension('EXT_texture_filter_anisotropic');
     this.aniso = ext ? Math.min(4, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number) : 0;
     this.maxTexture = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE) as number, 8192);
+    this.blank = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, this.blank);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   }
 
   private program(vs: string, fs: string): Program {
@@ -244,26 +252,44 @@ export class Stage {
     this.soft = SOFT.map(([from, to]) => Array.from({ length: from - to }, (_, i) => level(from - 1 - i)));
   }
 
-  /** Uploads white-on-black text as a one-channel texture that repeats sideways. */
-  upload({ canvas: source, mid }: { canvas: HTMLCanvasElement; mid: number }, key: string): Strip {
+  /** Uploads white-on-black text as a one-channel texture, plus an optional full-color RGBA icon layer. */
+  upload({ canvas: source, pic: color, mid }: { canvas: HTMLCanvasElement; pic?: HTMLCanvasElement | null; mid: number }, key: string): Strip {
     const gl = this.gl;
     const tex = gl.createTexture()!;
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, gl.RG, gl.UNSIGNED_BYTE, source);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, source);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     if (this.aniso > 1) gl.texParameterf(gl.TEXTURE_2D, 0x84fe, this.aniso);
-    return { tex, mid, key, aspect: source.width / source.height, bytes: source.width * source.height * 2 * 1.33, used: 0 };
+
+    let pic: WebGLTexture | null = null;
+    if (color) {
+      pic = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, pic);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, color);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if (this.aniso > 1) gl.texParameterf(gl.TEXTURE_2D, 0x84fe, this.aniso);
+    }
+    return { tex, pic, mid, key, aspect: source.width / source.height, bytes: source.width * source.height * (pic ? 5 : 1) * 1.33, used: 0 };
   }
 
   free(strip: Strip) {
-    if (!this.lost) this.gl.deleteTexture(strip.tex);
+    if (!this.lost) {
+      this.gl.deleteTexture(strip.tex);
+      if (strip.pic) this.gl.deleteTexture(strip.pic);
+    }
     strip.tex = null;
+    strip.pic = null;
   }
 
   render(lanes: LaneDraw[], angle: number, clear: RGB, glasses: GlassDraw[], light: [number, number]) {
@@ -289,6 +315,8 @@ export class Stage {
     gl.uniform1f(L.u.uBleed, 1.25 / this.scale);
     gl.uniform1i(L.u.uTexA, 0);
     gl.uniform1i(L.u.uTexB, 1);
+    gl.uniform1i(L.u.uPicA, 2);
+    gl.uniform1i(L.u.uPicB, 3);
     for (const d of lanes) {
       const s = Math.sin(d.angle);
       const c = Math.cos(d.angle);
@@ -351,6 +379,8 @@ export class Stage {
     const s = f.strip;
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, s.tex);
+    gl.activeTexture(gl.TEXTURE0 + unit + 2);
+    gl.bindTexture(gl.TEXTURE_2D, s.pic ?? this.blank);
     const per = 1 / (s.aspect * height);
     // Kept between 0 and 1, so a lane is as exact after a day as in its first second.
     const at = s.mid + f.shift / s.aspect - f.anchor * per;

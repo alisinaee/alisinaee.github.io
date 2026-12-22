@@ -570,6 +570,9 @@ html:not(.is-ready) :is(.dock, .menu) {
 .filter[aria-pressed='true'] svg {
   filter: none;
 }
+.filter[aria-pressed='true'] svg[class*='ic-'] {
+  color: color-mix(in srgb, var(--ic) 72%, #000);
+}
 @media (hover: hover) {
   .filter:not([aria-pressed='true']):hover {
     background: rgb(255 255 255 / 0.14);
@@ -663,11 +666,32 @@ html:not(.is-ready) :is(.dock, .menu) {
   width: 52%;
   height: 52%;
 }
+.is-badge[class*='ic-'] {
+  background: color-mix(in srgb, var(--ic) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ic) 42%, transparent);
+  color: var(--ic-fg, var(--ic));
+}
+.is-badge[class*='ic-'] svg[class*='ic-'],
+.way-icon[class*='ic-'] svg[class*='ic-'] {
+  color: inherit;
+}
 @media (min-width: 820px) {
   .row[aria-current] .is-badge {
     background: rgb(0 0 0 / 0.08);
     box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2);
     color: var(--black);
+  }
+  .row[aria-current] .is-badge[class*='ic-'] {
+    background: color-mix(in srgb, var(--ic) 18%, #fff);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ic) 38%, transparent);
+    color: color-mix(in srgb, var(--ic) 78%, #000);
+  }
+  .row[aria-current] .is-badge svg[class*='ic-'] {
+    color: inherit;
+  }
+  .row[aria-current] .row-meta svg[class*='ic-'],
+  .row[aria-current] .i-star {
+    color: color-mix(in srgb, var(--ic, #d97706) 72%, #000);
   }
 }
 .row-text {
@@ -711,7 +735,28 @@ html:not(.is-ready) :is(.dock, .menu) {
   width: 0.95rem;
   height: 0.95rem;
 }
+/* Real icon and brand accent colours */
+.ic-sky { --ic: #38bdf8; }
+.ic-violet { --ic: #a78bfa; }
+.ic-amber { --ic: #fbbf24; }
+.ic-green { --ic: #34d399; }
+.ic-coral { --ic: #f87171; }
+.ic-teal { --ic: #2dd4bf; }
+.ic-orange { --ic: #fb923c; }
+.ic-pink { --ic: #f472b6; }
+.ic-indigo { --ic: #818cf8; }
+.ic-mail { --ic: #38bdf8; }
+.ic-phone { --ic: #22c55e; }
+.ic-linkedin { --ic: #0a66c2; --ic-fg: #60a5fa; }
+.ic-instagram { --ic: #e1306c; }
+.ic-github { --ic: #e2e8f0; }
+.ic-pdf { --ic: #ef4444; --ic-fg: #f87171; }
+.ic-bluetooth { --ic: #3b82f6; --ic-fg: #60a5fa; }
+svg[class*='ic-'] {
+  color: var(--ic-fg, var(--ic));
+}
 .i-star {
+  color: #fbbf24;
   width: 0.95rem;
   height: 0.95rem;
   fill: currentColor;
@@ -815,6 +860,9 @@ html:not(.is-ready) :is(.dock, .menu) {
   .link:hover svg {
     filter: none;
   }
+  .link:hover svg[class*='ic-'] {
+    color: color-mix(in srgb, var(--ic) 72%, #000);
+  }
 }
 .words {
   margin-top: 28px;
@@ -866,6 +914,21 @@ html:not(.is-ready) :is(.dock, .menu) {
   border-radius: 14px;
   background: rgb(255 255 255 / 0.1);
   box-shadow: inset 0 0 0 1px var(--line);
+}
+.way-icon[class*='ic-'] {
+  background: color-mix(in srgb, var(--ic) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ic) 42%, transparent);
+  color: var(--ic-fg, var(--ic));
+}
+.way-icon.ic-linkedin {
+  background: rgb(10 102 194 / 0.28);
+  box-shadow: inset 0 0 0 1px rgb(56 189 248 / 0.42);
+  color: #60a5fa;
+}
+.way-icon.ic-instagram {
+  background: linear-gradient(135deg, rgb(245 133 41 / 0.28), rgb(221 42 123 / 0.3), rgb(129 52 175 / 0.28));
+  box-shadow: inset 0 0 0 1px rgb(225 48 108 / 0.45);
+  color: #f472b6;
 }
 .way-icon svg {
   width: 21px;

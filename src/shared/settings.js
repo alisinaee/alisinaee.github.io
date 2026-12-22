@@ -149,7 +149,7 @@ export const LOOK = [
       range('rowDim', 'Row text opacity', 15, 100, 5, '%', 100, 'Fade the moving letters into their row background.'),
       range('smallDim', 'Small rows opacity', 15, 100, 5, '%', 100, 'Fade only the small secondary rows.'),
       range('rowIconSize', 'Row icon size', 0, 140, 5, '%', 94, 'Size of project and experience icons in the rows. 0 hides them.'),
-      range('rowIcons', 'Row icon contrast', 50, 200, 5, '%', 115, 'Contrast of the icons in the moving rows.'),
+      range('rowIcons', 'Row icon contrast', 50, 200, 5, '%', 100, 'Contrast of the icons in the moving rows.'),
     ],
   },
 ];

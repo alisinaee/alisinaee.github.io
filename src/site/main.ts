@@ -493,7 +493,7 @@ function layout() {
       menuHeight: (o.menuHeight ?? 100) / 100,
       menuOuterHeight: (o.menuOuterHeight ?? 50) / 100,
       iconSize: (o.rowIconSize ?? 94) / 100,
-      iconContrast: (o.rowIcons ?? 115) / 100,
+      iconContrast: (o.rowIcons ?? 100) / 100,
     });
   }
   fitHero();

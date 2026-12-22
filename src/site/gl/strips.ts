@@ -18,7 +18,7 @@ export interface Type {
   gap: number;
   /** icon size relative to cap height (0 hides icons) */
   iconSize?: number;
-  /** monochrome icon contrast multiplier */
+  /** icon contrast multiplier */
   iconContrast?: number;
 }
 
@@ -48,7 +48,7 @@ export const keyOf = (w: StripWish) =>
     w.type.size.toFixed(2),
     w.type.gap.toFixed(2),
     (w.type.iconSize ?? 0.94).toFixed(2),
-    (w.type.iconContrast ?? 1.15).toFixed(2),
+    (w.type.iconContrast ?? 1).toFixed(2),
     ...w.items.map((x) => `${itemText(x)}\u0002${itemIcon(x)}`),
   ].join('\u0001');
 const fontOf = (t: Type, em: number) => `${t.weight} ${em}px "${t.family}", "Lane Text", system-ui, sans-serif`;
@@ -61,8 +61,8 @@ export class StripCache {
   private map = new Map<string, Strip>();
   private canvas = document.createElement('canvas');
   private ctx = this.canvas.getContext('2d', { alpha: false })!;
-  private iconCanvas = document.createElement('canvas');
-  private iconCtx = this.iconCanvas.getContext('2d', { willReadFrequently: true })!;
+  private picCanvas = document.createElement('canvas');
+  private picCtx = this.picCanvas.getContext('2d', { alpha: true })!;
   private icons = new Map<string, HTMLImageElement | 'loading' | 'error'>();
   private caps = new Map<string, number>();
   private bytes = 0;
@@ -95,33 +95,26 @@ export class StripCache {
     return null;
   }
 
-  /** Converts a loaded logo/icon into a monochrome RG bitmap (R = luminance, G = icon mask). */
-  private monoIcon(img: HTMLImageElement, size: number, contrast = 1.15) {
-    const px = Math.max(8, Math.round(size));
-    const c = this.iconCanvas;
-    const g = this.iconCtx;
-    c.width = px;
-    c.height = px;
-    g.fillStyle = '#f2f2f2';
-    g.fillRect(0, 0, px, px);
-    const ratio = Math.min(img.naturalWidth / px, img.naturalHeight / px) || 1;
-    const sw = px * ratio;
-    const sh = px * ratio;
+  private drawIcon(g: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, size: number, radius: number, contrast: number) {
+    const ratio = Math.min(img.naturalWidth / size, img.naturalHeight / size) || 1;
+    const sw = size * ratio;
+    const sh = size * ratio;
     const sx = (img.naturalWidth - sw) / 2;
     const sy = (img.naturalHeight - sh) / 2;
-    g.drawImage(img, sx, sy, sw, sh, 0, 0, px, px);
-    const image = g.getImageData(0, 0, px, px);
-    const d = image.data;
-    for (let i = 0; i < d.length; i += 4) {
-      const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-      const out = Math.min(255, Math.max(0, (l - 128) * contrast + 128));
-      d[i] = out;
-      d[i + 1] = 255;
-      d[i + 2] = 0;
-      d[i + 3] = 255;
-    }
-    g.putImageData(image, 0, 0);
-    return c;
+    g.save();
+    g.beginPath();
+    g.roundRect(x, y, size, size, radius);
+    g.clip();
+    g.filter = Math.abs(contrast - 1) > 0.01 ? `contrast(${contrast})` : 'none';
+    g.drawImage(img, sx, sy, sw, sh, x, y, size, size);
+    g.restore();
+    g.save();
+    g.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    g.lineWidth = Math.max(1, size * 0.032);
+    g.beginPath();
+    g.roundRect(x, y, size, size, radius);
+    g.stroke();
+    g.restore();
   }
 
   /** Size of one em, relative to the lane height. Every font gets capitals of the same height. */
@@ -186,12 +179,13 @@ export class StripCache {
     ctx.font = fontOf(type, em);
     let widths = items.map((t) => ctx.measureText(itemText(t)).width);
     const iconScale = type.iconSize ?? 0.94;
-    const iconContrast = type.iconContrast ?? 1.15;
+    const iconContrast = type.iconContrast ?? 1;
     const loaded = items.map((t) => {
       if (iconScale <= 0) return null;
       const url = itemIcon(t);
       return url ? this.loadIcon(url) : null;
     });
+    const hasIcons = loaded.some(Boolean);
     const iconUnit = loaded.map((img) => (img ? iconScale + 0.28 : 0));
     const gap = GAP * type.gap;
     const extra = once ? GAP * 2 : gap * 2 + DOT;
@@ -209,11 +203,17 @@ export class StripCache {
 
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, canvas.width, h);
-    ctx.fillStyle = '#f00';
-    ctx.strokeStyle = '#f00';
+    ctx.fillStyle = '#fff';
     ctx.font = fontOf(type, em);
     ctx.textBaseline = 'alphabetic';
     ctx.scale(canvas.width / total, 1);
+
+    if (hasIcons) {
+      this.picCanvas.width = canvas.width;
+      this.picCanvas.height = h;
+      this.picCtx.clearRect(0, 0, canvas.width, h);
+      this.picCtx.scale(canvas.width / total, 1);
+    }
     const middle = h * (0.5 - LIFT);
 
     // The strip repeats in the middle of a gap, where there is nothing to cut through.
@@ -224,29 +224,15 @@ export class StripCache {
       if (img) {
         const size = cap * iconScale;
         const y = middle - size / 2;
-        const r = size * 0.24;
-        ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(x, y, size, size, r);
-        ctx.clip();
-        ctx.drawImage(this.monoIcon(img, size, iconContrast), x, y, size, size);
-        ctx.restore();
-        ctx.save();
-        ctx.strokeStyle = '#f00';
-        ctx.lineWidth = Math.max(1.5, cap * 0.045);
-        ctx.beginPath();
-        ctx.roundRect(x, y, size, size, r);
-        ctx.stroke();
-        ctx.restore();
+        this.drawIcon(this.picCtx, img, x, y, size, size * 0.24, iconContrast);
         x += cap * iconUnit[i];
       }
-      ctx.fillStyle = '#f00';
       ctx.fillText(itemText(item), x, middle + cap / 2);
       x += widths[i];
       if (!once) this.tile(x + cap * (gap + DOT / 2), middle, cap * DOT, -angle);
       x += cap * extra;
     });
-    return { canvas, mid: (start + (widths[0] + cap * iconUnit[0]) / 2) / total };
+    return { canvas, pic: hasIcons ? this.picCanvas : null, mid: (start + (widths[0] + cap * iconUnit[0]) / 2) / total };
   }
 
   /** Separator: an app-icon shape that stands upright on screen while the lane is tilted. */
