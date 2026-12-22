@@ -15,5 +15,9 @@ export function keepLook(kept, look) {
   return [...kept, { name: `Mine ${last + 1}`, look: cleanLook(look) }];
 }
 
+/** Puts looks from somewhere else behind the ones that are there, as many as there is room for. @param {Kept[]} kept @param {Kept[]} more @returns {Kept[]} */
+export const joinLooks = (kept, more) =>
+  more.reduce((all, { look }) => (all.length >= LIMIT || all.some((k) => JSON.stringify(k.look) === JSON.stringify(look)) ? all : keepLook(all, look)), kept);
+
 /** @param {Kept[]} kept @param {string | null} name @returns {Kept[]} */
 export const dropLook = (kept, name) => kept.filter((k) => k.name !== name);

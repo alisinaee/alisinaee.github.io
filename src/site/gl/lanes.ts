@@ -5,6 +5,8 @@ import { itemIcon, itemText, keyOf, StripCache, type LaneItem, type StripWish } 
 export interface Paint {
   bg: RGB;
   fg: RGB;
+  /** strength and brightness of the app icons, 1 and 1 when they are left out */
+  tone?: [number, number];
 }
 
 /** What the lanes show. Lane 0 is in the middle; even lanes are big, odd ones small. */
@@ -37,14 +39,15 @@ export interface LaneStyle {
   menuHeight: number;
   /** height of outer rows around the menu relative to a menu row */
   menuOuterHeight: number;
-  /** icon size relative to cap height (0 hides icons) */
-  iconSize: number;
-  /** contrast multiplier for row icons */
-  iconContrast: number;
+  /** size of the app icons in cap heights, 0 leaves them out */
+  icon: number;
+  /** their contrast, 1 is as they are */
+  punch: number;
 }
 
 /** One face of a lane: its text, its colours and where the text is. */
 interface Side extends Paint {
+  tone: [number, number];
   items: LaneItem[];
   once: boolean;
   shift: number;
@@ -85,6 +88,8 @@ const even = (i: number) => i % 2 === 0;
 const cycle = (i: number, n: number) => ((i % n) + n) % n;
 const same = (a: LaneItem[], b: LaneItem[]) => a.length === b.length && a.every((x, i) => itemText(x) === itemText(b[i]) && itemIcon(x) === itemIcon(b[i]));
 const BLANK: Paint = { bg: [0, 0, 0], fg: [0, 0, 0] };
+/** app icons as they are */
+const FULL: [number, number] = [1, 1];
 
 export class LaneField {
   readonly strips: StripCache;
@@ -95,7 +100,7 @@ export class LaneField {
   speed = 1;
   calm = false;
   scene: LaneScene | null = null;
-  style: LaneStyle = { family: 'Lane Black', bold: 900, weight: 480, letters: 1, gap: 1, rows: 8.2, small: 0.36, grow: 1.45, menuHeight: 1, menuOuterHeight: 0.5, iconSize: 0.94, iconContrast: 1 };
+  style: LaneStyle = { family: 'Lane Black', bold: 900, weight: 480, letters: 1, gap: 1, rows: 8.2, small: 0.36, grow: 1.45, menuHeight: 1, menuOuterHeight: 0.5, icon: 0.94, punch: 1 };
   /** menu lane pointed at, or null */
   active: number | null = null;
   private extent = 1;
@@ -114,7 +119,7 @@ export class LaneField {
   constructor(private stage: Stage) {
     const phone = Math.min(screen.width, screen.height) < 820;
     this.strips = new StripCache(stage, (phone ? 40 : 110) * 1024 * 1024);
-    this.strips.onIconLoad = () => this.refresh();
+    this.strips.onchange = () => this.version++;
     for (let i = -OUTER; i <= OUTER; i++) {
       // Neighbours of the same size run against each other, at slightly different speeds.
       const pair = Math.floor(i / 2);
@@ -125,7 +130,7 @@ export class LaneField {
         turn: new Spring(0, 1, 1),
         wait: 0,
         mode: 'cut',
-        a: { items: [], once: false, shift: 0, anchor: 0, strip: null, version: 0, bg: [0, 0, 0], fg: [0, 0, 0], to: BLANK },
+        a: { items: [], once: false, shift: 0, anchor: 0, strip: null, version: 0, bg: [0, 0, 0], fg: [0, 0, 0], tone: [1, 1], to: BLANK },
         b: null,
         pace: way * (even(i) ? 0.36 + 0.06 * cycle(pair, 3) : -0.8 - 0.12 * cycle(pair, 3)),
         v: 0,
@@ -140,6 +145,7 @@ export class LaneField {
     this.height = height;
     this.head = head;
     this.style = style;
+    this.stage.punch = style.punch;
     this.version++;
     this.extent = width * Math.abs(Math.sin(this.angle)) + height * Math.abs(Math.cos(this.angle));
     this.aim(this.lanes.every((l) => l.height.value === 0));
@@ -209,11 +215,6 @@ export class LaneField {
       else if (hover && (MENU_LANES as readonly number[]).includes(lane.index)) lane.height.to(target, 2.6, 0.78);
       else lane.height.to(target, Math.max(0.5, 1.2 - Math.abs(lane.index) * 0.02), 0.86);
     }
-  }
-
-  /** Marks cached lane strips for redraw after async assets like icons finish loading. */
-  refresh() {
-    this.version++;
   }
 
   // ------------------------------------------------------------------- state
@@ -333,15 +334,14 @@ export class LaneField {
       version: 0,
       bg: [...to.bg],
       fg: [...to.fg],
+      tone: [...(to.tone ?? FULL)],
       to,
     };
   }
 
   private type(bold: boolean) {
-    const { family, bold: heavy, weight, letters, gap, iconSize, iconContrast } = this.style;
-    return bold
-      ? { family, weight: heavy, size: letters, gap, iconSize, iconContrast }
-      : { family: 'Lane Text', weight, size: letters, gap, iconSize, iconContrast };
+    const { family, bold: heavy, weight, letters, gap, icon } = this.style;
+    return bold ? { family, weight: heavy, size: letters, gap, icon } : { family: 'Lane Text', weight, size: letters, gap, icon };
   }
 
   /** The texture a side needs: sharp at the size it is shown at, in steps, so small changes reuse it. */
@@ -407,6 +407,8 @@ export class LaneField {
           side.bg[k] = lerp(side.bg[k], side.to.bg[k], fade);
           side.fg[k] = lerp(side.fg[k], side.to.fg[k], fade);
         }
+        const tone = side.to.tone ?? FULL;
+        for (let k = 0; k < 2; k++) side.tone[k] = lerp(side.tone[k], tone[k], fade);
       }
     }
     this.place();

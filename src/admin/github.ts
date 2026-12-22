@@ -1,4 +1,4 @@
-import { dropLook, keepLook, readKept } from '../shared/kept.js';
+import { dropLook, joinLooks, keepLook, readKept } from '../shared/kept.js';
 import { contentHash } from '../shared/look.js';
 import { mediaName } from '../shared/media.js';
 import { listRepos } from '../shared/repos.js';
@@ -8,6 +8,10 @@ import { ApiError, type Api } from './api.ts';
 // GitHub Pages has no server, so there the panel does the work of the server itself. It keeps
 // everything in the repository that the site is built from. A save is one commit, and after
 // every commit GitHub builds the site again and puts it online.
+//
+// That needs a GitHub token. Without one a save stays in this browser, and only this browser
+// shows it. The name and the password open no more than that: whoever reads this file could
+// get past them, so they are no lock. The token is.
 
 const SESSION_KEY = 'admin-session';
 const KEY = 'github-token';
@@ -15,7 +19,10 @@ const DEMO_CONTENT = 'demo-content';
 const DEMO_BASE = 'demo-base';
 const DEMO_LOOKS = 'demo-looks';
 const DEMO_MEDIA = 'demo-media';
-const EXPECTED_HASH = '36c8ee0270a91d0d2dea3893c9ec3c1e538ea85675974e5af520294f369d77e1';
+/** edits that were made before the site got a newer version */
+const DEMO_OLD = 'demo-old';
+/** "name:password", hashed */
+const ACCOUNT = '36c8ee0270a91d0d2dea3893c9ec3c1e538ea85675974e5af520294f369d77e1';
 const CONTENT = 'data/content.json';
 const LOOKS = 'data/looks.json';
 
@@ -46,8 +53,33 @@ async function base64(file: Blob) {
   return btoa(out);
 }
 
+/** Back from the form in which this browser keeps a file. */
+function fromData(url: string) {
+  const [head, body] = url.split(',');
+  return new Blob([Uint8Array.from(atob(body), (c) => c.charCodeAt(0))], { type: /^data:([^;,]*)/.exec(head)?.[1] });
+}
+
+/** Content that this browser keeps, or nothing when it does not fit the site any more. */
+function readable(key: string) {
+  try {
+    const found = readJsonStorage<unknown>(key);
+    return found && cleanContent(found);
+  } catch {
+    return null;
+  }
+}
+
+/** Edits that do not belong to the version that is online wait here until they are loaded or deleted. */
+function setAside() {
+  const edits = localStorage.getItem(DEMO_CONTENT);
+  if (!edits) return;
+  localStorage.removeItem(DEMO_CONTENT);
+  localStorage.removeItem(DEMO_BASE);
+  localStorage.setItem(DEMO_OLD, edits);
+}
+
 /** Answers the same addresses as the server, but from a repository. @param repo "owner/name" */
-export function repository(repo: string, branch: string): Api {
+export function repository(repo: string, branch: string, account = ACCOUNT): Api {
   const at = `/repos/${repo}`;
   let token = sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY) ?? '';
   let signedIn = sessionStorage.getItem(SESSION_KEY) !== null || localStorage.getItem(SESSION_KEY) !== null || token !== '';
@@ -142,11 +174,9 @@ export function repository(repo: string, branch: string): Api {
     localStorage.removeItem(SESSION_KEY);
   }
 
+  /** Deletes the edits of this browser. Looks that were kept stay, they have their own buttons. */
   function clearLocal() {
-    localStorage.removeItem(DEMO_CONTENT);
-    localStorage.removeItem(DEMO_BASE);
-    localStorage.removeItem(DEMO_LOOKS);
-    localStorage.removeItem(DEMO_MEDIA);
+    for (const key of [DEMO_CONTENT, DEMO_BASE, DEMO_OLD, DEMO_MEDIA]) localStorage.removeItem(key);
   }
 
   async function readPublishedContent() {
@@ -173,7 +203,7 @@ export function repository(repo: string, branch: string): Api {
     'GET /api/session': async () => ({ signedIn, needsSetup: false, github: token !== '' }),
     'POST /api/login': async ({ username, password, stay = false }) => {
       const hash = await sha256Hex(`${String(username ?? '').trim()}:${String(password ?? '')}`);
-      if (hash !== EXPECTED_HASH) throw new ApiError('Wrong username or password.', 401);
+      if (hash !== account) throw new ApiError('Wrong username or password.', 401);
       sessionStorage.removeItem(SESSION_KEY);
       localStorage.removeItem(SESSION_KEY);
       signedIn = true;
@@ -188,6 +218,8 @@ export function repository(repo: string, branch: string): Api {
       token = key;
       signedIn = true;
       (stay ? localStorage : sessionStorage).setItem(KEY, key);
+      // From now on the site is what GitHub has. Edits of this browser wait until they are published.
+      setAside();
       return { ok: true, github: true };
     },
     'DELETE /api/github-token': async () => {
@@ -196,19 +228,24 @@ export function repository(repo: string, branch: string): Api {
     },
     'POST /api/logout': async () => (forgetAll(), { ok: true }),
     'DELETE /api/local': async () => (clearLocal(), { ok: true }),
+    'DELETE /api/old': async () => {
+      localStorage.removeItem(DEMO_OLD);
+      if (!localStorage.getItem(DEMO_CONTENT)) localStorage.removeItem(DEMO_MEDIA);
+      return { ok: true };
+    },
 
+    // `base` names the version of the site, `old` are edits from before that version.
     'GET /api/content': async () => {
       if (token !== '') {
         const { data, sha } = await read(CONTENT);
-        return { content: cleanContent(data), tag: sha };
+        const content = cleanContent(data);
+        return { content, tag: sha, base: contentHash(content), old: readable(DEMO_OLD) };
       }
-      const pub = cleanContent(await readPublishedContent());
-      publishedHash = contentHash(pub);
-      const local = readJsonStorage<unknown>(DEMO_CONTENT);
-      const base = localStorage.getItem(DEMO_BASE);
-      if (local && base === publishedHash) return { content: cleanContent(local), tag: 'local', local: true };
-      if (local) clearLocal();
-      return { content: pub, tag: 'published', local: false };
+      const online = cleanContent(await readPublishedContent());
+      publishedHash = contentHash(online);
+      if (localStorage.getItem(DEMO_BASE) !== publishedHash) setAside();
+      const mine = readable(DEMO_CONTENT);
+      return { content: mine ?? online, tag: mine ? 'local' : 'published', local: mine !== null, base: publishedHash, old: readable(DEMO_OLD) };
     },
     'PUT /api/content': async ({ content, tag }) => {
       const clean = cleanContent(content);
@@ -221,33 +258,35 @@ export function repository(repo: string, branch: string): Api {
         }
         return { content: clean, tag: 'local', local: true };
       }
+      // Files and looks that this browser kept while there was no token go along.
+      for (const [url, file] of Object.entries(readJsonStorage<Record<string, string>>(DEMO_MEDIA) ?? {})) if (!waiting.has(url)) waiting.set(url, fromData(file));
+      const mine = localLooks();
       const words = JSON.stringify(clean);
       const used = [...waiting].filter(([url]) => words.includes(`"${url}"`));
       const names = await commit(async (head) => {
         const now = await read(CONTENT, head);
         if (tag && now.sha !== tag) throw new ApiError('The content was changed somewhere else since you opened it.', 409);
         const parts = GROUPS.filter((g) => JSON.stringify(now.data[g.key]) !== JSON.stringify(clean[g.key])).map((g) => g.label.toLowerCase());
-        return { message: `Update ${parts.join(', ') || 'the content'}`, files: [[CONTENT, asFile(clean)], ...used.map(([url, file]): Files[number] => [`data${url}`, file])] };
+        return { message: `Update ${parts.join(', ') || 'the content'}`, files: [[CONTENT, asFile(clean)], ...used.map(([url, file]): Files[number] => [`data${url}`, file]), ...(mine.length ? [[LOOKS, asFile(joinLooks(await looks(head), mine))] as Files[number]] : [])] };
       });
       for (const [url] of used) waiting.delete(url);
-      localStorage.removeItem(DEMO_CONTENT);
-      localStorage.removeItem(DEMO_BASE);
-      localStorage.removeItem(DEMO_MEDIA);
+      localStorage.removeItem(DEMO_LOOKS);
+      if (!localStorage.getItem(DEMO_OLD)) localStorage.removeItem(DEMO_MEDIA);
       return { content: clean, tag: names.get(CONTENT) };
     },
     'POST /api/check': async (data) => ({ content: cleanContent(data) }),
     'POST /api/media': async (file: Blob, query) => {
       const url = `/media/${await mediaName(new Uint8Array(await file.arrayBuffer()), query.get('name') ?? '')}`;
-      waiting.set(url, file);
-      if (token === '' && file.size <= 512 * 1024) {
+      if (token === '') {
         try {
-          const savedMedia = readJsonStorage<Record<string, string>>(DEMO_MEDIA) ?? {};
-          savedMedia[url] = `data:${file.type || 'application/octet-stream'};base64,${await base64(file)}`;
-          localStorage.setItem(DEMO_MEDIA, JSON.stringify(savedMedia));
+          const kept = readJsonStorage<Record<string, string>>(DEMO_MEDIA) ?? {};
+          kept[url] = `data:${file.type || 'application/octet-stream'};base64,${await base64(file)}`;
+          localStorage.setItem(DEMO_MEDIA, JSON.stringify(kept));
         } catch {
-          // Best-effort persistence in browser mode; in-memory preview still works.
+          throw new ApiError('This file is too big to keep in this browser. Connect GitHub under Account first.', 413);
         }
       }
+      waiting.set(url, file);
       return { url };
     },
 

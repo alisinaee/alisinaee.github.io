@@ -1,3 +1,6 @@
+/** The most app icons one row picture can hold. */
+export const ICONS = 5;
+
 /** One lane: a long quad in the rotated frame that can turn around its own axis. */
 export const laneVert = /* glsl */ `#version 300 es
 in vec2 aPos;
@@ -23,11 +26,11 @@ void main() {
 
 export const laneFrag = /* glsl */ `#version 300 es
 precision highp float;
+precision highp sampler2DArray;
 in vec2 vQ;
 uniform sampler2D uTexA;
 uniform sampler2D uTexB;
-uniform sampler2D uPicA;
-uniform sampler2D uPicB;
+uniform sampler2DArray uIcons; // the app icons of all rows, one layer each
 uniform vec4 uMapA;  // u scale, u shift, mirror (-1 on the back face), roll offset
 uniform vec4 uMapB;
 uniform float uHasB;
@@ -37,6 +40,13 @@ uniform vec3 uBgA;
 uniform vec3 uBgB;
 uniform vec3 uFgA;
 uniform vec3 uFgB;
+uniform vec2 uIconA[${ICONS}]; // where an icon starts along the text, and its layer
+uniform vec2 uIconB[${ICONS}];
+uniform vec3 uIconBoxA; // width of an icon along the text, its top and its height
+uniform vec3 uIconBoxB;
+uniform vec2 uToneA; // strength and brightness of the icons
+uniform vec2 uToneB;
+uniform float uPunch; // their contrast
 uniform float uShade;
 out vec4 o;
 float ink(sampler2D t, vec4 m, float once, vec2 q) {
@@ -45,23 +55,32 @@ float ink(sampler2D t, vec4 m, float once, vec2 q) {
   float inside = step(0.0, v) * step(v, 1.0) * max(1.0 - once, step(0.0, u) * step(u, 1.0));
   return texture(t, vec2(u, clamp(v, 0.0, 1.0)), -0.3).r * inside;
 }
-vec4 pic(sampler2D t, vec4 m, float once, vec2 q) {
-  float u = q.x * m.x + m.y;
-  float v = (m.z < 0.0 ? 1.0 - q.y : q.y) + m.w;
-  float inside = step(0.0, v) * step(v, 1.0) * max(1.0 - once, step(0.0, u) * step(u, 1.0));
-  vec4 c = texture(t, vec2(u, clamp(v, 0.0, 1.0)), -0.3);
-  return vec4(c.rgb, c.a * inside);
+// The icon at this point, its colour already multiplied by its alpha: that keeps the edge clean on any row.
+vec4 icon(vec2 list[${ICONS}], vec3 box, vec4 m, vec2 dx, vec2 dy) {
+  if (box.x <= 0.0) return vec4(0.0);
+  float u = fract(vQ.x * m.x + m.y);
+  float v = (m.z < 0.0 ? 1.0 - vQ.y : vQ.y) + m.w;
+  vec3 at = vec3(-1.0, (v - box.y) / box.z, 0.0);
+  for (int i = 0; i < ${ICONS}; i++) {
+    float x = (u - list[i].x) / box.x;
+    if (x > 0.0 && x < 1.0) at.xz = vec2(x, list[i].y);
+  }
+  if (at.x < 0.0 || at.y <= 0.0 || at.y >= 1.0) return vec4(0.0);
+  vec2 k = vec2(m.x / box.x, m.z / box.z) * 0.8;
+  return textureGrad(uIcons, at, dx * k, dy * k);
 }
-vec3 paint(vec3 bg, vec3 fg, float r, vec4 c) {
-  return mix(mix(bg, fg, r), c.rgb, c.a);
+vec3 paint(vec3 row, vec4 c, vec2 tone) {
+  vec3 rgb = clamp((c.rgb - c.a * 0.5) * uPunch + c.a * 0.5, 0.0, c.a) * tone.y;
+  return mix(row, row * (1.0 - c.a) + rgb, tone.x);
 }
 void main() {
   float e = vQ.y / max(fwidth(vQ.y), 1e-5);
   float edge = clamp(e + 0.5, 0.0, 1.0);
-  vec3 col = paint(uBgA, uFgA, ink(uTexA, uMapA, uOnceA, vQ), pic(uPicA, uMapA, uOnceA, vQ));
+  vec2 dx = dFdx(vQ), dy = dFdy(vQ);
+  vec3 col = paint(mix(uBgA, uFgA, ink(uTexA, uMapA, uOnceA, vQ)), icon(uIconA, uIconBoxA, uMapA, dx, dy), uToneA);
   if (uHasB > 0.5) {
     // Rolling text: the incoming face pushes the old one up and out of the lane.
-    vec3 next = paint(uBgB, uFgB, ink(uTexB, uMapB, uOnceB, vQ), pic(uPicB, uMapB, uOnceB, vQ));
+    vec3 next = paint(mix(uBgB, uFgB, ink(uTexB, uMapB, uOnceB, vQ)), icon(uIconB, uIconBoxB, uMapB, dx, dy), uToneB);
     float at = vQ.y + uMapB.w;
     col = mix(col, next, clamp(at / max(fwidth(vQ.y), 1e-5) + 0.5, 0.0, 1.0));
   }

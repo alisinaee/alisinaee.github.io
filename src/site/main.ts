@@ -18,36 +18,29 @@ const $$ = <T extends Element = HTMLElement>(sel: string, from: ParentNode = doc
 
 const preview = new URLSearchParams(location.search).has('preview') && window.parent !== window;
 let content = JSON.parse(document.getElementById('content')!.textContent!);
-const pubHash = contentHash(content);
-let usedLocal = false;
-if (!preview) {
-  try {
-    const raw = localStorage.getItem('demo-content');
-    const base = localStorage.getItem('demo-base');
-    if (raw && base !== pubHash) {
-      localStorage.removeItem('demo-content');
-      localStorage.removeItem('demo-base');
-      localStorage.removeItem('demo-looks');
-      localStorage.removeItem('demo-media');
-    } else if (raw) {
-      const local = JSON.parse(raw);
-      if (local && typeof local === 'object' && local.profile && local.look) {
-        content = { ...local, look: { ...content.look, ...local.look } };
-        usedLocal = true;
-        for (const [k, v] of Object.entries(lookVars(content.look))) root.style.setProperty(k, v);
-        let html = renderApp(content);
-        const savedMedia = JSON.parse(localStorage.getItem('demo-media') ?? '{}');
-        for (const [url, copy] of Object.entries<string>(savedMedia)) {
-          if (typeof copy === 'string' && copy.startsWith('data:')) html = html.replaceAll(`"${url}"`, `"${copy}"`);
-        }
-        app.innerHTML = html;
-      }
-    }
-  } catch {
-    // Ignore unreadable browser-mode draft and show published content.
+/** Shows edits that the online panel saved in this browser only. After an update of the site they wait in the panel. */
+function ownEdits() {
+  const base = localStorage.getItem('demo-base');
+  if (preview || !base || base !== contentHash(content)) return false;
+  const edits = JSON.parse(localStorage.getItem('demo-content') ?? 'null');
+  if (!edits?.profile || !edits.look) return false;
+  const mine = { ...edits, look: { ...content.look, ...edits.look } };
+  let html = renderApp(mine);
+  for (const [url, copy] of Object.entries<string>(JSON.parse(localStorage.getItem('demo-media') ?? '{}'))) {
+    if (typeof copy === 'string' && copy.startsWith('data:')) html = html.replaceAll(`"${url}"`, `"${copy}"`);
   }
+  app.innerHTML = html;
+  content = mine;
+  for (const [key, value] of Object.entries(lookVars(content.look))) root.style.setProperty(key, value);
+  return true;
 }
-if (!usedLocal && !app.firstElementChild) app.innerHTML = renderApp(content);
+let own = false;
+try {
+  own = ownEdits();
+} catch {
+  // Not readable, or this browser has no storage: the version that is online stays.
+}
+if (!own && !app.firstElementChild) app.innerHTML = renderApp(content);
 
 const isSection = (id: SceneId): id is SectionId => (SECTIONS as readonly string[]).includes(id);
 const wide = matchMedia('(min-width: 820px)');
@@ -501,8 +494,8 @@ function layout() {
       grow: o.grow / 100,
       menuHeight: (o.menuHeight ?? 100) / 100,
       menuOuterHeight: (o.menuOuterHeight ?? 50) / 100,
-      iconSize: (o.rowIconSize ?? 94) / 100,
-      iconContrast: (o.rowIcons ?? 100) / 100,
+      icon: (o.rowIconSize ?? 94) / 100,
+      punch: (o.rowIcons ?? 100) / 100,
     });
   }
   fitHero();
@@ -510,15 +503,12 @@ function layout() {
   dock.measure(true);
 }
 
-/** Leaves out the least important parts of the first box until it fits below the buttons. */
+/** Leaves out the least important parts of the first box until it fits below the buttons. The numbers add up: "1 2 3". */
 function fitHero() {
   const { el } = hero;
   const room = innerHeight - $('#dock').getBoundingClientRect().bottom - 20;
-  for (let step = 0; step <= 5; step++) {
-    if (step) el.dataset.fit = String(step);
-    else delete el.dataset.fit;
-    if (el.offsetHeight <= room) return;
-  }
+  delete el.dataset.fit;
+  for (let step = 1; step <= 6 && el.offsetHeight > room; step++) el.dataset.fit = `${el.dataset.fit ?? ''} ${step}`.trim();
 }
 
 /** Takes over new settings while the page keeps running, from the test page or the admin panel. */

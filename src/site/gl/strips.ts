@@ -1,4 +1,5 @@
-import type { Stage, Strip } from './stage';
+import { ICONS } from './shaders';
+import { ICON, MOST_ICONS, type Stage, type Strip } from './stage';
 
 /** Cap height, as a part of the lane height. */
 const CAPS = 0.656;
@@ -7,6 +8,11 @@ const LIFT = 0.03;
 /** Space around a phrase and the size of the separator, in cap heights. */
 const GAP = 0.42;
 const DOT = 0.33;
+/** Space between an app icon and its name, and how round the icon is, as a part of its size. */
+const LEAD = 0.28;
+const ROUND = 0.24;
+/** Empty px around the picture of an icon, so its edge stays smooth. */
+const AIR = 4;
 
 export interface Type {
   /** css family; the fallback fonts cover scripts it does not have */
@@ -16,13 +22,11 @@ export interface Type {
   size: number;
   /** space between phrases, 1 is the usual one */
   gap: number;
-  /** icon size relative to cap height (0 hides icons) */
-  iconSize?: number;
-  /** icon contrast multiplier */
-  iconContrast?: number;
+  /** size of the app icons in cap heights, 0 leaves them out */
+  icon: number;
 }
 
-/** One phrase on a moving row, with an optional icon URL. */
+/** One phrase on a moving row, some with an app icon in front. */
 export type LaneItem = string | { text: string; icon?: string };
 export const itemText = (item: LaneItem) => (typeof item === 'string' ? item : item.text);
 export const itemIcon = (item: LaneItem) => (typeof item === 'string' ? '' : item.icon ?? '');
@@ -47,8 +51,7 @@ export const keyOf = (w: StripWish) =>
     w.type.weight,
     w.type.size.toFixed(2),
     w.type.gap.toFixed(2),
-    (w.type.iconSize ?? 0.94).toFixed(2),
-    (w.type.iconContrast ?? 1).toFixed(2),
+    w.type.icon.toFixed(2),
     ...w.items.map((x) => `${itemText(x)}\u0002${itemIcon(x)}`),
   ].join('\u0001');
 const fontOf = (t: Type, em: number) => `${t.weight} ${em}px "${t.family}", "Lane Text", system-ui, sans-serif`;
@@ -61,60 +64,69 @@ export class StripCache {
   private map = new Map<string, Strip>();
   private canvas = document.createElement('canvas');
   private ctx = this.canvas.getContext('2d', { alpha: false })!;
-  private picCanvas = document.createElement('canvas');
-  private picCtx = this.picCanvas.getContext('2d', { alpha: true })!;
-  private icons = new Map<string, HTMLImageElement | 'loading' | 'error'>();
+  /** the app icons by address; their place in the list is their layer on the GPU */
+  private icons = new Map<string, { layer: number; img: HTMLImageElement; ready: boolean; broken: boolean }>();
   private caps = new Map<string, number>();
   private bytes = 0;
   private frame = 0;
-  onIconLoad: (() => void) | null = null;
+  /** called when rows have to be drawn again */
+  onchange: (() => void) | null = null;
 
   constructor(private stage: Stage, private budget: number) {}
 
-  private loadIcon(url: string): HTMLImageElement | null {
-    const cached = this.icons.get(url);
-    if (cached instanceof HTMLImageElement) return cached;
-    if (cached) return null;
-    this.icons.set(url, 'loading');
+  /**
+   * The layer an app icon has, or -1 without one. A row keeps the place for an icon that is
+   * still on its way, so nothing moves and nothing is drawn again when it arrives.
+   */
+  private layer(url: string): number {
+    if (!url) return -1;
+    const known = this.icons.get(url);
+    if (known) return known.broken ? -1 : known.layer;
+    if (this.icons.size >= MOST_ICONS) return -1;
     const img = new Image();
+    const icon = { layer: this.icons.size, img, ready: false, broken: false };
+    this.icons.set(url, icon);
+    this.place();
     img.decoding = 'async';
     img.onload = () => {
-      this.icons.set(url, img);
-      for (const [key, strip] of [...this.map]) {
-        if (!key.includes(`\u0002${url}`)) continue;
-        this.stage.free(strip);
-        this.map.delete(key);
-        this.bytes -= strip.bytes;
-      }
-      this.onIconLoad?.();
+      icon.ready = true;
+      this.put(icon);
     };
     img.onerror = () => {
-      this.icons.set(url, 'error');
+      icon.broken = true;
+      for (const [key, strip] of [...this.map]) if (key.includes(`\u0002${url}`)) this.drop(key, strip);
+      this.onchange?.();
     };
     img.src = url;
-    return null;
+    return icon.layer;
   }
 
-  private drawIcon(g: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, size: number, radius: number, contrast: number) {
-    const ratio = Math.min(img.naturalWidth / size, img.naturalHeight / size) || 1;
-    const sw = size * ratio;
-    const sh = size * ratio;
-    const sx = (img.naturalWidth - sw) / 2;
-    const sy = (img.naturalHeight - sh) / 2;
-    g.save();
+  /** Every icon gets its place on the GPU before a row shows it. A larger set starts empty. */
+  private place(again = false) {
+    if (this.stage.lost) return;
+    if (this.stage.makeRoom(this.icons.size) || again) for (const icon of this.icons.values()) if (icon.ready) this.put(icon);
+  }
+
+  /** Cuts an icon to a round square and hands it to the GPU. */
+  private put({ layer, img }: { layer: number; img: HTMLImageElement }) {
+    if (this.stage.lost) return;
+    const c = document.createElement('canvas');
+    c.width = c.height = ICON;
+    const g = c.getContext('2d')!;
+    const size = ICON - AIR * 2;
     g.beginPath();
-    g.roundRect(x, y, size, size, radius);
+    g.roundRect(AIR, AIR, size, size, size * ROUND);
     g.clip();
-    g.filter = Math.abs(contrast - 1) > 0.01 ? `contrast(${contrast})` : 'none';
-    g.drawImage(img, sx, sy, sw, sh, x, y, size, size);
-    g.restore();
-    g.save();
-    g.strokeStyle = 'rgba(255, 255, 255, 0.28)';
-    g.lineWidth = Math.max(1, size * 0.032);
-    g.beginPath();
-    g.roundRect(x, y, size, size, radius);
-    g.stroke();
-    g.restore();
+    const k = Math.max(size / img.naturalWidth, size / img.naturalHeight);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, (ICON - img.naturalWidth * k) / 2, (ICON - img.naturalHeight * k) / 2, img.naturalWidth * k, img.naturalHeight * k);
+    this.stage.putIcon(layer, c);
+  }
+
+  private drop(key: string, strip: Strip) {
+    this.stage.free(strip);
+    this.map.delete(key);
+    this.bytes -= strip.bytes;
   }
 
   /** Size of one em, relative to the lane height. Every font gets capitals of the same height. */
@@ -158,9 +170,7 @@ export class StripCache {
     if (this.bytes <= this.budget) return;
     for (const [key, strip] of [...this.map].sort((a, b) => a[1].used - b[1].used)) {
       if (this.bytes <= this.budget || strip.used === this.frame) break;
-      this.stage.free(strip);
-      this.map.delete(key);
-      this.bytes -= strip.bytes;
+      this.drop(key, strip);
     }
   }
 
@@ -170,6 +180,7 @@ export class StripCache {
     this.map.clear();
     this.caps.clear();
     this.bytes = 0;
+    this.place(true);
   }
 
   private draw({ items, px, angle, once, type }: StripWish) {
@@ -178,18 +189,11 @@ export class StripCache {
     let cap = px * CAPS * type.size;
     ctx.font = fontOf(type, em);
     let widths = items.map((t) => ctx.measureText(itemText(t)).width);
-    const iconScale = type.iconSize ?? 0.94;
-    const iconContrast = type.iconContrast ?? 1;
-    const loaded = items.map((t) => {
-      if (iconScale <= 0) return null;
-      const url = itemIcon(t);
-      return url ? this.loadIcon(url) : null;
-    });
-    const hasIcons = loaded.some(Boolean);
-    const iconUnit = loaded.map((img) => (img ? iconScale + 0.28 : 0));
+    const layers = items.map((t, i) => (type.icon > 0 && i < ICONS ? this.layer(itemIcon(t)) : -1));
+    const lead = layers.map((n) => (n < 0 ? 0 : type.icon + LEAD));
     const gap = GAP * type.gap;
     const extra = once ? GAP * 2 : gap * 2 + DOT;
-    let total = widths.reduce((a, w, i) => a + w + cap * (extra + iconUnit[i]), 0);
+    let total = widths.reduce((a, w, i) => a + w + cap * (extra + lead[i]), 0);
 
     // Very long lanes are drawn a little smaller instead of being cut.
     const fit = Math.min(1, this.stage.maxTexture / total);
@@ -207,32 +211,31 @@ export class StripCache {
     ctx.font = fontOf(type, em);
     ctx.textBaseline = 'alphabetic';
     ctx.scale(canvas.width / total, 1);
-
-    if (hasIcons) {
-      this.picCanvas.width = canvas.width;
-      this.picCanvas.height = h;
-      this.picCtx.clearRect(0, 0, canvas.width, h);
-      this.picCtx.scale(canvas.width / total, 1);
-    }
     const middle = h * (0.5 - LIFT);
 
     // The strip repeats in the middle of a gap, where there is nothing to cut through.
     const start = cap * (once ? GAP : gap / 2);
     let x = start;
+    const starts: [number, number][] = [];
+    const air = (cap * type.icon * AIR) / (ICON - AIR * 2);
     items.forEach((item, i) => {
-      const img = loaded[i];
-      if (img) {
-        const size = cap * iconScale;
-        const y = middle - size / 2;
-        this.drawIcon(this.picCtx, img, x, y, size, size * 0.24, iconContrast);
-        x += cap * iconUnit[i];
-      }
+      if (layers[i] >= 0) starts.push([(x - air) / total, layers[i]]);
+      x += cap * lead[i];
       ctx.fillText(itemText(item), x, middle + cap / 2);
       x += widths[i];
       if (!once) this.tile(x + cap * (gap + DOT / 2), middle, cap * DOT, -angle);
       x += cap * extra;
     });
-    return { canvas, pic: hasIcons ? this.picCanvas : null, mid: (start + (widths[0] + cap * iconUnit[0]) / 2) / total };
+    // The air around a picture is part of it, so it is laid out a little larger.
+    const size = (cap * type.icon * ICON) / (ICON - AIR * 2);
+    const icons: Strip['icons'] = starts.length
+      ? {
+          // Places that are not used lie outside of the text.
+          at: Float32Array.from({ length: ICONS * 2 }, (_, i) => starts[i >> 1]?.[i % 2] ?? 9),
+          box: [size / total, (middle - size / 2) / h, size / h],
+        }
+      : null;
+    return { canvas, icons, mid: (start + (widths[0] + cap * lead[0]) / 2) / total };
   }
 
   /** Separator: an app-icon shape that stands upright on screen while the lane is tilted. */

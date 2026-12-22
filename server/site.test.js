@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { after, before, describe, test } from 'node:test';
 import { DEFAULT_LOOK, LOOK, PRESETS, SETTINGS, withPreset } from '../src/shared/settings.js';
-import { json, renderApp, renderHead, safeUrl, slug, slugs } from '../src/shared/render.js';
+import { logoOf } from '../src/shared/logos.js';
+import { formatDownloads, json, parseDownloads, renderApp, renderHead, safeUrl, slug, slugs } from '../src/shared/render.js';
 import { cleanContent, cleanLook, ContentError } from '../src/shared/schema.js';
 import { exportSite } from './export.js';
 import { createLab } from './lab.js';
@@ -254,22 +255,41 @@ describe('templates', () => {
     assert.match(html, /data-item="two"/);
   });
 
-  test('app market download cards appear in Home, About summary, and Work', () => {
-    const withMarkets = {
+  test('installs are counted store by store in the first box, in About and in Work', () => {
+    const [first, second, third] = sample.experience;
+    const html = renderApp({
       ...sample,
       experience: [
-        { ...sample.experience[0], markets: [{ store: 'Café Bazaar', downloads: '1.1M+', url: 'https://cafebazaar.ir/app/a' }, { store: 'Myket', downloads: '500K+', url: 'https://myket.ir/app/a' }] },
-        { ...sample.experience[1], markets: [{ store: 'Café Bazaar', downloads: '260K+', url: '' }] },
+        { ...first, markets: [{ store: 'Café Bazaar', downloads: '1.1M+', url: 'https://cafebazaar.ir/app/a' }, { store: 'Myket', downloads: '500K+', url: 'https://myket.ir/app/a' }] },
+        { ...second, markets: [{ store: 'Café Bazaar', downloads: '260K+', url: '' }, { store: 'Sibche', downloads: 'iOS', url: '' }] },
+        third,
       ],
-    };
-    const html = renderApp(withMarkets, 'about');
-    assert.match(html, /hero-markets/);
-    assert.match(html, /1\.8M\+/);
-    assert.match(html, /markets is-summary/);
-    assert.match(html, /1\.3M\+/);
-    assert.match(html, /500K\+/);
-    assert.match(html, /row-dl/);
-    assert.match(html, /1\.6M\+/);
+    });
+    const part = (id) => html.split(`<section class="${id === 'home' ? 'hero' : 'section'}`).find((s) => s.includes(`id="${id}"`));
+    const texts = (id, list) => [...part(id).split(`class="${list}"`)[1].split('</ul>')[0].matchAll(/<strong>([^<]*)<\/strong><span>(?:<svg.*?<\/svg>)?([^<]*)/g)].map((m) => `${m[1]} ${m[2]}`);
+    assert.deepEqual(texts('home', 'installs'), ['1.8M+ installs', '1.3M+ Café Bazaar', '500K+ Myket']);
+    assert.deepEqual(texts('about', 'stores'), ['1.3M+ Café Bazaar', '500K+ Myket', '1 app Sibche']);
+    assert.match(part('experience'), /class="row-installs">.*?1\.6M\+<\/span>/);
+    assert.match(part('experience'), /<a href="https:\/\/myket\.ir\/app\/a"[^>]*><svg class="logo"[^>]*><use href="#logo-myket"\/>/);
+    assert.doesNotMatch(renderApp(sample), /class="(installs|stores)"/, 'nothing is shown without stores');
+  });
+
+  test('only a number of installs is counted', () => {
+    for (const [text, number] of [['1.1M+', 1_100_000], ['500K', 500_000], ['5,000+', 5000], ['12,500 installs', 12_500], ['iOS', 0], ['5.0★ · Live', 0], ['', 0], [undefined, 0]]) assert.equal(parseDownloads(text), number, String(text));
+    assert.deepEqual([0, 950, 5000, 959_999, 1_000_000, 2_310_000].map(formatDownloads), ['', '950+', '5K+', '959K+', '1M+', '2.3M+']);
+  });
+
+  test('stores and sites show their own mark, drawn once in the page', () => {
+    const marks = { 'Café Bazaar': 'bazaar', Bazaar: 'bazaar', Myket: 'myket', 'Google Play': 'google-play', 'App Store': 'app-store', SibApp: 'sibapp', Sibche: 'sibche', 'https://www.linkedin.com/in/a': 'linkedin', 'https://github.com/a': 'github', 'https://pub.dev/packages/a': 'pub', 'tel:+1555': 'phone', 'mailto:a@b.c': 'mail', Résumé: 'pdf', '/media/a.pdf': 'pdf', 'https://example.com/': '', '': '' };
+    const html = renderApp(sample);
+    for (const [name, mark] of Object.entries(marks)) {
+      assert.equal(logoOf(name), mark, name);
+      if (mark) assert.equal(html.split(`id="logo-${mark}"`).length, 2, `${mark} is there once`);
+    }
+    const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+    assert.equal(new Set(ids).size, ids.length, 'every id is used once');
+    for (const [, used] of html.matchAll(/(?:href="|url\()#([\w-]+)/g)) assert.ok(ids.includes(used), used);
+    assert.doesNotMatch(html, / style="/, 'the page is not allowed to have inline styles');
   });
 });
 

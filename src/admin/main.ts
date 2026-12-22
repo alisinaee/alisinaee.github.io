@@ -30,6 +30,11 @@ let savedLook: Look;
 let place = '/';
 let githubConnected = false;
 let hasLocalChanges = false;
+/** The version of the site that this panel started from. */
+let base = '';
+/** Edits this browser saved before the site got a newer version, and if they are in the draft now. */
+let older: any = null;
+let olderUsed = false;
 const dirty = () => draft !== undefined && JSON.stringify(draft) !== saved;
 /** Remembers what the site uses now. */
 const isSaved = (content: any) => {
@@ -303,13 +308,19 @@ async function store() {
     play.paint();
     main.querySelectorAll('.field > .error').forEach((e) => e.remove());
     touched();
+    if (olderUsed) {
+      await api('DELETE', '/api/old');
+      older = null;
+      olderUsed = false;
+    }
     if (repo && githubConnected) {
       hasLocalChanges = false;
       publish('Saved. Your site updates in about a minute');
     } else if (repo) {
       hasLocalChanges = true;
-      progress = 'Saved in this browser';
+      progress = onlyHere();
       if (!more) mark();
+      if (!state.offsetParent) notice('Saved in this browser only. To put it online, open Account.');
     } else if (!more) state.textContent = 'Saved. Your site is up to date';
   } catch (err) {
     const e = err as ApiError;
@@ -325,6 +336,9 @@ async function store() {
     } else notice(e.message);
   }
 }
+
+/** Without a GitHub token nobody else sees a save, so the panel says it and shows the way. */
+const onlyHere = () => h('span', {}, 'Saved in this browser only. ', h('a', { href: '#account' }, 'Put it online'));
 
 /** The name of the content that the site shows now. */
 const online = () => fetch(`/version.txt?${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''), () => '');
@@ -560,15 +574,22 @@ function account(): Node[] {
           connectBtn.disabled = true;
           try {
             await api('POST', '/api/github-token', { token: tokenInput.value, stay: stayBox.checked });
+            const edited = hasLocalChanges || dirty();
+            const remote = await api('GET', '/api/content');
+            const newer = remote.base !== base;
             githubConnected = true;
             hasLocalChanges = false;
-            const remote = await api('GET', '/api/content');
             tag = remote.tag;
+            base = remote.base;
+            older = remote.old;
+            // What this browser saved is still in the draft. Without edits the draft is what GitHub has.
+            olderUsed = edited && older !== null;
+            if (!edited) draft = remote.content;
             isSaved(remote.content);
-            await api('DELETE', '/api/local');
             progress = '';
+            play.paint();
             show('account');
-            notice('Connected to GitHub. Click Save to publish any changes.');
+            notice(!edited ? 'Connected. From now on Save puts your changes online.' : newer ? 'Connected. Your site has changed since you started, and Save will replace that. Look at your edits first.' : 'Connected. Press Save to put your edits online.');
           } catch (err) {
             tokenError.textContent = (err as Error).message;
             connectBtn.disabled = false;
@@ -586,8 +607,52 @@ function account(): Node[] {
       connectForm,
     ];
   };
+  /** Edits that an update of the site has overtaken. */
+  const earlier = (): Node[] => [
+    h('h3', {}, 'Your earlier edits'),
+    h('p', { className: 'intro' }, 'You saved these in this browser before your site got a newer version. They are not online.'),
+    h(
+      'div',
+      { className: 'row' },
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'button',
+          onclick: () => {
+            const before = draft;
+            play.step();
+            draft = structuredClone(older);
+            olderUsed = true;
+            show(GROUPS[0].key);
+            notice('Your earlier edits are loaded. Check them, then save.', () => {
+              draft = before;
+              olderUsed = false;
+              show(current);
+            });
+          },
+        },
+        'Load them',
+      ),
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'button',
+          onclick: async () => {
+            if (!confirm('Delete your earlier edits? They cannot be brought back.')) return;
+            await api('DELETE', '/api/old');
+            older = null;
+            show('account');
+          },
+        },
+        'Delete them',
+      ),
+    ),
+  ];
   return [
     h('h2', {}, 'Account'),
+    ...(older && !olderUsed ? earlier() : []),
     ...(repo ? githubAccount() : [h('h3', {}, 'Password'), form]),
     h('h3', {}, 'Backup'),
     h('p', { className: 'intro' }, `${repo ? (githubConnected ? 'GitHub keeps every version' : 'Saves stay in this browser until you connect GitHub') : 'The server keeps your last 20 versions'}. You can also keep a copy yourself.`),
@@ -616,11 +681,15 @@ function account(): Node[] {
               type: 'button',
               className: 'button',
               onclick: async () => {
+                if (!confirm('Go back to the site as it is online? Your edits in this browser are deleted.')) return;
                 await api('DELETE', '/api/local');
                 for (const k of Object.keys(fresh)) delete fresh[k];
                 const out = await api('GET', '/api/content');
                 draft = out.content;
                 tag = out.tag;
+                base = out.base;
+                older = null;
+                olderUsed = false;
                 hasLocalChanges = false;
                 progress = '';
                 isSaved(draft);
@@ -643,22 +712,31 @@ function account(): Node[] {
 // --------------------------------------------------------------------- start
 
 async function open() {
-  const out = await api('GET', '/api/content');
+  let expired = false;
+  const out = await api('GET', '/api/content').catch(async (err: ApiError) => {
+    if (!githubConnected || err.status !== 401) throw err;
+    // The token ran out or was deleted on GitHub. The panel opens without it, so a new one can be given.
+    await api('DELETE', '/api/github-token');
+    githubConnected = false;
+    expired = true;
+    return api('GET', '/api/content');
+  });
   draft = out.content;
   tag = out.tag;
+  base = out.base ?? '';
+  older = out.old ?? null;
+  olderUsed = false;
   hasLocalChanges = Boolean(out.local);
-  if (repo && !githubConnected) {
+  if (repo) {
+    // Pictures that are in this browser only are shown from here.
     try {
-      const savedMedia = JSON.parse(localStorage.getItem('demo-media') ?? '{}');
-      for (const [url, dataUrl] of Object.entries<string>(savedMedia)) {
-        if (typeof dataUrl === 'string' && dataUrl.startsWith('data:')) fresh[url] ??= dataUrl;
-      }
+      for (const [url, copy] of Object.entries<string>(JSON.parse(localStorage.getItem('demo-media') ?? '{}'))) if (String(copy).startsWith('data:')) fresh[url] ??= copy;
     } catch {
-      // Ignore unreadable local media cache.
+      // Not readable: the preview shows them once they are online.
     }
   }
   isSaved(draft);
-  progress = repo && !githubConnected && hasLocalChanges ? 'Saved in this browser' : '';
+  progress = hasLocalChanges ? onlyHere() : '';
   play = playground({
     saved: () => savedLook,
     look: () => draft.look,
@@ -680,7 +758,9 @@ async function open() {
   );
   previewing(false);
   play.frame.src = '/?preview';
-  show(location.hash.slice(1) || GROUPS[0].key);
+  show(expired ? 'account' : location.hash.slice(1) || GROUPS[0].key);
+  if (expired) notice('GitHub does not accept the saved token any more. Paste a new one here to publish again.');
+  else if (older) notice('Your site is newer than your last edits in this browser. They are kept under Account.');
   if (repo && githubConnected && (await online()) !== tag) publish('Your site is being updated');
 }
 

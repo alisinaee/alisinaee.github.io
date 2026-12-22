@@ -3,11 +3,15 @@ import { copyFrag, downFrag, glassFrag, glassVert, laneFrag, laneVert, quadVert,
 /** 0..1 display values */
 export type RGB = [number, number, number];
 
+/** Side of an app icon as the rows keep it, in px, and the most icons they keep. */
+export const ICON = 192;
+export const MOST_ICONS = 128;
+
 export interface Strip {
   /** null once it was let go */
   tex: WebGLTexture | null;
-  /** optional full-color RGBA texture for project/experience icons */
-  pic: WebGLTexture | null;
+  /** where each app icon starts along the text and which one it is; width, top and height are the same for all */
+  icons: { at: Float32Array; box: [number, number, number] } | null;
   /** width / height of one repeat */
   aspect: number;
   /** where the middle of the first phrase is, 0..1 */
@@ -22,6 +26,8 @@ export interface Face {
   strip: Strip;
   bg: RGB;
   fg: RGB;
+  /** strength and brightness of the app icons */
+  tone: [number, number];
   /** shown a single time instead of repeating */
   once: boolean;
   /** how far the text has run, in lane heights */
@@ -124,7 +130,10 @@ export class Stage {
   private shadow!: Program;
   private quad!: WebGLBuffer;
   private vao!: WebGLVertexArrayObject;
-  private blank!: WebGLTexture;
+  private icons: WebGLTexture | null = null;
+  private room = 0;
+  /** contrast of the app icons, 1 is as they are */
+  punch = 1;
   private scene: Target | null = null;
   private chain: Target[] = [];
   private soft: Target[][] = [];
@@ -178,11 +187,9 @@ export class Stage {
     const ext = gl.getExtension('EXT_texture_filter_anisotropic');
     this.aniso = ext ? Math.min(4, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number) : 0;
     this.maxTexture = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE) as number, 8192);
-    this.blank = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, this.blank);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    this.icons = null;
+    this.room = 0;
+    this.makeRoom(16);
   }
 
   private program(vs: string, fs: string): Program {
@@ -252,8 +259,38 @@ export class Stage {
     this.soft = SOFT.map(([from, to]) => Array.from({ length: from - to }, (_, i) => level(from - 1 - i)));
   }
 
-  /** Uploads white-on-black text as a one-channel texture, plus an optional full-color RGBA icon layer. */
-  upload({ canvas: source, pic: color, mid }: { canvas: HTMLCanvasElement; pic?: HTMLCanvasElement | null; mid: number }, key: string): Strip {
+  /**
+   * Makes sure that this many app icons fit. They are small pictures that all rows share, so a
+   * row only has to know where its icons are. Growing throws the pictures away and returns true.
+   */
+  makeRoom(count: number): boolean {
+    if (count <= this.room) return false;
+    const gl = this.gl;
+    if (this.icons) gl.deleteTexture(this.icons);
+    this.room = Math.min(MOST_ICONS, Math.ceil(count / 16) * 16);
+    this.icons = gl.createTexture()!;
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.icons);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.floor(Math.log2(ICON)) + 1, gl.RGBA8, ICON, ICON, this.room);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return true;
+  }
+
+  putIcon(layer: number, source: HTMLCanvasElement) {
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.icons);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, ICON, ICON, 1, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+  }
+
+  /** Uploads white-on-black text as a one-channel texture that repeats sideways. */
+  upload({ canvas: source, icons, mid }: { canvas: HTMLCanvasElement; icons: Strip['icons']; mid: number }, key: string): Strip {
     const gl = this.gl;
     const tex = gl.createTexture()!;
     gl.activeTexture(gl.TEXTURE0);
@@ -266,30 +303,12 @@ export class Stage {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     if (this.aniso > 1) gl.texParameterf(gl.TEXTURE_2D, 0x84fe, this.aniso);
-
-    let pic: WebGLTexture | null = null;
-    if (color) {
-      pic = gl.createTexture()!;
-      gl.bindTexture(gl.TEXTURE_2D, pic);
-      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, color);
-      gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      if (this.aniso > 1) gl.texParameterf(gl.TEXTURE_2D, 0x84fe, this.aniso);
-    }
-    return { tex, pic, mid, key, aspect: source.width / source.height, bytes: source.width * source.height * (pic ? 5 : 1) * 1.33, used: 0 };
+    return { tex, icons, mid, key, aspect: source.width / source.height, bytes: source.width * source.height * 1.33, used: 0 };
   }
 
   free(strip: Strip) {
-    if (!this.lost) {
-      this.gl.deleteTexture(strip.tex);
-      if (strip.pic) this.gl.deleteTexture(strip.pic);
-    }
+    if (!this.lost) this.gl.deleteTexture(strip.tex);
     strip.tex = null;
-    strip.pic = null;
   }
 
   render(lanes: LaneDraw[], angle: number, clear: RGB, glasses: GlassDraw[], light: [number, number]) {
@@ -315,8 +334,10 @@ export class Stage {
     gl.uniform1f(L.u.uBleed, 1.25 / this.scale);
     gl.uniform1i(L.u.uTexA, 0);
     gl.uniform1i(L.u.uTexB, 1);
-    gl.uniform1i(L.u.uPicA, 2);
-    gl.uniform1i(L.u.uPicB, 3);
+    gl.uniform1i(L.u.uIcons, 2);
+    gl.uniform1f(L.u.uPunch, this.punch);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.icons);
     for (const d of lanes) {
       const s = Math.sin(d.angle);
       const c = Math.cos(d.angle);
@@ -379,8 +400,6 @@ export class Stage {
     const s = f.strip;
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, s.tex);
-    gl.activeTexture(gl.TEXTURE0 + unit + 2);
-    gl.bindTexture(gl.TEXTURE_2D, s.pic ?? this.blank);
     const per = 1 / (s.aspect * height);
     // Kept between 0 and 1, so a lane is as exact after a day as in its first second.
     const at = s.mid + f.shift / s.aspect - f.anchor * per;
@@ -388,6 +407,10 @@ export class Stage {
     gl.uniform1f(L.u[`uOnce${k}`], f.once ? 1 : 0);
     gl.uniform3f(L.u[`uBg${k}`], f.bg[0], f.bg[1], f.bg[2]);
     gl.uniform3f(L.u[`uFg${k}`], f.fg[0], f.fg[1], f.fg[2]);
+    gl.uniform3fv(L.u[`uIconBox${k}`], s.icons?.box ?? [0, 0, 0]);
+    if (!s.icons) return;
+    gl.uniform2fv(L.u[`uIcon${k}`], s.icons.at);
+    gl.uniform2fv(L.u[`uTone${k}`], f.tone);
   }
 
   private blur(live: GlassDraw[]) {

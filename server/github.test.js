@@ -1,12 +1,18 @@
 // The admin panel on GitHub Pages, tried against a pretend GitHub.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, test } from 'node:test';
 import { repository } from '../src/admin/github.ts';
+import { contentHash } from '../src/shared/look.js';
 import { DEFAULT_LOOK } from '../src/shared/settings.js';
 import { fakeGitHub, nameOf } from './fake-github.js';
 import { PNG, sample } from './sample.js';
 
 const REPO = 'sam/sam.github.io';
+/** Only for these tests. */
+const USER = { username: 'sam', password: 'only for tests' };
+const ACCOUNT = createHash('sha256').update(`${USER.username}:${USER.password}`).digest('hex');
+const open = () => repository(REPO, 'main', ACCOUNT);
 const storage = () => {
   const all = new Map();
   return { getItem: (k) => all.get(k) ?? null, setItem: (k, v) => all.set(k, v), removeItem: (k) => all.delete(k), all };
@@ -22,65 +28,113 @@ describe('the admin panel on GitHub', () => {
     globalThis.fetch = git.fetch;
     globalThis.sessionStorage = storage();
     globalThis.localStorage = storage();
-    api = repository(REPO, 'main');
+    api = open();
     await api('POST', '/api/github-token', { token: ' may-write\n', stay: false });
     git.log.length = 0;
   });
   afterEach(() => (globalThis.fetch = real));
 
-  test('username and password opens browser mode without calling GitHub', async () => {
+  /** A browser without a token, and a site whose content can change. */
+  function browser(content = sample) {
     globalThis.sessionStorage = storage();
     globalThis.localStorage = storage();
-    const calls = [];
-    let published = text(sample);
-    globalThis.fetch = async (url) => {
-      calls.push(String(url));
-      if (String(url) === '/content.json') return new Response(published, { status: 200, headers: { 'Content-Type': 'application/json' } });
-      throw new Error(`Unexpected fetch: ${url}`);
+    const site = { online: content, calls: [] };
+    globalThis.fetch = async (url, init) => {
+      if (String(url) !== '/content.json') return site.github ? git.fetch(url, init) : assert.fail(`Nothing should be asked: ${url}`);
+      site.calls.push(url);
+      return new Response(text(site.online), { headers: { 'Content-Type': 'application/json' } });
     };
-    const panel = repository(REPO, 'main');
+    return site;
+  }
+
+  test('name and password open the panel without GitHub, and a save stays in this browser', async () => {
+    const site = browser();
+    const panel = open();
     assert.deepEqual(await panel('GET', '/api/session'), { signedIn: false, needsSetup: false, github: false });
-    await assert.rejects(panel('POST', '/api/login', { username: 'admin', password: 'wrong' }), refused(401, /Wrong username/));
-    await assert.rejects(panel('POST', '/api/login', { username: 'other', password: 'Aa@123456' }), refused(401, /Wrong username/));
-    assert.deepEqual(await panel('POST', '/api/login', { username: 'admin', password: 'Aa@123456', stay: false }), { ok: true, github: false });
+    await assert.rejects(panel('POST', '/api/login', { ...USER, password: 'wrong' }), refused(401, /Wrong username/));
+    await assert.rejects(panel('POST', '/api/login', { ...USER, username: 'other' }), refused(401, /Wrong username/));
+    assert.deepEqual(await panel('POST', '/api/login', { ...USER, stay: false }), { ok: true, github: false });
     assert.deepEqual([sessionStorage.all.size, localStorage.all.size], [1, 0]);
     assert.deepEqual(await panel('GET', '/api/session'), { signedIn: true, needsSetup: false, github: false });
 
     const loaded = await panel('GET', '/api/content');
-    assert.deepEqual(loaded.content, sample);
-    assert.equal(loaded.local, false);
-    assert.deepEqual(calls, ['/content.json']);
+    assert.deepEqual(loaded, { content: sample, tag: 'published', local: false, base: contentHash(sample), old: null });
+    assert.deepEqual(site.calls, ['/content.json']);
 
-    loaded.content.profile.role = 'Edited locally';
-    const saved = await panel('PUT', '/api/content', { content: loaded.content, tag: loaded.tag });
-    assert.equal(saved.local, true);
-    assert.equal(saved.tag, 'local');
-    assert.ok(localStorage.getItem('demo-base'));
-    assert.equal((await panel('GET', '/api/content')).content.profile.role, 'Edited locally');
+    loaded.content.profile.role = 'Edited here';
+    assert.deepEqual(await panel('PUT', '/api/content', { content: loaded.content, tag: loaded.tag }), { content: loaded.content, tag: 'local', local: true });
+    const again = await open()('GET', '/api/content');
+    assert.deepEqual([again.content.profile.role, again.local, again.old], ['Edited here', true, null]);
 
-    // A newer deployed version expires stale browser-mode edits automatically.
-    published = text({ ...sample, profile: { ...sample.profile, role: 'Freshly deployed' } });
-    const afterDeploy = await panel('GET', '/api/content');
-    assert.equal(afterDeploy.local, false);
-    assert.equal(afterDeploy.content.profile.role, 'Freshly deployed');
-    assert.equal(localStorage.getItem('demo-content'), null);
-    assert.equal(localStorage.getItem('demo-base'), null);
+    await panel('DELETE', '/api/local');
+    assert.deepEqual((await panel('GET', '/api/content')).content, sample);
 
-    const kept = await panel('POST', '/api/looks', { look: { ...DEFAULT_LOOK, bulge: 4 } });
-    assert.equal(kept.kept.length, 1);
-    assert.equal((await panel('DELETE', '/api/looks?name=Mine%201')).kept.length, 0);
-
-    await panel('DELETE', '/api/local', {});
-    assert.equal((await panel('GET', '/api/content')).local, false);
-
-    await panel('POST', '/api/login', { username: 'admin', password: 'Aa@123456', stay: true });
+    await panel('POST', '/api/login', { ...USER, stay: true });
     assert.deepEqual([sessionStorage.all.size, localStorage.all.size], [0, 1]);
     await panel('POST', '/api/logout', {});
     assert.deepEqual([sessionStorage.all.size, localStorage.all.size], [0, 0]);
   });
 
+  test('an update of the site never deletes the edits of this browser', async () => {
+    const site = browser();
+    const panel = open();
+    const { content } = await panel('GET', '/api/content');
+    content.profile.role = 'Edited here';
+    await panel('PUT', '/api/content', { content });
+    await panel('POST', '/api/looks', { look: { ...DEFAULT_LOOK, bulge: 4 } });
+
+    site.online = { ...sample, profile: { ...sample.profile, role: 'Newer' } };
+    for (const turn of ['first', 'second']) {
+      const now = await panel('GET', '/api/content');
+      assert.deepEqual([now.content.profile.role, now.local, now.old.profile.role], ['Newer', false, 'Edited here'], turn);
+    }
+    assert.equal((await panel('GET', '/api/looks')).kept.length, 1);
+    // New edits do not touch the ones that wait.
+    const fresh = structuredClone(site.online);
+    fresh.profile.role = 'Edited again';
+    await panel('PUT', '/api/content', { content: fresh });
+    const now = await panel('GET', '/api/content');
+    assert.deepEqual([now.content.profile.role, now.old.profile.role], ['Edited again', 'Edited here']);
+    await panel('DELETE', '/api/old');
+    assert.deepEqual([(await panel('GET', '/api/content')).old, (await panel('GET', '/api/content')).content.profile.role], [null, 'Edited again']);
+    // Edits that cannot be read are no reason not to open.
+    localStorage.setItem('demo-content', '{"profile":');
+    assert.equal((await panel('GET', '/api/content')).content.profile.role, 'Newer');
+  });
+
+  test('edits, pictures and looks of this browser go online with the first save after GitHub is connected', async () => {
+    const site = browser();
+    const { content } = await open()('GET', '/api/content');
+    const { url } = await open()('POST', '/api/media?name=me.png', new Blob([PNG], { type: 'image/png' }));
+    content.profile.photo = url;
+    await open()('PUT', '/api/content', { content });
+    await open()('POST', '/api/looks', { look: { ...DEFAULT_LOOK, bulge: 4 } });
+
+    // Another visit, so nothing is left in memory.
+    site.github = true;
+    const panel = open();
+    await panel('POST', '/api/github-token', { token: 'may-write' });
+    const remote = await panel('GET', '/api/content');
+    assert.deepEqual([remote.content.profile.photo, remote.base, remote.old.profile.photo], [sample.profile.photo, contentHash(sample), url]);
+    await panel('PUT', '/api/content', { content: remote.old, tag: remote.tag });
+    assert.equal(git.history().length, 2);
+    assert.deepEqual(git.file(`data${url}`), PNG);
+    assert.equal(JSON.parse(git.file('data/content.json')).profile.photo, url);
+    assert.deepEqual(JSON.parse(git.file('data/looks.json')).map((k) => [k.name, k.look.bulge]), [['Mine 1', 4]]);
+    await panel('DELETE', '/api/old');
+    assert.deepEqual([...localStorage.all.keys()].filter((k) => k.startsWith('demo-')), []);
+  });
+
+  test('a file that this browser has no room for is refused, not lost later', async () => {
+    browser();
+    localStorage.setItem = () => {
+      throw new Error('QuotaExceededError');
+    };
+    await assert.rejects(open()('POST', '/api/media?name=me.png', new Blob([PNG])), refused(413, /Connect GitHub/));
+  });
+
   test('only a token that may write connects GitHub, and disconnecting returns to browser mode', async () => {
-    const fresh = repository(REPO, 'main');
+    const fresh = open();
     await assert.rejects(fresh('POST', '/api/github-token', { token: 'wrong' }), refused(401, /does not accept/));
     await assert.rejects(fresh('POST', '/api/github-token', { token: 'may-read' }), refused(403, /Read and write/));
     assert.equal(sessionStorage.getItem('github-token'), 'may-write');
@@ -124,7 +178,7 @@ describe('the admin panel on GitHub', () => {
     assert.deepEqual(git.file(`data${used.url}`), PNG);
     assert.equal(git.paths().includes(`data${unused.url}`), false);
     assert.equal(saved.tag, nameOf(text(content)));
-    assert.deepEqual(await api('GET', '/api/content'), saved);
+    assert.deepEqual(await api('GET', '/api/content'), { ...saved, base: contentHash(content), old: null });
   });
 
   test('the private address of the account never gets into a commit', async () => {
@@ -194,7 +248,7 @@ describe('the admin panel on GitHub', () => {
 
   test('trouble is explained', async () => {
     sessionStorage.setItem('github-token', 'ran-out');
-    await assert.rejects(repository(REPO, 'main')('GET', '/api/content'), refused(401, /does not accept/));
+    await assert.rejects(open()('GET', '/api/content'), refused(401, /does not accept/));
     globalThis.fetch = async () => new Response('{}', { status: 403, headers: { 'retry-after': '60' } });
     await assert.rejects(api('GET', '/api/content'), refused(429, /short break/));
     globalThis.fetch = async () => {

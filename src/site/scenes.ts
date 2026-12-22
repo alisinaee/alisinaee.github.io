@@ -126,7 +126,7 @@ export function buildScenes(c: any): Scenes {
               ? black
               : white;
       const dimmed = dimText(base, even(i) ? rowDim : rowDim * smallDim);
-      return fadePaint(shadePaint(dimmed, outerShade), outerBase, outerFade);
+      return { ...fadePaint(shadePaint(dimmed, outerShade), outerBase, outerFade), tone: [outerFade, outerShade] };
     },
     drift: menuSpeed,
   };
