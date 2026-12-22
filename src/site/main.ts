@@ -218,7 +218,7 @@ function pick(el: HTMLElement, id: string | null, quiet = false) {
   if (target && target.closest('li')?.hidden) {
     // Deep link to a filtered-out entry: reset the filter so it is visible.
     for (const b of $$<HTMLButtonElement>('.filter', el)) b.setAttribute('aria-pressed', String(b.dataset.filter === 'all'));
-    for (const li of $$<HTMLLIElement>('.list > li', el)) li.hidden = false;
+    for (const li of $$<HTMLLIElement>('.list > li[data-kind]', el)) li.hidden = false;
   }
   const rows = allRows.filter((r) => !r.closest('li')?.hidden);
   const chosen = target ?? rows[0];
@@ -251,7 +251,7 @@ function bindLists() {
       btn.addEventListener('click', () => {
         const wanted = btn.dataset.filter ?? 'all';
         for (const b of filters) b.setAttribute('aria-pressed', String(b === btn));
-        for (const li of $$<HTMLLIElement>('.list > li', el)) {
+        for (const li of $$<HTMLLIElement>('.list > li[data-kind]', el)) {
           li.hidden = wanted !== 'all' && li.dataset.kind !== wanted;
         }
         const active = rows.find((r) => r.getAttribute('aria-current') === 'true');

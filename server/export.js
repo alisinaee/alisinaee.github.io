@@ -34,6 +34,7 @@ export async function exportSite({ store = new Store(), dist = join(rootDir, 'di
   const paths = ['/', ...SECTIONS.flatMap((id) => [`/${id}`, ...(id === 'experience' ? slugs(workItems(content)) : Array.isArray(content[id]) ? slugs(content[id]) : []).map((key) => `/${id}/${key}`)])];
   await Promise.all([
     ...paths.map((path) => put(join(path, 'index.html'), page(path))),
+    put('projects/index.html', page('/experience')),
     put('404.html', page('/')),
     // The name git gives to this content. The admin panel looks here to see when a save is online.
     put('version.txt', createHash('sha1').update(`blob ${source.length}\0`).update(source).digest('hex')),
