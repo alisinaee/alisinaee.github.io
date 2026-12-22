@@ -1,9 +1,85 @@
-The fonts in this folder are smaller versions of the ones below: one weight or width, and Latin letters only.
-They were renamed, as the license asks for changed versions.
+The fonts in this folder are smaller versions of the ones below: Latin letters only, one width, and all
+brought to the same letter height. They were renamed, as the license asks for changed versions.
 
-lane-text.woff2, lane-black.woff2
+lane-geist.woff2
+  from Geist
+  Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)
+
+lane-inter.woff2
+  from Inter
+  Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+
+lane-google.woff2
+  from Google Sans Flex
+  Copyright 2025 The Google Sans Flex Project Authors (https://github.com/googlefonts/googlesans-flex)
+
+lane-figtree.woff2
+  from Figtree
+  Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
+
+lane-onest.woff2
+  from Onest
+  Copyright 2021 The Onest Project Authors (https://github.com/simpals/onest)
+
+lane-manrope.woff2
+  from Manrope
+  Copyright 2019 The Manrope Project Authors (https://github.com/googlefonts/manrope)
+
+lane-jakarta.woff2
+  from Plus Jakarta Sans
+  Copyright 2020 The Plus Jakarta Sans Project Authors (https://github.com/tokotype/PlusJakartaSans)
+
+lane-instrument.woff2
+  from Instrument Sans
+  Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans)
+
+lane-dm.woff2
+  from DM Sans
+  Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts)
+
+lane-hanken.woff2
+  from Hanken Grotesk
+  Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk)
+
+lane-host.woff2
+  from Host Grotesk
+  Copyright 2023 The Host Grotesk Project Authors (https://github.com/Element-Type/HostGrotesk)
+
+lane-funnel.woff2
+  from Funnel Display
+  Copyright 2023 The Funnel Project Authors (https://github.com/Dicotype/Funnel)
+
+lane-redhat.woff2
+  from Red Hat Display
+  Copyright 2024 The Red Hat Project Authors (https://github.com/RedHatOfficial/RedHatFont)
+
+lane-urbanist.woff2
+  from Urbanist
+  Copyright 2021 The Urbanist Project Authors (https://github.com/coreyhu/Urbanist)
+
+lane-outfit.woff2
+  from Outfit
+  Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
+
+lane-sora.woff2
+  from Sora
+  Copyright 2019 The Sora Project Authors (https://github.com/sora-xor/sora-font)
+
+lane-mona.woff2
   from Mona Sans
   Copyright 2022 The Mona Sans Project Authors (https://github.com/github/mona-sans), with Reserved Font Name "Mona"
+
+lane-space.woff2
+  from Space Grotesk
+  Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
+
+lane-bricolage.woff2
+  from Bricolage Grotesque
+  Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
+
+lane-lexend.woff2
+  from Lexend
+  Copyright 2019 The Lexend Project Authors (https://github.com/googlefonts/lexend)
 
 lane-unbounded.woff2
   from Unbounded
@@ -14,32 +90,56 @@ lane-gothic.woff2
   Copyright 2022 The Special-Gothic Project Authors (https://github.com/AlistairMcCready/Special-Gothic)
 
 lane-archivo.woff2
-  from Archivo
+  from Archivo, a wide cut
   Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
-
-lane-sora.woff2
-  from Sora
-  Copyright 2019 The Sora Project Authors (https://github.com/sora-xor/sora-font)
-
-lane-geist.woff2
-  from Geist
-  Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)
-
-lane-outfit.woff2
-  from Outfit
-  Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
-
-lane-bricolage.woff2
-  from Bricolage Grotesque
-  Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
 
 lane-syne.woff2
   from Syne
   Copyright 2019 The Syne Project Authors (https://gitlab.com/bonjour-monde/fonderie/syne-typeface)
 
-lane-space.woff2
-  from Space Grotesk
-  Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
+lane-monawide.woff2
+  from Mona Sans, the expanded width
+  Copyright 2022 The Mona Sans Project Authors (https://github.com/github/mona-sans), with Reserved Font Name "Mona"
+
+lane-shoulders.woff2
+  from Big Shoulders
+  Copyright 2019 The Big Shoulders Project Authors (https://github.com/xotypeco/big_shoulders)
+
+lane-anton.woff2
+  from Anton
+  Copyright 2020 The Anton Project Authors (https://github.com/googlefonts/AntonFont.git)
+
+lane-snpro.woff2
+  from SN Pro
+  Copyright 2024 The SN Pro Project Authors (https://github.com/supernotes/sn-pro)
+
+lane-nunito.woff2
+  from Nunito
+  Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
+
+lane-fraunces.woff2
+  from Fraunces
+  Copyright 2020 The Fraunces Project Authors (github.com/undercasetype/Fraunces)
+
+lane-newsreader.woff2
+  from Newsreader
+  Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)
+
+lane-serif4.woff2
+  from Source Serif 4
+  © 2014 - 2021 Adobe Systems Incorporated (http://www.adobe.com/), with Reserved Font Name ‘Source’.
+
+lane-editorial.woff2
+  from Instrument Serif
+  Copyright 2022 The Instrument Serif Project Authors (https://github.com/Instrument/instrument-serif)
+
+lane-geistmono.woff2
+  from Geist Mono
+  Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git)
+
+lane-jetbrains.woff2
+  from JetBrains Mono
+  Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

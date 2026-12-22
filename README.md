@@ -1,6 +1,6 @@
 # Résumé site
 
-Rows of moving text at 45°, with real refracting glass on top. The rows are the menu too: tap **Menu**, pick a row, and it flips into that section. Everything on the page comes from one file, `data/content.json`, and can be edited in the browser.
+Rows of moving text, with real refracting glass on top. The rows are the menu too: tap **Menu**, pick a row, and it flips into that section. **Simple** opens the same résumé as a quiet page without motion, and **PDF** downloads it on A4 paper. All three come from one file, `data/content.json`, and can be edited in the browser.
 
 ## Run it
 
@@ -12,6 +12,8 @@ npm run dev
 | Address | What it is |
 | --- | --- |
 | http://localhost:5173 | the site |
+| http://localhost:5173/simple/ | the simple mode, light or dark |
+| http://localhost:5173/Ali-Sinaee-Resume.pdf | the PDF, made anew each time |
 | http://localhost:5173/admin | the admin panel, with the playground |
 | http://localhost:5173/lab | the playground by itself, without a password |
 
@@ -19,15 +21,30 @@ npm run dev
 
 ## Playground
 
-Open **Playground** in the admin panel. It has a slider for every part of the glass, the rows and the text, next to a large preview of your site. You can click through the preview, and pull its boxes and buttons. **Save** puts the look on the site. This works on the published site too.
+Open **Playground** in the admin panel. It has the settings on the left and a large preview of your site on the right. You can click through the preview, and pull its boxes and buttons. **Save** puts the look on the site. This works on the published site too.
+
+| Part | What you can set |
+| --- | --- |
+| **Glass** | warp, edge, light, blur and colour |
+| **Boxes** | width and height in % of the screen, for computers and phones |
+| **Text** | fonts, sizes, boldness and opacity, for headings, text and small text each |
+| **Rows** | big rows, small rows and menu rows, each with its own font |
+| **Motion** | how boxes and text come in, how rows change and run |
+| **Simple** | colours, fonts, size and width of the simple page |
+| **PDF** | your data or your own file, fonts, size, margins and photo |
 
 | Button | What it does |
 | --- | --- |
-| **Saved** | brings back what your site uses now |
-| **Default**, **iOS regular** and the others | change only the glass; your rows and boxes stay |
-| **Keep this one** | keeps a look for later, on all your devices |
-| **Hold to compare** | shows the saved look while you hold it |
+| **Saved** | brings back what your site uses now, for this part only |
+| the names next to it | ready looks, for this part only |
+| **Keep this one** | keeps all settings together as a look for later, on all your devices |
+| **Compare** | shows the saved look while you hold it |
+| **Play again** | plays the motion once more |
 | **Copy values** | copies all settings as text |
+
+## The PDF
+
+It is made from your data by Chrome, Edge or Chromium, whichever is installed. `CHROME_PATH` names another one. GitHub has Chrome, so there it needs nothing. Without a browser the site gives the file that you uploaded under **Profile**.
 
 ## Edit the content
 
@@ -59,6 +76,7 @@ It needs no packages at run time, only `dist/`, `server/`, `src/shared/`, `data/
 | `DATA_DIR` | folder with `content.json` and `media/`, `data/` if not set. Keep it on a disk that survives a new release |
 | `ADMIN_PASSWORD` | first admin password, used only when none is set yet |
 | `TRUST_PROXY` | set it to `1` behind a proxy that adds HTTPS, such as nginx or Caddy |
+| `CHROME_PATH` | the browser that makes the PDF, if it is not in its usual place |
 
 Use HTTPS online, or the admin password travels unprotected.
 
@@ -88,6 +106,7 @@ This writes the whole site to `out/`. It must sit at the root of its domain. Wit
 | `data/` | the content, pictures and résumé |
 | `src/shared/` | templates, settings and the rules for the content, used by the server and the browser |
 | `src/site/` | the site; `gl/` draws the rows and the glass |
+| `src/paper/` | the simple mode, and the paper that the PDF is made of |
 | `src/admin/` | the admin panel |
 | `src/playground/` | the playground, used by the admin panel and by `src/lab/` |
 | `server/` | the server, the password and export commands, and the tests |

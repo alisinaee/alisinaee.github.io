@@ -1,7 +1,7 @@
 // HTML templates shared by the server (first paint, search engines, no-JS) and the
 // browser (live preview in the admin panel). Every value is escaped here.
 import { logo, logoOf, logoSheet } from './logos.js';
-import { faceOf, lookCss } from './look.js';
+import { fontFile, lookCss } from './look.js';
 
 export const SECTIONS = /** @type {const} */ (['about', 'skills', 'experience', 'contact']);
 
@@ -23,8 +23,16 @@ export const safeUrl = (v) => {
   return '';
 };
 
+/** Address of the PDF that is made from the content. @param {any} c */
+export const pdfPath = (c) => `/${[...(String(c.profile.name ?? '').normalize('NFKD').replace(/\p{M}/gu, '').match(/[a-z0-9]+/gi) ?? []), 'Resume'].join('-')}.pdf`;
+/** What the PDF buttons open: that one, or the file the owner has uploaded. @param {any} c */
+export const pdfUrl = (c) => (c.look?.pdfFrom === 'file' && safeUrl(c.profile.resume)) || pdfPath(c);
+
 /** Escaped text whose hyphenated words stay on one line. @param {unknown} v */
-const whole = (v) => esc(v).replace(/[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)+/gu, '<span class="whole">$&</span>');
+export const whole = (v) => esc(v).replace(/[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)+/gu, '<span class="whole">$&</span>');
+
+/** Escaped text that breaks behind the @ of an email address, when it has to break at all. @param {unknown} v */
+export const soft = (v) => esc(v).replace(/(?<=[^\s])@(?=[^\s])/, '@<wbr>');
 
 /** @param {string} name */
 export const slug = (name) =>
@@ -64,8 +72,8 @@ export const brief = (s) =>
     .split(',')[0]
     .trim();
 
-/** @param {{start: string, end: string}} x */
-const span = (x) => (x.start ? `${month(x.start)} to ${x.end ? month(x.end) : 'now'}` : '');
+/** @param {{start: string, end: string}} x @param {string} [to] @param {string} [now] */
+export const span = (x, to = ' to ', now = 'now') => (x.start ? `${month(x.start)}${to}${x.end ? month(x.end) : now}` : '');
 /** @param {{start: string, end: string}} x */
 const years = (x) => {
   const a = year(x.start);
@@ -73,7 +81,7 @@ const years = (x) => {
   return !a ? '' : a === b ? a : `${a} to ${b}`;
 };
 
-const paragraphs = (/** @type {string} */ text) =>
+export const paragraphs = (/** @type {string} */ text) =>
   String(text ?? '')
     .split(/\n{2,}/)
     .filter((p) => p.trim())
@@ -81,12 +89,15 @@ const paragraphs = (/** @type {string} */ text) =>
     .join('');
 
 const svg = (d, cls = '') => `<svg${cls ? ` class="${cls}"` : ''} viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-const icon = {
+export const icon = {
   menu: svg('<path d="M4 16.5 16.5 4M7.5 20 20 7.5"/>'),
   home: svg('<path d="M4.5 10.8 12 4.500l7.500 6.300v6.400a2.300 2.300 0 0 1-2.300 2.300H6.800a2.300 2.300 0 0 1-2.300-2.300Z"/>'),
   out: svg('<path d="M8 16 16.5 7.5M9 7h8v8"/>', 'i-out'),
   back: svg('<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>'),
   next: svg('<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>', 'i-next'),
+  simple: svg('<path d="M5 6.500h14M5 12h14M5 17.500h8.500"/>'),
+  sun: svg('<circle cx="12" cy="12" r="3.800"/><path d="M12 3.200v1.800M12 19v1.800M3.200 12H5M19 12h1.800M5.800 5.800 7 7M17 17l1.200 1.200M18.200 5.800 17 7M7 17l-1.200 1.200"/>', 'i-sun'),
+  moon: svg('<path d="M19.500 14.200A8 8 0 0 1 9.800 4.500a8 8 0 1 0 9.700 9.700Z"/>', 'i-moon'),
   star: svg('<path d="m12 4.2 2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.6-4.8 2.6.9-5.4-3.9-3.8 5.4-.8Z"/>', 'i-star'),
   about: svg('<circle cx="12" cy="8.2" r="3.6"/><path d="M4.8 19.6a7.2 7.2 0 0 1 14.4 0"/>', 'ic-sky'),
   skills: svg('<path d="m12 4 8.5 4.5L12 13 3.5 8.5Z"/><path d="m3.5 12.6 8.5 4.5 8.5-4.5M3.5 16.5 12 21l8.5-4.5"/>', 'ic-violet'),
@@ -110,9 +121,10 @@ const icon = {
   copy: svg('<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M5.5 15.5h-1a1.5 1.5 0 0 1-1.5-1.5V5.5A1.5 1.5 0 0 1 4.5 4h8.5a1.5 1.5 0 0 1 1.5 1.5v1"/>', 'i-inline'),
   grid: svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>', 'i-inline ic-sky'),
   download: svg('<path d="M12 4.2v10.2m0 0-3.8-3.8M12 14.4l3.8-3.8M5 18.8h14"/>', 'i-inline ic-green'),
+  save: svg('<path d="M12 4.200v10.200m0 0-3.800-3.800M12 14.400l3.800-3.800M5 18.800h14"/>'),
 };
 
-const factIcon = (/** @type {string} */ label) => {
+export const factIcon = (/** @type {string} */ label) => {
   const s = String(label ?? '').toLowerCase();
   if (/locat|place|city/.test(s)) return icon.pin;
   if (/experienc|date|year|since/.test(s)) return icon.clock;
@@ -125,7 +137,7 @@ const factIcon = (/** @type {string} */ label) => {
   if (/now|current/.test(s)) return icon.spark;
   return '';
 };
-const serviceIcon = (/** @type {string} */ title) => {
+export const serviceIcon = (/** @type {string} */ title) => {
   const s = String(title ?? '').toLowerCase();
   if (/mvp|scratch|launch/.test(s)) return icon.rocket;
   if (/ai|llm|agent|model/.test(s)) return icon.cpu;
@@ -133,7 +145,7 @@ const serviceIcon = (/** @type {string} */ title) => {
   if (/blue|ble|iot|track/.test(s)) return icon.bluetooth;
   return icon.spark;
 };
-const skillIcon = (/** @type {string} */ name) => {
+export const skillIcon = (/** @type {string} */ name) => {
   const s = String(name ?? '').toLowerCase();
   if (/mobile|app|flutter/.test(s) && !/package/.test(s)) return icon.phone;
   if (/ai|llm|agent/.test(s)) return icon.cpu;
@@ -160,7 +172,7 @@ export const formatDownloads = (n) => {
   return n > 0 ? `${n}+` : '';
 };
 /** Total installs across all market entries of one app. @param {any} x */
-const itemDownloads = (x) => (x?.markets ?? []).reduce((sum, /** @type {any} */ m) => sum + parseDownloads(m.downloads), 0);
+export const itemDownloads = (x) => (x?.markets ?? []).reduce((sum, /** @type {any} */ m) => sum + parseDownloads(m.downloads), 0);
 /** Aggregated download totals per store across all experience entries. @param {any} c */
 export const marketTotals = (c) => {
   /** @type {Map<string, { store: string, total: number, apps: number }>} */
@@ -182,7 +194,7 @@ export const marketTotals = (c) => {
   const stores = [...byStore.values()].sort((a, b) => b.total - a.total || b.apps - a.apps);
   return { total, stores };
 };
-const normUrl = (/** @type {unknown} */ u) => String(u ?? '').trim().replace(/\/+$/, '').toLowerCase();
+export const normUrl = (/** @type {unknown} */ u) => String(u ?? '').trim().replace(/\/+$/, '').toLowerCase();
 /** Where an app can be found: the mark of each store, its number of installs and its name. @param {any[]} items @param {number} total @param {string} [tag] */
 const stores = (items, total, tag = 'h4') => {
   if (!items?.length) return '';
@@ -196,8 +208,8 @@ const stores = (items, total, tag = 'h4') => {
           .join('')}</ul></div>`;
 };
 /** The real mark of a site, or a globe for any other address. @param {string} label @param {string} url */
-const mark = (label, url) => logo(logoOf(label, url)) || icon.globe;
-const skillTone = (/** @type {string} */ name) => {
+export const mark = (label, url) => logo(logoOf(label, url)) || icon.globe;
+export const skillTone = (/** @type {string} */ name) => {
   const s = String(name ?? '').toLowerCase();
   if (/mobile|app|flutter/.test(s) && !/package/.test(s)) return 'ic-sky';
   if (/ai|llm|agent/.test(s)) return 'ic-violet';
@@ -208,21 +220,21 @@ const skillTone = (/** @type {string} */ name) => {
   if (/pack|lib|pub/.test(s)) return 'ic-orange';
   return 'ic-indigo';
 };
-const inlineIcon = (markup) => (markup.includes('i-inline') ? markup : markup.includes('class="') ? markup.replace('class="', 'class="i-inline ') : markup.replace('<svg ', '<svg class="i-inline" '));
+export const inlineIcon = (markup) => (markup.includes('i-inline') ? markup : markup.includes('class="') ? markup.replace('class="', 'class="i-inline ') : markup.replace('<svg ', '<svg class="i-inline" '));
 
 /** @param {string} src @param {string} name @param {string} cls @param {number} size */
-const picture = (src, name, cls, size) => {
+export const picture = (src, name, cls, size) => {
   const url = safeUrl(src);
   if (url) return `<img class="${cls}" src="${esc(url)}" alt="" width="${size}" height="${size}" loading="lazy" decoding="async">`;
   return `<span class="${cls} is-letter" aria-hidden="true">${esc((name ?? '').trim().charAt(0))}</span>`;
 };
 
 /** @param {string} url @param {string} label @param {string} [cls] @param {string} [lead] */
-const link = (url, label, cls = 'link', lead = '') => {
+export const link = (url, label, cls = 'link', lead = '') => {
   const href = safeUrl(url);
   if (!href) return '';
-  const out = /^https?:/i.test(href);
-  return `<a class="${cls}" href="${esc(href)}"${out ? ' target="_blank" rel="noopener"' : ''}>${lead}${esc(label)}${out ? icon.out : ''}</a>`;
+  const out = /^https?:/i.test(href) || /\.pdf$/i.test(href);
+  return `<a class="${cls}" href="${esc(href)}"${out ? ' target="_blank" rel="noopener"' : ''}>${lead}${esc(label)}${/^https?:/i.test(href) ? icon.out : ''}</a>`;
 };
 
 /** @param {any} c @param {boolean} first */
@@ -237,7 +249,6 @@ const hero = (c, first) => {
   const ways = [
     ...(c.contact.email ? [{ label: 'Email', url: `mailto:${c.contact.email}` }] : []),
     ...(c.contact.links ?? []).slice(0, 2),
-    ...(safeUrl(p.resume) ? [{ label: 'Résumé', url: p.resume }] : []),
   ];
   const installs = marketTotals(c);
   const numbers = [
@@ -254,9 +265,9 @@ const hero = (c, first) => {
       </div>
     </div>
     ${p.intro ? `<p class="intro">${whole(p.intro)}</p>` : ''}
-    <dl class="brief">${rows.map((f) => `<div><dt>${factIcon(f.label)}<span>${esc(f.label)}</span></dt><dd>${esc(f.value)}</dd></div>`).join('')}</dl>
+    <dl class="brief">${rows.map((f) => `<div><dt>${factIcon(f.label)}<span>${esc(f.label)}</span></dt><dd>${whole(f.value)}</dd></div>`).join('')}</dl>
     ${installs.total > 0 ? `<ul class="installs" aria-label="Installs by app store">${numbers.map((n) => `<li><strong>${esc(formatDownloads(n.value))}</strong><span>${n.pic}${esc(n.name)}</span></li>`).join('')}</ul>` : ''}
-    <ul class="hero-skills" aria-label="Main skills">${(p.skills ?? []).map((/** @type {string} */ s) => `<li>${esc(s)}</li>`).join('')}</ul>
+    <ul class="hero-skills chain" aria-label="Main skills">${(p.skills ?? []).map((/** @type {string} */ s) => `<li>${esc(s)}</li>`).join('')}</ul>
     <div class="reach">${p.status ? `<p class="status">${esc(p.status)}</p>` : ''}<p class="links">${ways.map((w) => link(w.url, w.label, 'link', mark(w.label, w.url))).join('')}</p></div>
   </div>
 </section>`;
@@ -287,8 +298,8 @@ const about = (c) => {
   const installs = marketTotals(c);
   const byStore = installs.stores.map((x) => ({ store: x.store, downloads: x.total > 0 ? formatDownloads(x.total) : `${x.apps} ${x.apps === 1 ? 'app' : 'apps'}` }));
   const main = `<div class="prose">${paragraphs(a.summary)}</div>
-      ${stores(byStore, installs.total, 'h3')}
-      ${facts((a.facts ?? []).map((/** @type {any} */ f) => [f.label, f.value]))}`;
+      ${facts((a.facts ?? []).map((/** @type {any} */ f) => [f.label, f.value]))}
+      ${stores(byStore, installs.total, 'h3')}`;
   const detail = `<h3 class="lead">${esc(a.servicesTitle)}</h3>
       <ul class="services">${(a.services ?? []).map((/** @type {any} */ s) => `<li><h4>${inlineIcon(serviceIcon(s.title))}<span>${esc(s.title)}</span></h4><p>${esc(s.text)}</p></li>`).join('')}</ul>`;
   return section('about', c.menu.about, main, detail, { glyph: icon.about });
@@ -312,14 +323,24 @@ const articles = (id, items, body) =>
     .map((key, i) => `<article class="detail${i === 0 ? ' is-on' : ''}" id="${id}-${esc(key)}" data-detail="${esc(key)}">${body(items[i])}</article>`)
     .join('');
 
-const points = (/** @type {string[]} */ v) => (v?.length ? `<ul class="points">${v.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '');
+export const points = (/** @type {string[]} */ v) => (v?.length ? `<ul class="points">${v.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '');
 /** @param {[string, string][]} rows */
 const facts = (rows) => {
   const full = rows.filter(([, v]) => v);
-  return full.length ? `<dl class="facts">${full.map(([k, v]) => `<div><dt>${factIcon(k)}<span>${esc(k)}</span></dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : '';
+  return full.length ? `<dl class="facts">${full.map(([k, v]) => `<div><dt>${factIcon(k)}<span>${esc(k)}</span></dt><dd>${whole(v)}</dd></div>`).join('')}</dl>` : '';
 };
-/** The story on the left, the facts next to it where there is room. @param {string} story @param {string} side */
-const spread = (story, side) => `<div class="spread"><div>${story}</div>${side.trim() ? `<div class="side">${side}</div>` : ''}</div>`;
+/** Where else an entry can be found. Its stores have links of their own. @param {any} x */
+export const moreLinks = (x) => {
+  const stores = new Set((x.markets ?? []).map((/** @type {any} */ m) => normUrl(m.url)).filter(Boolean));
+  return (x.links ?? []).filter((/** @type {any} */ l) => safeUrl(l.url) && !stores.has(normUrl(l.url)));
+};
+/** What the main link of a project says. @param {string} url */
+export const projectLink = (url) => (/github\.com/i.test(url) ? 'View on GitHub' : /pub\.dev/i.test(url) ? 'View on pub.dev' : 'Open project');
+/** The end of an entry: what it is made with, and where to find it. @param {string[]} stack @param {string} ways */
+const foot = (stack, ways) =>
+  stack?.length || ways
+    ? `<div class="detail-foot">${stack?.length ? `<div class="stack"><h4>${icon.code}<span>Made with</span></h4><ul class="chain">${stack.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>` : ''}${ways ? `<p class="links">${ways}</p>` : ''}</div>`
+    : '';
 
 /** Experience products and open-source projects merged into one section with filters. @param {any} c */
 const experience = (c) => {
@@ -340,22 +361,18 @@ const experience = (c) => {
     items,
     (x) => {
       if (x.kind === 'project') {
-        return `<header class="detail-head">${picture(x.icon, x.name, 'detail-icon', 64)}<div><h3 tabindex="-1">${esc(x.name)}</h3><p>${esc((x.stack ?? []).slice(0, 2).join(', '))}</p></div></header>
-        ${spread(
-          `<div class="prose">${paragraphs(x.summary)}</div>${points(x.points)}`,
-          `${facts([['Type', 'Open source'], ['Stack', (x.stack ?? []).join(', ')], ['Stars on GitHub', Number(x.stars) > 0 ? String(x.stars) : '']])}
-          <p class="links">${link(x.url, /github\.com/i.test(x.url) ? 'View on GitHub' : /pub\.dev/i.test(x.url) ? 'View on pub.dev' : 'Open project', 'link', mark('', x.url))}${(x.links ?? []).map((/** @type {any} */ l) => link(l.url, l.label, 'link', mark(l.label, l.url))).join('')}</p>`,
+        return `<header class="detail-head">${picture(x.icon, x.name, 'detail-icon', 64)}<div><h3 tabindex="-1">${esc(x.name)}</h3><p>Open source${Number(x.stars) > 0 ? ` ${icon.star}${esc(x.stars)}<span class="sr"> stars on GitHub</span>` : ''}</p></div></header>
+        <div class="prose">${paragraphs(x.summary)}</div>${points(x.points)}
+        ${foot(
+          x.stack,
+          `${link(x.url, projectLink(x.url), 'link', mark('', x.url))}${(x.links ?? []).map((/** @type {any} */ l) => link(l.url, l.label, 'link', mark(l.label, l.url))).join('')}`,
         )}`;
       }
-      const marketUrls = new Set((x.markets ?? []).map((/** @type {any} */ m) => normUrl(m.url)).filter(Boolean));
-      const extraLinks = (x.links ?? []).filter((/** @type {any} */ l) => !marketUrls.has(normUrl(l.url)));
-      return `<header class="detail-head">${picture(x.icon, x.name, 'detail-icon', 64)}<div><h3 tabindex="-1">${esc(x.name)}</h3><p>${esc(x.role)}</p></div></header>
+      return `<header class="detail-head">${picture(x.icon, x.name, 'detail-icon', 64)}<div><h3 tabindex="-1">${esc(x.name)}</h3><p>${[x.role, x.type].filter(Boolean).map(whole).join(' · ')}</p></div></header>
+        ${facts([['Company', x.company], ['Dates', span(x)], ['Location', x.place]])}
         ${stores(x.markets, itemDownloads(x))}
-        ${spread(
-          `<div class="prose">${paragraphs(x.summary)}</div>${points(x.points)}`,
-          `${facts([['Company', x.company], ['Dates', span(x)], ['Location', x.place], ['Stack', (x.stack ?? []).join(', ')]])}
-          ${extraLinks.length ? `<p class="links">${extraLinks.map((/** @type {any} */ l) => link(l.url, l.label, 'link', mark(l.label, l.url))).join('')}</p>` : ''}`,
-        )}`;
+        <div class="prose">${paragraphs(x.summary)}</div>${points(x.points)}
+        ${foot(x.stack, moreLinks(x).map((/** @type {any} */ l) => link(l.url, l.label, 'link', mark(l.label, l.url))).join(''))}`;
     },
   );
   const filters =
@@ -379,7 +396,8 @@ const experience = (c) => {
   if (installs.total > 0) parts.push(`${formatDownloads(installs.total)} installs`);
   return section('experience', c.menu.experience, main, detail, {
     list: true,
-    note: parts.join(' · '),
+    // Each of them stays in one piece when there is only room for two lines.
+    note: parts.map((part) => part.replaceAll(' ', '\u00a0')).join('\u00a0· '),
     glyph: icon.experience,
   });
 };
@@ -392,7 +410,7 @@ const skills = (c) => {
     'skills',
     items,
     (x) => `<header class="detail-head">${badge(x, 'detail-icon')}<div><h3 tabindex="-1">${esc(x.name)}</h3>${x.note ? `<p>${esc(x.note)}</p>` : ''}</div></header>
-        <ul class="words">${(x.items ?? []).map((/** @type {string} */ t) => `<li>${esc(t)}</li>`).join('')}</ul>`,
+        <ul class="words chain">${(x.items ?? []).map((/** @type {string} */ t) => `<li>${esc(t)}</li>`).join('')}</ul>`,
   );
   return section('skills', c.menu.skills, list('skills', items, (x) => x.note, (x) => `<span>${(x.items ?? []).length}</span>`, (x) => badge(x, 'row-icon')), detail, {
     list: true,
@@ -400,29 +418,51 @@ const skills = (c) => {
   });
 };
 
+/** Every way to reach the owner of the site. @param {any} c @returns {{ label: string, note: string, url: string }[]} */
+export const ways = (c) => {
+  const { email, links } = c.contact;
+  const tel = String(c.profile.phone ?? '').trim();
+  return [
+    ...(email ? [{ label: 'Email', note: email, url: `mailto:${email}` }] : []),
+    ...(tel ? [{ label: 'Phone', note: tel, url: `tel:${tel.replace(/[^+\d]/g, '')}` }] : []),
+    ...(links ?? []),
+  ].filter((w) => safeUrl(w.url));
+};
+
 /** @param {any} c */
 const contact = (c) => {
   const x = c.contact;
   const main = `<p class="headline">${whole(x.headline)}</p>
       <div class="prose">${paragraphs(x.text)}</div>
-      ${x.email ? `<p class="mail"><a class="mail-link" href="mailto:${esc(x.email)}">${logo('mail')}<span>${esc(x.email)}</span></a><button type="button" class="copy" data-copy="${esc(x.email)}">${icon.copy}<span>Copy email</span></button></p>` : ''}`;
-  const tel = String(c.profile.phone ?? '').trim();
-  const rows = [...(tel ? [{ label: 'Phone', note: tel, url: `tel:${tel.replace(/[^+\d]/g, '')}` }] : []), ...(x.links ?? [])];
-  if (safeUrl(c.profile.resume)) rows.push({ label: 'Résumé', note: 'PDF', url: c.profile.resume, file: true });
-  const detail = `<ul class="ways">${rows
-    .filter((r) => safeUrl(r.url))
+      ${x.email ? `<p class="mail"><a class="mail-link" href="mailto:${esc(x.email)}">${logo('mail')}<span>${soft(x.email)}</span></a><button type="button" class="copy" data-copy="${esc(x.email)}">${icon.copy}<span>Copy email</span></button></p>` : ''}`;
+  const detail = `<ul class="ways">${[...ways(c), { label: 'Résumé', note: 'PDF', url: pdfUrl(c) }]
     .map(
       (r) =>
-        `<li><a href="${esc(safeUrl(r.url))}"${/^tel:/.test(r.url) ? '' : ' target="_blank" rel="noopener"'}>${mark(r.label, r.url)}<span class="ways-label">${esc(r.label)}</span><span class="ways-note">${esc(r.note)}</span>${icon.out}</a></li>`,
+        `<li><a href="${esc(safeUrl(r.url))}"${/^(tel|mailto):/.test(r.url) ? '' : ' target="_blank" rel="noopener"'}>${mark(r.label, r.url)}<span class="ways-label">${esc(r.label)}</span><span class="ways-note">${soft(r.note)}</span>${icon.out}</a></li>`,
     )
     .join('')}</ul>`;
   return section('contact', c.menu.contact, main, detail, { glyph: icon.contact });
 };
 
-const dock = () => `<div class="dock" id="dock">
-  <button type="button" class="dock-item is-round" data-dock="home" aria-label="Back to the start">${icon.home}</button>
-  <button type="button" class="dock-item" data-dock="menu" aria-expanded="false" aria-controls="menu">${icon.menu}<span data-menu-label>Menu</span></button>
-</div>`;
+/**
+ * The bar at the top. The simple mode has the same one, with a short list as its menu and a
+ * button for a light or dark page.
+ * @param {any} c @param {boolean} [simple]
+ */
+export const bar = (c, simple = false) => `<nav class="dock" id="dock" aria-label="Site">
+  <div class="bar${c.look?.barWords === 'icons' ? ' is-short' : ''}">
+    <a class="bar-item" data-dock="home" href="/">${icon.home}<span>Home</span></a>
+    ${
+      simple
+        ? `<details class="bar-menu" data-dock="menu"><summary class="bar-item">${icon.menu}<span>Menu</span></summary><ul>${SECTIONS.map((id) => `<li><a href="#${id}">${icon[id]}${esc(c.menu[id])}</a></li>`).join('')}</ul></details>`
+        : `<button type="button" class="bar-item" data-dock="menu" aria-expanded="false" aria-controls="menu">${icon.menu}<span class="bar-word"><span>Menu</span><span>Close</span></span></button>`
+    }
+    <a class="bar-item" data-dock="simple" href="${simple ? '#top' : '/simple/'}"${simple ? ' aria-current="page"' : ''}>${icon.simple}<span>Simple</span></a>
+    <a class="bar-item" data-dock="pdf" href="${esc(pdfUrl(c))}" download>${icon.save}<span>PDF</span></a>${
+      simple ? `\n    <button type="button" class="bar-item" data-dock="paper" title="Light or dark" aria-label="Light or dark page">${icon.sun}${icon.moon}</button>` : ''
+    }
+  </div>
+</nav>`;
 
 /** Section named by an address like /experience/tobank, or home. @param {string} path */
 export const sceneOf = (path) => {
@@ -437,10 +477,13 @@ export const renderApp = (content, first = '') =>
     .map((part) => part(content))
     .join('')
     .replace(`<section class="section" id="${first}"`, `<section class="section is-first" id="${first}"`)
-    .replace(`<section class="section is-list" id="${first}"`, `<section class="section is-list is-first" id="${first}"`)}</main>${dock()}`;
+    .replace(`<section class="section is-list" id="${first}"`, `<section class="section is-list is-first" id="${first}"`)}</main>${bar(content)}`;
 
-/** Title, description and share data for <head>. @param {any} content @param {string} origin */
-export const renderHead = (content, origin = '') => {
+/** Fonts that a page needs from the start. @param {string[]} fonts */
+export const preload = (fonts) => [...new Set(fonts)].map((f) => `<link rel="preload" href="${fontFile(f)}" as="font" type="font/woff2" crossorigin>`).join('\n');
+
+/** Title, description and share data for <head>. @param {any} content @param {string} origin @param {{ fonts?: string[], css?: string }} [o] of a page that is not the site itself */
+export const renderHead = (content, origin = '', o = {}) => {
   const { site, profile, contact: x } = content;
   const base = (site.url || origin || '').replace(/\/$/, '');
   const photo = safeUrl(profile.photo);
@@ -456,8 +499,9 @@ export const renderHead = (content, origin = '') => {
     sameAs: (x.links ?? []).map((/** @type {any} */ l) => l.url).filter((/** @type {string} */ u) => /^https?:/.test(u)),
     knowsAbout: profile.skills,
   };
-  return `<link rel="preload" href="/fonts/${faceOf(content.look?.font).file}.woff2" as="font" type="font/woff2" crossorigin>
-<style>${lookCss(content.look)}</style>
+  const { headFont, textFont, font, smallFont } = content.look;
+  return `${preload(o.fonts ?? [textFont, headFont, font, smallFont])}
+<style>${o.css ?? lookCss(content.look)}</style>
 <title>${esc(site.title)}</title>
 <meta name="description" content="${esc(site.description)}">
 <meta property="og:type" content="profile">

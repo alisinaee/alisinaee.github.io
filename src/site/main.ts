@@ -1,11 +1,13 @@
 import '../shared/fonts.css';
 import './styles.css';
-import { contentHash, faceOf, lookVars, type Look } from '../shared/look.js';
+import { familyOf, lookVars, weightOf, type Look } from '../shared/look.js';
+import { lend, ownEdits, ownFiles } from '../shared/own';
 import { renderApp, SECTIONS } from '../shared/render.js';
-import { MENU_LANES, LaneField, type Turn } from './gl/lanes';
+import { MENU_LANES, LaneField, type Change, type LaneStyle, type Letters } from './gl/lanes';
 import { clamp, Spring } from './gl/spring';
 import { Stage, type GlassDraw } from './gl/stage';
-import { Dock } from './dock';
+import { Bar } from './dock';
+import { fitText, lines, NumberRun, textIn } from './text';
 import { GlassBody, through, type View } from './glass';
 import { Pace } from './pace';
 import { bindPulls } from './pull';
@@ -18,29 +20,12 @@ const $$ = <T extends Element = HTMLElement>(sel: string, from: ParentNode = doc
 
 const preview = new URLSearchParams(location.search).has('preview') && window.parent !== window;
 let content = JSON.parse(document.getElementById('content')!.textContent!);
-/** Shows edits that the online panel saved in this browser only. After an update of the site they wait in the panel. */
-function ownEdits() {
-  const base = localStorage.getItem('demo-base');
-  if (preview || !base || base !== contentHash(content)) return false;
-  const edits = JSON.parse(localStorage.getItem('demo-content') ?? 'null');
-  if (!edits?.profile || !edits.look) return false;
-  const mine = { ...edits, look: { ...content.look, ...edits.look } };
-  let html = renderApp(mine);
-  for (const [url, copy] of Object.entries<string>(JSON.parse(localStorage.getItem('demo-media') ?? '{}'))) {
-    if (typeof copy === 'string' && copy.startsWith('data:')) html = html.replaceAll(`"${url}"`, `"${copy}"`);
-  }
-  app.innerHTML = html;
-  content = mine;
+const own = preview ? null : ownEdits(content);
+if (own) {
+  content = own;
+  app.innerHTML = lend(renderApp(content), ownFiles());
   for (const [key, value] of Object.entries(lookVars(content.look))) root.style.setProperty(key, value);
-  return true;
-}
-let own = false;
-try {
-  own = ownEdits();
-} catch {
-  // Not readable, or this browser has no storage: the version that is online stays.
-}
-if (!own && !app.firstElementChild) app.innerHTML = renderApp(content);
+} else if (!app.firstElementChild) app.innerHTML = renderApp(content);
 
 const isSection = (id: SceneId): id is SectionId => (SECTIONS as readonly string[]).includes(id);
 const wide = matchMedia('(min-width: 820px)');
@@ -65,7 +50,7 @@ let scenes: Scenes = buildScenes(content);
 let scene: SceneId = 'home';
 let item: string | null = null;
 let hero!: GlassBody;
-let dock!: Dock;
+let bar!: Bar;
 let links: HTMLAnchorElement[] = [];
 const bodies = new Map<HTMLElement, GlassBody>();
 const sectionEl = (id: SceneId) => document.getElementById(id)!;
@@ -76,10 +61,10 @@ const look = (): Look => content.look;
 function slabs(id: SectionId): GlassBody[] {
   const el = sectionEl(id);
   const parts = wide.matches ? $$('.pane', el) : [el];
-  return parts.map((p) => {
+  return parts.map((p, i) => {
     let body = bodies.get(p);
     if (!body) {
-      body = new GlassBody(p);
+      body = new GlassBody(p, parts.length > 1 && !i ? -1 : 1);
       body.measure();
       bodies.set(p, body);
     }
@@ -96,7 +81,8 @@ function bind() {
   puller = null;
   hero = new GlassBody($('.hero'));
   bodies.set(hero.el, hero);
-  dock = new Dock($('#dock'));
+  bar = new Bar($('#dock'));
+  fitted.clear();
   links = $$<HTMLAnchorElement>('#menu a');
   for (const list of $$('.list')) {
     const thumb = document.createElement('li');
@@ -106,7 +92,7 @@ function bind() {
   }
   bindMenu();
   bindLists();
-  bindDock();
+  bindBar();
   for (const b of $$<HTMLButtonElement>('[data-copy]')) {
     b.addEventListener('click', async () => {
       const label = b.textContent;
@@ -137,10 +123,10 @@ const pathOf = (r: Route) => (r.scene === 'home' || r.scene === 'menu' ? '/' : `
 const toRoute = (place: string): Route => (place === 'menu' ? { scene: 'menu', item: null } : parse(place));
 const laneOf = (id: SceneId) => (isSection(id) ? MENU_LANES[SECTIONS.indexOf(id)] : 0);
 
-/** Opens a place. `how` only matters for the lanes; glass and focus follow by themselves. */
-function enter(next: Route, o: { how?: Turn; from?: number; focus?: boolean } = {}) {
+/** Opens a place. `how` only matters for the lanes; glass and focus follow by themselves. `again` plays it from the start. */
+function enter(next: Route, o: { how?: Change; from?: number; focus?: boolean; again?: boolean } = {}) {
   const prev = scene;
-  const how = o.how ?? 'flip';
+  const how = o.how ?? 'place';
   const cut = how === 'cut';
   scene = next.scene;
   item = next.item;
@@ -151,25 +137,26 @@ function enter(next: Route, o: { how?: Turn; from?: number; focus?: boolean } = 
 
   const leaving = boxes(prev);
   const arriving = boxes(scene);
-  if (prev !== scene || cut) {
+  if (isSection(scene)) {
+    const el = sectionEl(scene);
+    if (prev !== scene) for (const s of $$('.scroll', el)) s.scrollTop = 0;
+    if (el.classList.contains('is-list')) pick(el, item, prev !== scene || Boolean(o.again));
+    else fitSection(el);
+  }
+  if (prev !== scene || cut || o.again) {
     for (const b of leaving) if (!arriving.includes(b)) cut ? b.snap(false) : b.hide();
-    const wait = calm.matches ? 0 : how === 'flip' ? 0.4 : 0.16;
-    arriving.forEach((b, i) => (cut ? b.snap(true) : b.show(wait + i * 0.07)));
+    if (cut) for (const b of arriving) b.snap(true);
+    else arrive(arriving, how === 'place' ? 0.4 : 0.16, o.again);
     const lanes = scene === 'home' ? scenes.home : scene === 'menu' ? scenes.menu : scenes.section[scene];
     field?.show(lanes, how, o.from ?? laneOf(isSection(scene) ? scene : prev));
   }
 
-  if (isSection(scene)) {
-    const el = sectionEl(scene);
-    if (prev !== scene) for (const s of $$('.scroll', el)) s.scrollTop = 0;
-    if (el.classList.contains('is-list')) pick(el, item, prev !== scene);
-  }
-
-  dock.set({ home: isSection(scene) }, cut);
-  const button = dock.button('menu');
+  const button = bar.button('menu');
   button.setAttribute('aria-expanded', String(scene === 'menu'));
-  $('[data-menu-label]').textContent = scene === 'menu' ? 'Close' : 'Menu';
-  dock.measure(cut);
+  scene === 'home' ? bar.button('home').setAttribute('aria-current', 'page') : bar.button('home').removeAttribute('aria-current');
+  bar.mark(isSection(scene) ? null : scene);
+  // The simple mode opens at the same part. The panel shows both in one frame, and sends its settings to it.
+  bar.button('simple').setAttribute('href', `/simple/${preview ? '?preview' : ''}${isSection(scene) ? `#${scene}` : ''}`);
 
   const name = isSection(scene) ? `${content.menu[scene]}, ${content.profile.name}` : content.site.title;
   document.title = name;
@@ -183,6 +170,21 @@ function enter(next: Route, o: { how?: Turn; from?: number; focus?: boolean } = 
   }
 }
 
+/** Lets boxes come in one after the other, and their text with them. */
+function arrive(list: GlassBody[], wait: number, again = false) {
+  const o = look();
+  list.forEach((b, i) => {
+    const after = calm.matches ? 0 : wait + (i * o.boxDelay) / 1000;
+    if (again) b.snap(false);
+    b.show(after, o);
+    if (calm.matches) return;
+    const text = after + 0.24 / (o.boxSpeed / 100);
+    textIn(lines(b.el), o, text);
+    if (o.countUp === 'on') numbers.run(b.el, text + 0.1);
+  });
+}
+const numbers = new NumberRun();
+
 /** Glass that is still coming in cannot take the focus yet, so it gets it as soon as it can be seen. */
 let waiting: HTMLElement | null = null;
 function focusOn(el: HTMLElement) {
@@ -192,11 +194,11 @@ function focusOn(el: HTMLElement) {
 
 function openMenu(focus: boolean) {
   history.pushState({ menu: true }, '', location.href);
-  enter({ scene: 'menu', item: null }, { how: 'roll', focus });
+  enter({ scene: 'menu', item: null }, { how: 'menu', focus });
 }
 function closeMenu() {
   if (history.state?.menu) history.back();
-  else enter(parse(location.pathname), { how: 'roll', focus: true });
+  else enter(parse(location.pathname), { how: 'menu', focus: true });
 }
 function goto(r: Route, o: { from?: number; focus?: boolean } = {}) {
   const url = pathOf(r) + location.search;
@@ -206,9 +208,9 @@ function goto(r: Route, o: { from?: number; focus?: boolean } = {}) {
 }
 
 window.addEventListener('popstate', () => {
-  if (history.state?.menu) return enter({ scene: 'menu', item: null }, { how: 'roll' });
+  if (history.state?.menu) return enter({ scene: 'menu', item: null }, { how: 'menu' });
   const r = parse(location.pathname);
-  enter(r, { how: scene === 'menu' ? 'roll' : 'flip', focus: scene === 'menu' });
+  enter(r, { how: scene === 'menu' ? 'menu' : 'place', focus: scene === 'menu' });
 });
 
 // ------------------------------------------------------------------ lists
@@ -229,9 +231,12 @@ function pick(el: HTMLElement, id: string | null, quiet = false) {
   for (const r of allRows) r === chosen ? r.setAttribute('aria-current', 'true') : r.removeAttribute('aria-current');
   for (const d of $$('.detail', el)) {
     const on = d.dataset.detail === key;
-    if (on && !d.classList.contains('is-on') && !quiet) $('.pane-detail .scroll', el).scrollTop = 0;
+    const fresh = on && !d.classList.contains('is-on');
+    if (fresh && !quiet) $('.pane-detail .scroll', el).scrollTop = 0;
     d.classList.toggle('is-on', on);
+    if (fresh && !quiet && wide.matches && !calm.matches) textIn(lines(d), look());
   }
+  fitSection(el);
   const thumb = $('.thumb', el);
   thumb.style.transform = `translateY(${chosen.offsetTop}px)`;
   thumb.style.height = `${chosen.offsetHeight}px`;
@@ -371,15 +376,19 @@ function trackLinks() {
   MENU_LANES.forEach((lane, i) => {
     const l = field!.lane(lane);
     const a = links[i];
-    a.style.height = `${l.height.value.toFixed(1)}px`;
+    a.style.height = `${l.h.toFixed(1)}px`;
     a.style.transform = `translate(-50%,-50%) rotate(${deg.toFixed(2)}deg) translateY(${l.v.toFixed(1)}px)`;
   });
 }
 
-function bindDock() {
+function bindBar() {
   const kb = (e: MouseEvent) => e.detail === 0;
-  dock.button('menu').addEventListener('click', (e) => (scene === 'menu' ? closeMenu() : openMenu(kb(e))));
-  dock.button('home').addEventListener('click', (e) => goto({ scene: 'home', item: null }, { focus: kb(e) }));
+  bar.button('menu').addEventListener('click', (e) => (scene === 'menu' ? closeMenu() : openMenu(kb(e))));
+  bar.button('home').addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    if (scene !== 'home') goto({ scene: 'home', item: null }, { focus: kb(e) });
+  });
 }
 
 window.addEventListener('keydown', (e) => {
@@ -399,8 +408,7 @@ let puller: GlassBody | null = null;
 bindPulls(app, {
   still: () => calm.matches,
   find: (at) => {
-    const button = at.closest<HTMLElement>('.dock-item');
-    if (button) return dock.grip(button);
+    if (at.closest('.bar')) return bar;
     const box = at.closest<HTMLElement>(wide.matches ? '.hero, .pane' : '.hero, .section');
     return (box && bodies.get(box)) ?? null;
   },
@@ -409,9 +417,11 @@ bindPulls(app, {
 
 const light = { x: new Spring(-0.57, 1.2, 1), y: new Spring(-0.82, 1.2, 1) };
 let turned = 0;
+/** how far the light has gone round, in degrees */
+let orbit = 0;
 /** Points the light where the settings say, turned by up to about 50 degrees towards the pointer. */
 const aimLight = () => {
-  const a = ((look().lightAngle - 90) / 180) * Math.PI + turned * (look().follow / 100) * 1.4;
+  const a = ((look().lightAngle - 90 + orbit) / 180) * Math.PI + turned * (look().follow / 100) * 1.4;
   light.x.target = Math.cos(a);
   light.y.target = Math.sin(a);
 };
@@ -459,7 +469,8 @@ window.addEventListener(
   'wheel',
   (e) => {
     if (scene !== 'home' || !field || calm.matches) return;
-    field.boost.value = clamp(field.boost.value + (e.deltaY + e.deltaX) * 0.012, -14, 14);
+    const push = look().wheel / 100;
+    field.boost.value = clamp(field.boost.value + (e.deltaY + e.deltaX) * 0.012 * push, -14 * push, 14 * push);
   },
   { passive: true },
 );
@@ -478,51 +489,96 @@ function layout() {
   const h = innerHeight;
   if (stage && field) {
     const o = look();
-    const face = faceOf(o.font);
-    field.angle = (o.angle * Math.PI) / 180;
+    const letters = (font: string, weight: number, size: number): Letters => ({ family: familyOf(font), weight: weightOf(font, weight), size: size / 100 });
+    field.base = (o.angle * Math.PI) / 180;
     field.speed = o.speed;
     field.calm = calm.matches;
     stage.resize(w, h, Math.min(devicePixelRatio || 1, 2, Math.sqrt(MOST / (w * h))) * pace.ratio);
     field.resize(w, h, $('#dock').getBoundingClientRect().bottom + 12, {
-      family: face.family,
-      bold: face.weight,
-      weight: o.weight,
-      letters: o.letters / 100,
+      bold: letters(o.font, o.rowWeight, o.letters),
+      little: letters(o.smallFont, o.weight, o.smallLetters),
+      title: letters(o.menuFont, o.menuWeight, 100),
       gap: o.gap / 100,
       rows: o.rows,
       small: o.small / 100,
       grow: o.grow / 100,
-      menuHeight: (o.menuHeight ?? 100) / 100,
-      menuOuterHeight: (o.menuOuterHeight ?? 50) / 100,
-      icon: (o.rowIconSize ?? 94) / 100,
-      punch: (o.rowIcons ?? 100) / 100,
+      menuHeight: o.menuHeight / 100,
+      menuOuterHeight: o.menuOuterHeight / 100,
+      icon: o.rowIconSize / 100,
+      punch: o.rowIcons / 100,
+      turn: o.turn as LaneStyle['turn'],
+      from: o.turnFrom as LaneStyle['from'],
+      pace: o.turnSpeed / 100,
+      step: o.turnStep / 1000,
+      flow: o.flow as LaneStyle['flow'],
+      breathe: o.breathe / 100,
+      away: o.away,
     });
   }
   fitHero();
+  fitted.clear();
+  if (isSection(scene)) fitSection(sectionEl(scene));
   for (const b of bodies.values()) b.measure();
-  dock.measure(true);
+  bar.measure();
 }
 
-/** Leaves out the least important parts of the first box until it fits below the buttons. The numbers add up: "1 2 3". */
+/**
+ * The first box is as high as its text, or as high as it is set. Its text then grows until the
+ * box is full. Where the screen is too low, the text gets a little smaller at first, and then
+ * the least important parts are left out. The numbers add up: "1 2 3".
+ */
 function fitHero() {
   const { el } = hero;
+  const inner = $('.hero-in', el);
   const room = innerHeight - $('#dock').getBoundingClientRect().bottom - 20;
-  delete el.dataset.fit;
-  for (let step = 1; step <= 6 && el.offsetHeight > room; step++) el.dataset.fit = `${el.dataset.fit ?? ''} ${step}`.trim();
+  const set = parseFloat(getComputedStyle(el).minHeight) || 0;
+  delete el.dataset.less;
+  if (set && fitText([inner], () => el.offsetHeight > set + 1, 1.5, 1)) return;
+  const over = () => el.offsetHeight > room;
+  if (fitText([inner], over, 1, 0.84)) return;
+  for (let step = 1; step <= 6 && over(); step++) el.dataset.less = `${el.dataset.less ?? ''} ${step}`.trim();
+  // What is left may have room again.
+  fitText([inner], over, 1, 0.84);
 }
+
+/** Sections whose text has its size for this screen. */
+const fitted = new Set<HTMLElement>();
+/** On a wide screen the text of a section grows until it fills its boxes. On a phone it is as large as it is set. */
+function fitSection(el: HTMLElement) {
+  const list = el.classList.contains('is-list');
+  if (fitted.has(el) && !list) return;
+  const parts = $$('.pane > .scroll', el);
+  if (!wide.matches) for (const p of parts) p.style.removeProperty('--fit');
+  else {
+    const over = (p: HTMLElement) => p.scrollHeight > p.clientHeight + 1;
+    // A text that is too long for its box is scrolled, and then it keeps the size that is set.
+    if (list) for (const p of parts) fitText([p], () => over(p), MOST_TEXT, 0.88, 1);
+    else {
+      // Two boxes that belong together have about the same size of text: the emptier one gets a little more.
+      fitText(parts, () => parts.some(over), MOST_TEXT, 0.88, 1);
+      const k = Number(parts[0].style.getPropertyValue('--fit'));
+      for (const p of parts) fitText([p], () => over(p), Math.min(k * 1.16, MOST_TEXT), k);
+    }
+  }
+  fitted.add(el);
+}
+/** The most that text grows to fill a box. */
+const MOST_TEXT = 1.36;
 
 /** Takes over new settings while the page keeps running, from the test page or the admin panel. */
 function restyle(next: Look) {
   const before = look();
   content.look = next;
   for (const [key, value] of Object.entries(lookVars(next))) root.style.setProperty(key, value);
+  $('.bar').classList.toggle('is-short', next.barWords === 'icons');
   const sceneKeys = ['white', 'black', 'rowDim', 'smallDim', 'menuOuterFade', 'menuOuterShade', 'menuOuterStyle', 'menuSpeed', 'sectionSpeed'] as const;
   if (sceneKeys.some((k) => before[k] !== next[k])) {
     scenes = buildScenes(content);
     field?.recolor(scene === 'home' ? scenes.home : scene === 'menu' ? scenes.menu : scenes.section[scene]);
   }
   layout();
-  if (before.font !== next.font) loadFonts().then(() => (field?.strips.reset(), layout()));
+  const fonts = ['font', 'smallFont', 'menuFont', 'headFont', 'textFont'] as const;
+  if (fonts.some((k) => before[k] !== next[k])) loadFonts().then(() => (field?.strips.reset(), layout()));
 }
 
 function frame(now: number) {
@@ -531,25 +587,31 @@ function frame(now: number) {
   last = now;
   const dt = clamp(raw, 0.0001, 1 / 24);
 
+  const o = look();
+  if (field) {
+    field.lean.target = (turned * 2 * o.lean * Math.PI) / 180;
+    field.near = { x: pointer.x.value, y: pointer.y.value, k: pointer.k.value };
+  }
   const lanes = field?.update(dt) ?? [];
+  if (!calm.matches) orbit = (orbit + o.lightSpin * dt) % 360;
+  numbers.step(now);
   aimLight();
   for (const p of [light.x, light.y, pointer.x, pointer.y, pointer.k]) p.step(dt);
 
-  const o = look();
-  for (const b of bodies.values()) b.step(dt, calm.matches, o.flex / 100);
+  for (const b of bodies.values()) b.step(dt, calm.matches, o.flex / 100, o.float);
   // What is pulled pushes the box next to it and the buttons above aside.
   const shown = boxes(scene);
   if (puller && shown.includes(puller)) for (const b of shown) if (b !== puller) puller.pushAside(b);
   for (const b of bodies.values()) b.paint();
-  dock.update(dt, calm.matches, o.flex / 100, Math.max(0, ...shown.map((b) => b.into(dock.bottom))), (x, y, reach) => (field ? through(o, field.brightness(x, y, reach)) : 0));
+  bar.update(dt, calm.matches, o.flex / 100, Math.max(0, ...shown.map((b) => b.into(bar.bottom))), (x, y, reach) => (field ? through(o, field.brightness(x, y, reach)) : 0));
   trackLinks();
   if (waiting) focusOn(waiting);
 
   if (stage && field) {
-    const view: View = { look: o, box: hero.side, lane: field.big, time: calm.matches ? 0 : now / 1000, pointer: { x: pointer.x.value, y: pointer.y.value, k: pointer.k.value } };
+    const view: View = { look: o, box: hero.size, lane: field.big, time: calm.matches ? 0 : now / 1000, pointer: { x: pointer.x.value, y: pointer.y.value, k: pointer.k.value } };
     const glass: GlassDraw[] = [];
     for (const b of bodies.values()) if (b.visible) glass.push(b.shape(view));
-    glass.push(dock.shape(view));
+    glass.push(bar.shape(view));
     stage.render(lanes, field.angle, field.backdrop, glass, [light.x.value, light.y.value]);
     if (!warm.length && !document.hidden && pace.tick(raw)) layout();
   }
@@ -565,7 +627,7 @@ function preheat() {
 }
 
 /** Opens a place without a new step in the history, because the buttons for it are outside this page. */
-function jump(to: Route, how?: Turn) {
+function jump(to: Route, how?: Change) {
   if (to.scene !== 'menu' && location.pathname !== pathOf(to)) history.replaceState({}, '', pathOf(to) + location.search);
   enter(to, { how });
 }
@@ -576,6 +638,7 @@ window.addEventListener('message', (e) => {
   const { type, content: draft, look: settings, place, files } = e.data ?? {};
   if (type === 'look' && settings) return restyle(settings);
   if (type === 'go' && place) return jump(toRoute(place));
+  if (type === 'replay') return enter({ scene, item }, { how: 'place', again: true });
   if (type !== 'draft' || !draft) return;
   const to = toRoute(place ?? pathOf({ scene, item }));
   // Every edit draws the page again; the reader stays where they are, and nothing slides in again.
@@ -583,10 +646,8 @@ window.addEventListener('message', (e) => {
   content = { ...draft, look: look() };
   restyle(draft.look);
   scenes = buildScenes(content);
-  let html = renderApp(content);
   // Files that were just chosen may not be online yet, so the panel lends its own copy.
-  for (const [url, copy] of Object.entries<string>(files ?? {})) if (copy.startsWith('blob:') || copy.startsWith('data:')) html = html.replaceAll(`"${url}"`, `"${copy}"`);
-  app.innerHTML = html;
+  app.innerHTML = lend(renderApp(content), files ?? {});
   bind();
   layout();
   jump(to, 'cut');
@@ -612,8 +673,8 @@ calm.addEventListener('change', layout);
 
 /** Lane text is drawn into pictures, so its fonts have to be there first. */
 function loadFonts() {
-  const face = faceOf(look().font);
-  const fonts = [document.fonts.load(`${face.weight} 40px "${face.family}"`, 'Ab'), document.fonts.load(`${look().weight} 40px "Lane Text"`, 'Ab')];
+  const o = look();
+  const fonts = [o.font, o.smallFont, o.menuFont, o.headFont, o.textFont].map((f) => document.fonts.load(`40px "${familyOf(f)}"`, 'Ab'));
   return Promise.race([Promise.all(fonts), new Promise((r) => setTimeout(r, 2500))]);
 }
 
@@ -631,21 +692,14 @@ async function start() {
   layout();
   enter(route, { how: 'cut' });
   layout();
-  if (stage) {
-    // First look: the lanes are there, then the glass condenses on top of them.
-    if (!calm.matches && !preview) {
-      for (const b of boxes(route.scene)) {
-        b.snap(false);
-        b.show(0.25);
-      }
-    }
-  }
+  // First look: the lanes are there, then the glass comes in on top of them.
+  if (stage && !calm.matches && !preview) arrive(boxes(route.scene), 0.25, true);
   $('.is-first')?.classList.remove('is-first');
   root.classList.add('is-ready');
   last = performance.now();
   requestAnimationFrame(frame);
   setTimeout(preheat, 700);
-  document.fonts.ready.then(() => dock.measure(true));
-  if (preview) window.parent.postMessage({ type: 'ready' }, location.origin);
+  document.fonts.ready.then(layout);
+  if (preview) window.parent.postMessage({ type: 'ready', page: '/' }, location.origin);
 }
 start();

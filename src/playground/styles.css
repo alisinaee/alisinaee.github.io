@@ -66,7 +66,7 @@
   gap: 6px;
   margin-top: 12px;
 }
-.play-tools :last-child {
+.play-tools > :last-child {
   margin-left: auto;
   touch-action: none;
   user-select: none;
@@ -83,6 +83,18 @@
   background: var(--bg);
   color: inherit;
   font: inherit;
+}
+.play .play-areas {
+  margin-top: 10px;
+}
+.play .play-areas button {
+  flex: 1 1 auto;
+}
+.play .play-areas.is-off {
+  display: none;
+}
+.play .play-again {
+  margin-top: 10px;
 }
 .play-settings {
   overflow-y: auto;
@@ -122,6 +134,62 @@
 .play-group summary {
   padding: 13px 0;
   cursor: pointer;
+}
+
+/* one font: two buttons to go through all, and a list where each shows itself */
+.play-font {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 6px 4px;
+  padding: 5px 0 12px;
+}
+.play .play-font > button {
+  width: 34px;
+  padding: 0 0 2px;
+  font-size: 1.375rem;
+  line-height: 1;
+}
+.play-fonts {
+  grid-column: 1 / -1;
+}
+.play .play-fonts summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--fill);
+  font-size: 1.25rem;
+  font-weight: inherit;
+  line-height: 1.2;
+  list-style: none;
+}
+.play-fonts summary::-webkit-details-marker {
+  display: none;
+}
+.play-fonts summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.play-fonts[open] summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+.play-kind {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 10px;
+}
+.play .play-kind p {
+  width: 100%;
+  font-size: 0.8125rem;
+  color: var(--ink-2);
 }
 .play-chips {
   display: flex;
@@ -251,29 +319,32 @@
 .play .play-choice legend {
   margin-bottom: 7px;
 }
-.play-choice label {
+.play .play-choice .play-hint {
+  width: 100%;
+}
+:is(.play-choice, .play-kind) label {
   position: relative;
   cursor: pointer;
 }
-.play-choice input {
+:is(.play-choice, .play-kind) input {
   position: absolute;
   inset: 0;
   margin: 0;
   opacity: 0;
   cursor: pointer;
 }
-.play-choice span {
+:is(.play-choice, .play-kind) label span {
   display: block;
   padding: 6px 13px;
   border-radius: 17px;
   background: var(--fill);
   font-weight: 600;
 }
-.play-choice input:checked + span {
+:is(.play-choice, .play-kind) input:checked + span {
   background: var(--ink);
   color: var(--bg);
 }
-.play-choice input:focus-visible + span {
+:is(.play-choice, .play-kind) input:focus-visible + span {
   outline: 2.5px solid var(--ink);
   outline-offset: 2px;
 }
@@ -297,7 +368,7 @@
     --knob: 24px;
     --tall: 40px;
   }
-  .play-choice span {
+  :is(.play-choice, .play-kind) label span {
     padding-block: 9px;
     border-radius: 20px;
   }

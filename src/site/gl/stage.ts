@@ -43,8 +43,9 @@ export interface LaneDraw {
   angle: number;
   a: Face;
   b: Face | null;
-  /** 0..1, how far face b has rolled in */
+  /** 0..1, how far face b has rolled in, or faded in */
   roll: number;
+  fade: boolean;
   shade: number;
 }
 
@@ -342,14 +343,16 @@ export class Stage {
       const s = Math.sin(d.angle);
       const c = Math.cos(d.angle);
       const flipped = c < 0;
-      const rolling = d.b !== null && d.roll > 0 && d.angle === 0;
-      const front = flipped && d.b ? d.b : d.a;
+      const both = d.b !== null && d.roll > 0 && d.angle === 0;
+      const rolling = both && !d.fade;
+      // Past the first quarter turn the new face is on both sides, so a lane can go round more than once.
+      const front = d.angle > Math.PI / 2 && d.b ? d.b : d.a;
       gl.uniform2f(L.u.uRow, d.v, d.height);
       gl.uniform2f(L.u.uFlip, c, s);
       gl.uniform1f(L.u.uShade, d.shade);
       this.face(L, 'A', 0, front, d.height, flipped ? -1 : 1, rolling ? d.roll : 0);
-      if (rolling) this.face(L, 'B', 1, d.b!, d.height, 1, d.roll - 1);
-      gl.uniform1f(L.u.uHasB, rolling ? 1 : 0);
+      if (both) this.face(L, 'B', 1, d.b!, d.height, 1, rolling ? d.roll - 1 : 0);
+      gl.uniform2f(L.u.uHasB, both ? (rolling ? 1 : 2) : 0, d.roll);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     gl.disable(gl.BLEND);

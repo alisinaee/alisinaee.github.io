@@ -1,67 +1,211 @@
-/* Text of the boxes and the small rows, then one bold cut per font for the big rows and the headings (see look.js). */
+/* One file per font with all its weights. A browser only loads the ones that are used (see look.js). */
 @font-face {
-  font-family: 'Lane Text';
-  src: url('/fonts/lane-text.woff2') format('woff2');
+  font-family: 'Lane Geist';
+  src: url('/fonts/lane-geist.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Inter';
+  src: url('/fonts/lane-inter.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Google';
+  src: url('/fonts/lane-google.woff2') format('woff2');
+  font-weight: 1 1000;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Mona';
+  src: url('/fonts/lane-mona.woff2') format('woff2');
   font-weight: 200 900;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Lane Unbounded';
-  src: url('/fonts/lane-unbounded.woff2') format('woff2');
-  font-weight: 800;
+  font-family: 'Lane Figtree';
+  src: url('/fonts/lane-figtree.woff2') format('woff2');
+  font-weight: 300 900;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Lane Gothic';
-  src: url('/fonts/lane-gothic.woff2') format('woff2');
-  font-weight: 400;
+  font-family: 'Lane Onest';
+  src: url('/fonts/lane-onest.woff2') format('woff2');
+  font-weight: 100 900;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Lane Archivo';
-  src: url('/fonts/lane-archivo.woff2') format('woff2');
-  font-weight: 850;
+  font-family: 'Lane Manrope';
+  src: url('/fonts/lane-manrope.woff2') format('woff2');
+  font-weight: 200 800;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Lane Sora';
-  src: url('/fonts/lane-sora.woff2') format('woff2');
-  font-weight: 800;
+  font-family: 'Lane Jakarta';
+  src: url('/fonts/lane-jakarta.woff2') format('woff2');
+  font-weight: 200 800;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Lane Geist';
-  src: url('/fonts/lane-geist.woff2') format('woff2');
-  font-weight: 800;
+  font-family: 'Lane Instrument';
+  src: url('/fonts/lane-instrument.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Dm';
+  src: url('/fonts/lane-dm.woff2') format('woff2');
+  font-weight: 100 1000;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Hanken';
+  src: url('/fonts/lane-hanken.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Host';
+  src: url('/fonts/lane-host.woff2') format('woff2');
+  font-weight: 300 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Funnel';
+  src: url('/fonts/lane-funnel.woff2') format('woff2');
+  font-weight: 300 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Redhat';
+  src: url('/fonts/lane-redhat.woff2') format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Urbanist';
+  src: url('/fonts/lane-urbanist.woff2') format('woff2');
+  font-weight: 100 900;
   font-display: swap;
 }
 @font-face {
   font-family: 'Lane Outfit';
   src: url('/fonts/lane-outfit.woff2') format('woff2');
-  font-weight: 800;
+  font-weight: 100 900;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Lane Bricolage';
-  src: url('/fonts/lane-bricolage.woff2') format('woff2');
-  font-weight: 800;
+  font-family: 'Lane Sora';
+  src: url('/fonts/lane-sora.woff2') format('woff2');
+  font-weight: 100 800;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Lane Syne';
-  src: url('/fonts/lane-syne.woff2') format('woff2');
-  font-weight: 800;
+  font-family: 'Lane Lexend';
+  src: url('/fonts/lane-lexend.woff2') format('woff2');
+  font-weight: 100 900;
   font-display: swap;
 }
 @font-face {
   font-family: 'Lane Space';
   src: url('/fonts/lane-space.woff2') format('woff2');
-  font-weight: 700;
+  font-weight: 300 700;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Lane Black';
-  src: url('/fonts/lane-black.woff2') format('woff2');
-  font-weight: 900;
+  font-family: 'Lane Bricolage';
+  src: url('/fonts/lane-bricolage.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Unbounded';
+  src: url('/fonts/lane-unbounded.woff2') format('woff2');
+  font-weight: 200 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Monawide';
+  src: url('/fonts/lane-monawide.woff2') format('woff2');
+  font-weight: 200 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Archivo';
+  src: url('/fonts/lane-archivo.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Gothic';
+  src: url('/fonts/lane-gothic.woff2') format('woff2');
+  font-weight: 1 1000;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Syne';
+  src: url('/fonts/lane-syne.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Shoulders';
+  src: url('/fonts/lane-shoulders.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Anton';
+  src: url('/fonts/lane-anton.woff2') format('woff2');
+  font-weight: 1 1000;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Snpro';
+  src: url('/fonts/lane-snpro.woff2') format('woff2');
+  font-weight: 200 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Nunito';
+  src: url('/fonts/lane-nunito.woff2') format('woff2');
+  font-weight: 200 1000;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Fraunces';
+  src: url('/fonts/lane-fraunces.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Newsreader';
+  src: url('/fonts/lane-newsreader.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Serif4';
+  src: url('/fonts/lane-serif4.woff2') format('woff2');
+  font-weight: 200 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Editorial';
+  src: url('/fonts/lane-editorial.woff2') format('woff2');
+  font-weight: 1 1000;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Geistmono';
+  src: url('/fonts/lane-geistmono.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lane Jetbrains';
+  src: url('/fonts/lane-jetbrains.woff2') format('woff2');
+  font-weight: 100 800;
   font-display: swap;
 }

@@ -71,6 +71,30 @@ export function flexTo(x: Spring, y: Spring, sx: Spring, sy: Spring, w: number, 
 /** How far a box can be pulled at most, in px. */
 const REACH = 520;
 
+/** x and y in px, then width and height. x counts away from the middle of the screen. */
+type Pose = [x: number, y: number, w: number, h: number];
+/** How the glass comes and goes. */
+interface Way {
+  /** where it starts, and where it leaves to */
+  from: Pose;
+  to: Pose;
+  /** how fast it moves. The glass itself always appears equally fast, so a slow way is seen for longer. */
+  pace: number;
+  /** how much of the glass is there when its text starts to show, and when it shows fully */
+  text: [number, number];
+}
+const WAYS: Record<string, Way> = {
+  condense: { from: [0, 10, 0.86, 0.9], to: [0, 0, 1.05, 1.05], pace: 1, text: [0.4, 1] },
+  fade: { from: [0, 0, 1, 1], to: [0, 0, 1, 1], pace: 1, text: [0, 1] },
+  rise: { from: [0, 220, 0.97, 1], to: [0, -110, 1, 1], pace: 0.55, text: [0.05, 0.75] },
+  drop: { from: [0, -300, 0.97, 1], to: [0, 130, 1, 1], pace: 0.55, text: [0.05, 0.75] },
+  slide: { from: [420, 0, 1, 1], to: [240, 0, 1, 1], pace: 0.55, text: [0.05, 0.75] },
+  zoom: { from: [0, 0, 1.5, 1.5], to: [0, 0, 0.8, 0.8], pace: 0.5, text: [0.05, 0.75] },
+  pop: { from: [0, 0, 0.4, 0.4], to: [0, 0, 0.7, 0.7], pace: 0.6, text: [0.05, 0.75] },
+  unfold: { from: [0, 0, 1, 0.04], to: [0, 0, 1, 0.1], pace: 0.5, text: [0.05, 0.75] },
+  stretch: { from: [0, 0, 0.3, 1.3], to: [0, 0, 1.3, 0.6], pace: 0.55, text: [0.05, 0.75] },
+};
+
 /**
  * One slab of glass tied to an element. The element holds the text, the canvas
  * draws the slab, and both read the same springs in the same frame.
@@ -98,8 +122,18 @@ export class GlassBody implements Grip {
   private painted = '';
   /** another box was pressed into it in the last frame */
   private pressed = false;
+  /** how it came in, which is also how it leaves, and whether it is still on its way */
+  private way = WAYS.condense;
+  private coming = false;
+  private pace = 1;
+  private bounce = 0.4;
+  /** floats up and down, in px */
+  private rise = 0;
+  private sway = 0;
+  private time = 0;
 
-  constructor(readonly el: HTMLElement) {}
+  /** @param side -1 for a box on the left, 1 for one on the right */
+  constructor(readonly el: HTMLElement, private side: 1 | -1 = 1) {}
 
   /** Reads the resting position from the page, ignoring any running motion. */
   measure() {
@@ -112,43 +146,59 @@ export class GlassBody implements Grip {
   }
 
   /** its shorter side in px */
-  get side() {
+  get size() {
     return Math.min(this.box.w, this.box.h);
   }
 
-  show(delay = 0) {
+  show(delay: number, look: Look) {
     this.wanted = 1;
     this.hold = delay;
+    this.way = WAYS[look.boxIn] ?? WAYS.condense;
+    this.pace = look.boxSpeed / 100;
+    this.bounce = look.boxBounce / 100;
+    this.coming = true;
     if (this.on.value < 0.02) {
-      this.sx.snap(0.86);
-      this.sy.snap(0.9);
-      this.y.snap(10);
+      const [x, y, w, h] = this.way.from;
+      this.x.snap(x * this.side);
+      this.y.snap(y);
+      this.sx.snap(w);
+      this.sy.snap(h);
     }
   }
 
   hide() {
+    const [x, y, w, h] = this.way.to;
     this.wanted = 0;
     this.hold = 0;
     this.dragging = false;
-    this.on.to(0, 2.6, 1);
-    this.sx.target = 1.05;
-    this.sy.target = 1.05;
+    this.coming = false;
+    this.on.to(0, 2.6 * this.pace, 1);
+    this.x.to(x * this.side, 1.6 * this.pace, 1);
+    this.y.to(y, 1.6 * this.pace, 1);
+    this.sx.to(w, 2.3 * this.pace, 0.6);
+    this.sy.to(h, 2.3 * this.pace, 0.6);
     this.glow.target = 0;
     this.hover.target = 0;
     this.mx.target = 0;
     this.my.target = 0;
     this.ms.target = 1;
-    this.x.target = 0;
-    this.y.target = 0;
   }
 
   snap(on: boolean) {
     this.wanted = on ? 1 : 0;
     this.hold = 0;
     this.dragging = false;
+    this.arrive();
     this.on.snap(this.wanted);
     for (const s of [this.sx, this.sy, this.ms]) s.snap(1);
     for (const s of [this.x, this.y, this.glow, this.hover, this.mx, this.my]) s.snap(0);
+  }
+
+  /** It has come in. From now on it swings like something that is pulled. */
+  private arrive() {
+    this.coming = false;
+    this.sx.freq = this.sy.freq = 2.3;
+    this.sx.ratio = this.sy.ratio = 0.58;
   }
 
   /** Tests whether a viewport point lies inside this glass slab's resting bounds. */
@@ -170,9 +220,9 @@ export class GlassBody implements Grip {
     this.hover.target = 1;
     const nx = clamp((x - (this.box.x + this.box.w / 2)) / Math.max(this.box.w / 2, 1), -1, 1);
     const ny = clamp((y - (this.box.y + this.box.h / 2)) / Math.max(this.box.h / 2, 1), -1, 1);
-    this.mx.target = nx * (look.hoverShift ?? 3.5);
-    this.my.target = ny * (look.hoverShift ?? 3.5);
-    this.ms.target = 1 + (look.hoverScale ?? 0.6) / 100;
+    this.mx.target = nx * look.hoverShift;
+    this.my.target = ny * look.hoverShift;
+    this.ms.target = 1 + look.hoverScale / 100;
   }
 
   hoverLeave() {
@@ -200,6 +250,7 @@ export class GlassBody implements Grip {
 
   press(x: number, y: number) {
     this.dragging = true;
+    if (this.coming) this.arrive();
     this.hoverLeave();
     this.pointer = { x, y };
     this.glow.target = 1;
@@ -243,23 +294,30 @@ export class GlassBody implements Grip {
 
   /** How far its upper edge is pressed into what lies above it, up to this height. */
   into(bottom: number) {
+    if (this.coming || !this.wanted) return 0;
     const { y, h } = this.box;
-    return -this.y.value + (h * (this.sy.value - 1)) / 2 - Math.max(0, y - bottom - 8);
+    return -this.y.value - this.rise + (h * (this.sy.value - 1)) / 2 - Math.max(0, y - bottom - 8);
   }
 
   // ------------------------------------------------------------------- frame
 
-  /** @param give how far it stretches when it is pulled, 1 is the usual setting */
-  step(dt: number, calm: boolean, give: number) {
+  /** @param give how far it stretches when it is pulled, 1 is the usual setting. @param float how far it floats, in px */
+  step(dt: number, calm: boolean, give: number, float: number) {
     if (this.wanted && this.on.target !== 1) {
       if (this.hold > 0) this.hold -= dt;
       else {
-        this.on.to(1, 1.55, 1);
-        this.sx.target = 1;
-        this.sy.target = 1;
-        this.y.target = 0;
+        this.on.to(1, 1.55 * this.pace, 1);
+        const pace = this.pace * this.way.pace;
+        for (const s of [this.sx, this.sy]) s.to(1, 2.3 * pace, clamp(0.98 - this.bounce, 0.1, 1));
+        for (const s of [this.x, this.y]) s.to(0, 2 * pace, clamp(1.02 - this.bounce, 0.1, 1));
       }
     }
+    if (this.coming && this.on.value > 0.995 && [this.x, this.y, this.sx, this.sy].every((s) => s.settled)) this.arrive();
+    this.time += dt;
+    const lift = calm || this.dragging ? 0 : float * this.on.value;
+    const ease = 1 - Math.exp(-dt * 3);
+    this.rise = lerp(this.rise, lift * Math.sin(this.time * 0.85 + this.side * 0.9), ease);
+    this.sway = lerp(this.sway, lift * 0.4 * Math.sin(this.time * 0.53 + this.side * 1.7), ease);
     if (this.on.target === 1 && this.on.value > 0.9) {
       if (this.pressed) {
         this.sx.target = 1;
@@ -276,9 +334,10 @@ export class GlassBody implements Grip {
 
   /** Puts the element where the springs are. */
   paint() {
-    const o = smooth((this.on.value - 0.4) / 0.6);
-    const tx = this.x.value + this.mx.value;
-    const ty = this.y.value + this.my.value;
+    const [from, to] = this.way.text;
+    const o = smooth((this.on.value - from) / (to - from));
+    const tx = this.x.value + this.mx.value + this.sway;
+    const ty = this.y.value + this.my.value + this.rise;
     const sx = this.sx.value * this.ms.value;
     const sy = this.sy.value * this.ms.value;
     const still = Math.abs(tx) < 0.01 && Math.abs(ty) < 0.01 && Math.abs(sx - 1) < 0.0001 && Math.abs(sy - 1) < 0.0001;
@@ -293,20 +352,20 @@ export class GlassBody implements Grip {
 
   shape(view: View): GlassDraw {
     const { x, y, w, h } = this.box;
-    const tx = this.x.value + this.mx.value;
-    const ty = this.y.value + this.my.value;
+    const tx = this.x.value + this.mx.value + this.sway;
+    const ty = this.y.value + this.my.value + this.rise;
     const sx = this.sx.value * this.ms.value;
     const sy = this.sy.value * this.ms.value;
     const sw = w * sx;
     const sh = h * sy;
     const flex = 1 + clamp(Math.abs(this.sx.velocity) * 0.25, 0, 0.5);
     const k = clamp(this.on.value, 0, 1);
-    const draw = lens(view, view.box, this.side, k, flex);
+    const draw = lens(view, view.box, this.size, k, flex);
     const pressGlow = this.glow.value * 0.2;
-    const hoverGlow = this.hover.value * ((view.look.hoverGlow ?? 10) / 100);
+    const hoverGlow = this.hover.value * (view.look.hoverGlow / 100);
     const useHover = hoverGlow > pressGlow;
     const s = clamp((view.box / BOX) ** 0.6, 0.3, 1.2);
-    const hoverLens = this.hover.value * k * ((view.look.hoverLens ?? 14) / 100);
+    const hoverLens = this.hover.value * k * (view.look.hoverLens / 100);
     if (hoverLens > draw.touch[3]) draw.touch = [this.hx.value, this.hy.value, 170 * s, hoverLens];
     return {
       ...draw,

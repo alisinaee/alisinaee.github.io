@@ -33,7 +33,7 @@ uniform sampler2D uTexB;
 uniform sampler2DArray uIcons; // the app icons of all rows, one layer each
 uniform vec4 uMapA;  // u scale, u shift, mirror (-1 on the back face), roll offset
 uniform vec4 uMapB;
-uniform float uHasB;
+uniform vec2 uHasB;  // 0: one text, 1: b pushes a out, 2: b fades in; how far it has faded in
 uniform float uOnceA; // 1: the text is shown a single time
 uniform float uOnceB;
 uniform vec3 uBgA;
@@ -78,11 +78,11 @@ void main() {
   float edge = clamp(e + 0.5, 0.0, 1.0);
   vec2 dx = dFdx(vQ), dy = dFdy(vQ);
   vec3 col = paint(mix(uBgA, uFgA, ink(uTexA, uMapA, uOnceA, vQ)), icon(uIconA, uIconBoxA, uMapA, dx, dy), uToneA);
-  if (uHasB > 0.5) {
-    // Rolling text: the incoming face pushes the old one up and out of the lane.
+  if (uHasB.x > 0.5) {
     vec3 next = paint(mix(uBgB, uFgB, ink(uTexB, uMapB, uOnceB, vQ)), icon(uIconB, uIconBoxB, uMapB, dx, dy), uToneB);
+    // Rolling text: the incoming face pushes the old one up and out of the lane.
     float at = vQ.y + uMapB.w;
-    col = mix(col, next, clamp(at / max(fwidth(vQ.y), 1e-5) + 0.5, 0.0, 1.0));
+    col = mix(col, next, uHasB.x > 1.5 ? uHasB.y : clamp(at / max(fwidth(vQ.y), 1e-5) + 0.5, 0.0, 1.0));
   }
   o = vec4(col * uShade, edge);
 }`;

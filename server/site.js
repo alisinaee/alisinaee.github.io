@@ -4,15 +4,16 @@ import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { brotliCompress, constants, gzip } from 'node:zlib';
-import { sceneOf } from '../src/shared/render.js';
+import { pdfPath, sceneOf } from '../src/shared/render.js';
 import { createApi } from './api.js';
 import { Auth } from './auth.js';
-import { fillPage, originOf, policy } from './page.js';
+import { fillPage, fillPaper, originOf, PAPERS, policy } from './page.js';
+import { pdfOf } from './pdf.js';
 import { rootDir, Store } from './store.js';
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 /** Only as a header can a page also say who may show it in a frame. */
-const rules = (look) => `${policy({ look })}; frame-ancestors 'self'`;
+const rules = (css) => `${policy({ css })}; frame-ancestors 'self'`;
 const SECURITY = {
   'Content-Security-Policy': rules(),
   'X-Content-Type-Options': 'nosniff',
@@ -41,7 +42,21 @@ function send(req, res, file, cache, status = 200) {
   res.end(req.method === 'HEAD' ? undefined : body);
 }
 
-export async function createSite({ store = new Store(), dist = join(rootDir, 'dist') } = {}) {
+/** Answers for the address of the PDF, for this server and the one in development. The browser that prints it asks the same server. */
+export const sendPdf = (store, pdf) => async (req, res) => {
+  const path = decodeURIComponent(new URL(req.url, 'http://local').pathname);
+  if (!path.endsWith('.pdf') || (req.method !== 'GET' && req.method !== 'HEAD') || path !== pdfPath((await store.read()).content)) return false;
+  const { localAddress, localPort } = req.socket;
+  const here = localAddress.replace(/^::ffff:/, '');
+  const file = await pdf(`http://${here.includes(':') ? `[${here}]` : here}:${localPort}/print/`);
+  if (!file) return false;
+  res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Length': file.length, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+  res.end(req.method === 'HEAD' ? undefined : file);
+  return true;
+};
+
+/** @param {{ store?: Store, dist?: string, home?: string }} [o] `home` is the address of the site, when it is not the one that visitors use here */
+export async function createSite({ store = new Store(), dist = join(rootDir, 'dist'), home } = {}) {
   const auth = new Auth(store.dir);
   const api = createApi({ store, auth });
   const files = new Map();
@@ -57,32 +72,35 @@ export async function createSite({ store = new Store(), dist = join(rootDir, 'di
         files.set(url, await pack(await readFile(full), TYPES[extname(f.name)]));
       }),
   );
-  const template = files.get('/index.html').body.toString('utf8');
+  const pdf = sendPdf(store, pdfOf(store));
+  const template = (name) => files.get(`/${name}.html`).body.toString('utf8');
   const pages = new Map();
 
   async function page(req, path) {
     const { content, tag } = await store.read();
-    const origin = originOf(req);
-    const key = `${tag}|${origin}|${sceneOf(path)}`;
+    const origin = home ?? originOf(req);
+    const kind = PAPERS[path];
+    const key = `${tag}|${origin}|${kind ?? sceneOf(path)}`;
     if (!pages.has(key)) {
       if (pages.size > 60) pages.clear();
-      pages.set(key, { ...(await pack(Buffer.from(fillPage(template, content, origin, path)), TYPES['.html'])), policy: rules(content.look) });
+      const { html, css } = kind ? fillPaper(template(kind), kind, content, origin) : fillPage(template('index'), content, origin, path);
+      pages.set(key, { ...(await pack(Buffer.from(html), TYPES['.html'])), policy: rules(css) });
     }
     return pages.get(key);
   }
 
   const server = createServer(async (req, res) => {
     try {
-      if (await api(req, res)) return;
+      if ((await api(req, res)) || (await pdf(req, res))) return;
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         res.writeHead(405, { Allow: 'GET, HEAD' });
         return res.end();
       }
-      const path = decodeURIComponent(new URL(req.url, 'http://local').pathname);
-      if (path === '/admin' || path === '/admin/') return send(req, res, files.get('/admin.html'), 'no-cache');
+      const path = decodeURIComponent(new URL(req.url, 'http://local').pathname).replace(/(?<=.)\/$/, '');
+      if (path === '/admin') return send(req, res, files.get('/admin.html'), 'no-cache');
       const file = files.get(path);
       if (file && extname(path) !== '.html') return send(req, res, file, path.startsWith('/assets/') || path.startsWith('/fonts/') ? 'public, max-age=31536000, immutable' : 'public, max-age=3600');
-      const known = path === '/' || path === '/index.html' || sceneOf(path) !== 'home';
+      const known = path === '/' || path === '/index.html' || PAPERS[path] || sceneOf(path) !== 'home';
       return send(req, res, await page(req, known ? path : '/'), 'no-cache', known ? 200 : 404);
     } catch (err) {
       const bad = err instanceof URIError;

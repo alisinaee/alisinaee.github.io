@@ -92,9 +92,11 @@
         "MCP servers",
         "Agent skills",
         "Subagents",
+        "Agent rules",
         "Validators and hooks",
         "Eval harnesses",
-        "Prompt engineering"
+        "Prompt engineering",
+        "LLM features in apps"
       ]
     },
     {
@@ -106,6 +108,7 @@
         "Melos monorepo",
         "BLoC",
         "MVVM",
+        "MVC",
         "Repository",
         "SOLID",
         "TDD",
@@ -140,7 +143,8 @@
         "Postman",
         "Swagger",
         "Figma",
-        "Jira"
+        "Jira",
+        "Notion"
       ]
     },
     {
@@ -155,7 +159,7 @@
         "PHP",
         "Laravel",
         "Vue.js",
-        "SQL",
+        "SQL and MySQL",
         "C and C++",
         "C#",
         "Go"
@@ -173,6 +177,7 @@
         "dio",
         "retrofit",
         "freezed",
+        "json_serializable",
         "go_router",
         "auto_route",
         "hive",
@@ -181,8 +186,10 @@
         "protobuf",
         "rxdart",
         "flutter_blue_plus",
+        "nordic_dfu",
         "stomp",
         "just_audio",
+        "record",
         "lottie",
         "in_app_purchase",
         "STAC"
@@ -195,6 +202,7 @@
       "name": "ToBank SDUI",
       "company": "IPAAM Fintech (Gardesh Pay)",
       "role": "Senior Flutter Developer",
+      "type": "Full-time",
       "place": "Tehran",
       "start": "2026-07",
       "end": "",
@@ -222,15 +230,16 @@
       "name": "ToBank",
       "company": "IPAAM Fintech (Gardesh Pay), for Tourism Bank",
       "role": "Senior Flutter Developer",
+      "type": "Full-time",
       "place": "Tehran",
       "start": "2024-10",
       "end": "",
-      "summary": "The neobank of Tourism Bank (Bank Gardeshgari) for Android, iOS and web: account opening, Shetab card transfers, bill payment, top-up, wallet, insurance and loans. 1.6M+ installs across Café Bazaar (1.1M+) and Myket (500K+), plus iOS and web.",
+      "summary": "The neobank of Tourism Bank (Bank Gardeshgari) for Android, iOS and web: account opening, Shetab card transfers, bill payment, top-up, wallet, insurance and loans.",
       "points": [
         "Led Flutter development of financial and security-critical modules: wallet, Shetab transfers and bill payment",
         "Built authentication and device security: OTP, biometric login, session and device binding, encrypted storage",
         "Worked with backend and DevOps on anti-fraud checks, end-to-end validation of high-value transactions and regulatory compliance",
-        "Automated unit, widget and integration tests for financial and security flows",
+        "Automated unit, widget and integration tests for financial and security flows, with regular code reviews and audits",
         "Shipped multi-platform releases to Google Play, iOS channels and the major Iranian app stores"
       ],
       "stack": [
@@ -243,7 +252,10 @@
         "Dio",
         "Firebase",
         "Sentry",
-        "Fastlane"
+        "Fastlane",
+        "TDD",
+        "DDD",
+        "Full RTL"
       ],
       "markets": [
         {
@@ -281,7 +293,8 @@
       "icon": "/media/app-homepalette.webp",
       "name": "Home Palette",
       "company": "IDA Company",
-      "role": "Senior Flutter Developer, freelance",
+      "role": "Senior Flutter Developer",
+      "type": "Freelance",
       "place": "Remote",
       "start": "2024-10",
       "end": "",
@@ -296,7 +309,8 @@
         "Flutter",
         "BLoC",
         "Clean Architecture",
-        "In-app purchases"
+        "In-app purchases",
+        "Crash reporting and analytics"
       ],
       "markets": [
         {
@@ -317,13 +331,14 @@
       "name": "Dusk VPN",
       "company": "Dusk",
       "role": "Senior Flutter Expert and PM",
+      "type": "Project",
       "place": "Tehran",
       "start": "2024-06",
       "end": "2024-10",
-      "summary": "Cross-platform VPN client built on the Sing-box and Xray cores.",
+      "summary": "Cross-platform VPN client built on the Sing-box and Xray cores, for reaching restricted services fast and privately.",
       "points": [
-        "One Flutter app for Windows, macOS, Linux, Android and iOS",
-        "Protocols: TUIC, Hysteria, Reality, Trojan and SSH, with a Go proxy core, Django backend and Docker",
+        "One Flutter app for Windows, macOS, Linux, Android and iOS, with VPN, proxy and system-proxy modes",
+        "Protocols: TUIC, Hysteria, Reality, Trojan and SSH, with a Go proxy core, Django backend, Python and Bash automation, and Docker",
         "Ran the project as PM, with Fastlane releases to App Store, Play Store, Microsoft Store, Flathub and GitHub"
       ],
       "stack": [
@@ -347,14 +362,15 @@
       "name": "Dolphin Tracker",
       "company": "Dolphin Spadana",
       "role": "Senior Flutter Expert",
+      "type": "Project",
       "place": "Tehran",
       "start": "2024-04",
       "end": "2024-06",
-      "summary": "Companion app for the Dolphin DC100 fleet GPS tracker.",
+      "summary": "Companion app for the Dolphin DC100 fleet GPS tracker (2G and 4G).",
       "points": [
         "Bluetooth Low Energy scanning, connection and live sensor details",
         "Device settings and firmware updates over the internet",
-        "Real-time fleet tracking, route history and security alerts"
+        "Real-time fleet tracking, route history, and security alerts for ignition and shutdown"
       ],
       "stack": [
         "Flutter",
@@ -375,10 +391,11 @@
       "name": "Hamkelasi",
       "company": "Rastak Company (Hamkelasi System)",
       "role": "Senior Flutter Expert",
+      "type": "Full-time",
       "place": "Isfahan",
       "start": "2021-06",
       "end": "2024-06",
-      "summary": "School-management super-app for students, parents, teachers and staff: online classes and exams, homework, report cards, food and library booking, and in-app messaging.",
+      "summary": "School-management super-app for students, parents, teachers and staff: online classes and exams, homework, report cards, discipline records, food and library booking, and in-app messaging.",
       "points": [
         "260K+ installs on Café Bazaar, plus 100K+ on Google Play while it was listed there; also on the App Store and as a PWA",
         "Role-based access, notifications and real-time messaging over WebSocket and STOMP",
@@ -390,7 +407,8 @@
         "Clean Architecture",
         "REST",
         "WebSocket",
-        "STOMP"
+        "STOMP",
+        "Jira"
       ],
       "markets": [
         {
@@ -425,17 +443,17 @@
       "name": "Aban VPN",
       "company": "Aban VPN",
       "role": "Senior Flutter Expert",
+      "type": "Project",
       "place": "Vilnius, Lithuania",
       "start": "2021-03",
       "end": "2021-09",
-      "summary": "Global VPN app (V2Ray, Shadowsocks, Trojan) with no sign-up and a strict no-logging policy.",
+      "summary": "Global VPN app with servers in America, Europe and Asia (V2Ray, Shadowsocks, Trojan), no sign-up and a strict no-logging policy.",
       "points": [
-        "200K+ downloads on the App Store and 5K+ on Google Play",
         "Smart server selection on Wi-Fi, 5G, LTE and every mobile carrier"
       ],
       "stack": [
         "Flutter",
-        "Riverpod",
+        "Riverpod with hooks",
         "Clean Architecture",
         "Go",
         "PHP"
@@ -468,18 +486,19 @@
       "name": "Tanin Vahy",
       "company": "Raimun",
       "role": "Senior Flutter Developer",
+      "type": "Full-time",
       "place": "Isfahan",
       "start": "2021-03",
       "end": "2021-06",
       "summary": "The first dramatized audio translation of the Holy Quran, recorded with 160+ voice actors, with verse-by-verse Persian translation, search, sharing and an audio player.",
       "points": [
-        "100K+ installs on Café Bazaar and 22K+ on Myket; also on SibApp for iOS",
         "Named \"Servant of the Quran\" in 2023"
       ],
       "stack": [
         "Flutter",
         "GetX",
         "Clean Architecture",
+        "Local storage",
         "Audio playback"
       ],
       "markets": [
@@ -511,11 +530,14 @@
       "name": "EPS Man",
       "company": "Entekhab Industrial Group",
       "role": "Senior Flutter Developer",
+      "type": "Full-time",
       "place": "Isfahan",
       "start": "2020-12",
       "end": "2021-03",
       "summary": "Human-resources management app for a polystyrene company, built with Flutter for Windows, Android, macOS, Linux and the web.",
-      "points": [],
+      "points": [
+        "To try the web app, type \"...\" in the mobile number field and tap Login"
+      ],
       "stack": [
         "Flutter",
         "Desktop",
@@ -534,17 +556,17 @@
       "name": "Radar Tracker",
       "company": "Radar GPS",
       "role": "Senior Flutter Expert",
+      "type": "Project",
       "place": "Mashhad",
       "start": "2020-06",
       "end": "2021-02",
       "summary": "Vehicle tracker app: live location, remote engine cut-off and door lock, statistics, reports and alerts.",
-      "points": [
-        "15K+ installs on Café Bazaar, 7K+ on Myket, and 1K+ on SibApp; also on Sibche for iOS"
-      ],
+      "points": [],
       "stack": [
         "Flutter",
         "BLoC",
-        "Clean Architecture"
+        "Clean Architecture",
+        "Jira"
       ],
       "markets": [
         {
@@ -762,46 +784,106 @@
     "inner": 100,
     "tint": -70,
     "contrast": 100,
-    "cardWidth": 780,
-    "fill": 100,
+    "heroWidth": 70,
+    "heroHeight": 0,
+    "boxWidth": 100,
+    "boxHeight": 100,
+    "splitText": 50,
+    "splitList": 34,
     "boxGap": 16,
+    "phoneWidth": 100,
+    "phoneHeight": 100,
     "cardPad": 36,
     "radius": 38,
     "corner": 5,
     "flex": 300,
-    "hoverShift": 3.5,
-    "hoverScale": 0.6,
-    "hoverGlow": 10,
-    "hoverLens": 14,
-    "sectionSpeed": 70,
+    "barSize": 100,
+    "barWords": "words",
+    "headFont": "geist",
+    "headSize": 100,
+    "headWeight": 800,
+    "headSpace": -3,
+    "headLight": 100,
+    "headSolid": 100,
+    "textFont": "mona",
     "text": 100,
+    "textWeight": 460,
+    "textLines": 150,
+    "textLight": 100,
+    "textSolid": 100,
+    "noteSize": 100,
+    "noteLight": 100,
+    "noteSolid": 92,
+    "lineSolid": 34,
     "halo": 100,
     "outline": 0,
+    "font": "geist",
+    "rowWeight": 800,
+    "letters": 100,
+    "gap": 100,
+    "rowDim": 100,
+    "smallFont": "mona",
+    "weight": 480,
+    "smallLetters": 100,
+    "small": 25,
+    "smallDim": 100,
+    "rows": 10,
+    "angle": -28,
+    "white": 98,
+    "black": 0,
+    "rowIconSize": 94,
+    "rowIcons": 100,
+    "menuFont": "geist",
+    "menuWeight": 800,
     "menuHeight": 100,
+    "grow": 145,
     "menuOuterHeight": 50,
     "menuOuterFade": 100,
     "menuOuterShade": 100,
     "menuOuterStyle": "alt",
-    "menuSpeed": 60,
-    "font": "geist",
-    "letters": 100,
-    "gap": 100,
-    "rows": 10,
-    "small": 25,
-    "weight": 480,
+    "boxIn": "condense",
+    "boxSpeed": 100,
+    "boxBounce": 40,
+    "boxDelay": 70,
+    "float": 0,
+    "textIn": "none",
+    "textStep": 40,
+    "countUp": "off",
+    "turn": "flip",
+    "turnFrom": "near",
+    "turnSpeed": 100,
+    "turnStep": 34,
     "speed": 0.45,
-    "angle": -28,
-    "white": 98,
-    "black": 0,
-    "grow": 145,
-    "rowDim": 100,
-    "smallDim": 100,
-    "rowIconSize": 94,
-    "rowIcons": 100
+    "sectionSpeed": 70,
+    "menuSpeed": 60,
+    "flow": "mixed",
+    "breathe": 0,
+    "lean": 0,
+    "away": 0,
+    "wheel": 100,
+    "hoverShift": 3.5,
+    "hoverScale": 0.6,
+    "hoverGlow": 10,
+    "hoverLens": 14,
+    "lightSpin": 0,
+    "simplePaper": "auto",
+    "simpleHead": "geist",
+    "simpleFont": "mona",
+    "simpleSize": 100,
+    "simpleWidth": 64,
+    "simpleInk": 92,
+    "pdfFrom": "data",
+    "pdfTop": "dark",
+    "pdfPhoto": "on",
+    "pdfHead": "geist",
+    "pdfFont": "mona",
+    "pdfSize": 100,
+    "pdfInk": 90,
+    "pdfMargin": 12
   },
   "site": {
     "title": "Ali Sinaee, Senior Flutter Developer and AI-Agent Engineer",
     "description": "Senior Flutter developer since 2017 (9+ years) with 2.3M+ store installs across production apps for iOS, Android and the web, and the AI-agent tooling that ships them faster. Open to remote freelance and contract projects.",
-    "url": ""
+    "url": "https://alisinaee.github.io"
   }
 }

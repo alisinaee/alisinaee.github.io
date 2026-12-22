@@ -3,8 +3,10 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { esc, SECTIONS, slugs, workItems } from '../src/shared/render.js';
-import { fillPage, policy } from './page.js';
+import { esc, pdfPath, pdfUrl, SECTIONS, slugs, workItems } from '../src/shared/render.js';
+import { fillPage, fillPaper, PAPERS, policy } from './page.js';
+import { pdfOf } from './pdf.js';
+import { createSite } from './site.js';
 import { rootDir, Store } from './store.js';
 
 /**
@@ -13,19 +15,20 @@ import { rootDir, Store } from './store.js';
  * part of it, and saves to that repository on GitHub.
  */
 export async function exportSite({ store = new Store(), dist = join(rootDir, 'dist'), out = join(rootDir, 'out'), origin = '', repo = '', branch = 'main' }) {
-  const [template, admin] = await Promise.all(['index.html', 'admin.html'].map((name) => readFile(join(dist, name), 'utf8'))).catch(() => {
+  const [template, admin, simple, print] = await Promise.all(['index', 'admin', 'simple', 'print'].map((name) => readFile(join(dist, `${name}.html`), 'utf8'))).catch(() => {
     throw new Error('The site is not built yet. Run "npm run build" first.');
   });
   const { content } = await store.read();
   const source = await readFile(store.file);
 
   await rm(out, { recursive: true, force: true });
-  await cp(dist, out, { recursive: true, filter: (from) => !/[\\/]admin\.html$/.test(from) && (repo !== '' || !/[\\/]assets[\\/]admin-[^\\/]*$/.test(from)) });
+  await cp(dist, out, { recursive: true, filter: (from) => !/[\\/](?:admin|simple|print)\.html$/.test(from) && (repo !== '' || !/[\\/]assets[\\/]admin-[^\\/]*$/.test(from)) });
   await cp(store.media, join(out, 'media'), { recursive: true });
 
   /** A plain file cannot have headers, so the page says itself what it may load. */
   const guard = (html, rules, more = '') => html.replace('<head>', () => `<head>\n    <meta http-equiv="Content-Security-Policy" content="${rules}" />${more}`);
-  const page = (path) => guard(fillPage(template, content, origin, path), policy({ look: content.look }));
+  const plain = ({ html, css }) => guard(html, policy({ css }));
+  const page = (path) => plain(fillPage(template, content, origin, path));
   const put = async (name, text) => {
     const file = join(out, name);
     await mkdir(dirname(file), { recursive: true });
@@ -35,20 +38,33 @@ export async function exportSite({ store = new Store(), dist = join(rootDir, 'di
   await Promise.all([
     ...paths.map((path) => put(join(path, 'index.html'), page(path))),
     put('projects/index.html', page('/experience')),
+    ...Object.entries({ simple, print }).map(([kind, html]) => put(`${kind}/index.html`, plain(fillPaper(html, kind, content, origin)))),
     put('404.html', page('/')),
     // The name git gives to this content. The admin panel looks here to see when a save is online.
     put('version.txt', createHash('sha1').update(`blob ${source.length}\0`).update(source).digest('hex')),
     ...(repo ? [put('admin/index.html', guard(admin, policy({ connect: 'https://api.github.com' }), `\n    <meta name="github" content="${esc(`${repo} ${branch}`)}" />`)), put('content.json', source)] : []),
   ]);
-  return { pages: paths.length, linked: Boolean(content.site.url || origin) };
+  // The PDF is printed from the finished site. When the owner gives out a file of their own, nobody needs it.
+  let pdf = pdfUrl(content) !== pdfPath(content);
+  if (!pdf) {
+    const { server } = await createSite({ store, dist, home: origin });
+    await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+    const file = await pdfOf(store)(`http://127.0.0.1:${server.address().port}/print/`);
+    server.close();
+    server.closeAllConnections();
+    if (file) await put(pdfPath(content), file);
+    pdf = Boolean(file);
+  }
+  return { pages: paths.length + Object.keys(PAPERS).length, linked: Boolean(content.site.url || origin), pdf };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // GitHub sets these two while it builds the site.
   const { GITHUB_REPOSITORY: repo, GITHUB_REF_NAME: branch, SITE_URL: origin } = process.env;
   try {
-    const { pages, linked } = await exportSite({ repo, branch, origin });
+    const { pages, linked, pdf } = await exportSite({ repo, branch, origin });
     console.log(`${pages} pages${repo ? ' and the admin panel' : ''} are in out/.${linked ? '' : ' Set the address of the site in the admin panel first if you want link previews to work.'}`);
+    if (!pdf) throw new Error('There is no PDF for the PDF button. Upload one in the admin panel under Profile.');
   } catch (err) {
     console.error(err.message);
     process.exit(1);

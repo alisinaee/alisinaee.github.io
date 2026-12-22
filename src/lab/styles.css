@@ -6,7 +6,7 @@
   --ink-2: light-dark(#5a5a5c, #a9a9ad);
   --line: light-dark(#dcdcde, #303034);
   --fill: light-dark(#ededef, #26262a);
-  font: 480 1rem/1.5 'Lane Text', system-ui, 'Segoe UI', sans-serif;
+  font: 480 1rem/1.5 'Lane Mona', system-ui, 'Segoe UI', sans-serif;
   background: var(--back);
   color: var(--ink);
 }

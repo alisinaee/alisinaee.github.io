@@ -8,7 +8,7 @@
   --edge: light-dark(#8c8c90, #707076);
   --fill: light-dark(#ececee, #252528);
   --bad: light-dark(#b3261e, #ff8a80);
-  font: 440 1rem/1.5 'Lane Text', system-ui, 'Segoe UI', sans-serif;
+  font: 440 1rem/1.5 'Lane Mona', system-ui, 'Segoe UI', sans-serif;
   background: var(--bg);
   color: var(--ink);
 }

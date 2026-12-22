@@ -1,10 +1,10 @@
 import './styles.css';
 import { h } from '../shared/dom';
-import { FACES, type Look } from '../shared/look.js';
-import { DEFAULT_LOOK, LOOK, PRESETS, SETTINGS, withPreset, type Setting } from '../shared/settings.js';
+import { FACES, familyOf, weightOf, type Look } from '../shared/look.js';
+import { AREAS, DEFAULT_LOOK, LOOK, PRESETS, SETTINGS, withPreset, type Setting } from '../shared/settings.js';
 
-// The playground: a slider for everything about the glass, the rows and the text, next to
-// the real site. The admin panel and the test page both show it. They only differ in where
+// The playground: a control for everything about the glass, the boxes, the text, the rows and
+// the motion, next to the real site. The admin panel and the test page both show it. They only differ in where
 // they keep the look, which is what a host is for.
 
 type Key = keyof Look;
@@ -36,11 +36,13 @@ export interface Playground {
   panel: HTMLElement;
   /** the site, with tabs for the page and the screen */
   stage: HTMLElement;
-  frame: HTMLIFrameElement;
-  /** Sends a message to the site in the preview, once it is there. */
+  /** Sends a message to the page in the preview, once it is there. */
   post: (message: object) => void;
-  /** what is open in the preview */
+  /** Opens the page that a place is on. True when it is there already; if not, the host hears `ready` later. */
+  visit: (place: string) => boolean;
+  /** what is open in the preview: the place, and the page it is on */
   place: () => string;
+  page: () => string;
   /** Shows the look again after it was changed from outside. */
   paint: () => void;
   /** Call this before the look changes from outside, so Undo can bring it back. */
@@ -55,7 +57,12 @@ const tidy = (f: Setting, v: number) => {
   return Number(n.toFixed(2));
 };
 
-const PAGES: [string, string][] = [['/', 'Start'], ['menu', 'Menu'], ['/about', 'About'], ['/skills', 'Skills'], ['/experience', 'Work'], ['/contact', 'Contact']];
+type Area = (typeof AREAS)[number];
+
+const PAGES: [string, string][] = [['/', 'Start'], ['menu', 'Menu'], ['/about', 'About'], ['/skills', 'Skills'], ['/experience', 'Work'], ['/contact', 'Contact'], ['/simple', 'Simple'], ['/print', 'PDF']];
+/** Two parts of the settings are about pages of their own. */
+const OWN: Partial<Record<Area, string>> = { Simple: '/simple', PDF: '/print' };
+const pageOf = (place: string) => Object.values(OWN).find((page) => place.startsWith(page)) ?? '/';
 const SCREENS: [string, string][] = [['desktop', 'Desktop'], ['tablet', 'Tablet'], ['phone', 'Phone']];
 const SIZES: Record<string, [number, number]> = { tablet: [820, 1180], phone: [390, 844] };
 
@@ -64,10 +71,31 @@ const RANDOM: [Key, number, number][] = [
   ['bulge', -30, 85], ['dome', 1.5, 5], ['zoom', 0.9, 1.7], ['edge', 14, 130], ['bend', 20, 150], ['curve', 1.5, 4], ['blur', 9, 30],
   ['rimBlur', 0, 9], ['clear', 14, 130], ['wave', -30, 45], ['waveSize', 160, 600], ['gloss', 0, 50], ['rim', 50, 150],
 ];
+const any = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
+const between = (key: string, a: number, b: number) => tidy(SETTINGS.find((s) => s.key === key)!, a + Math.random() * (b - a));
+const anyOf = (key: string) => any(SETTINGS.find((s) => s.key === key)!.options!)[0];
+const DICE: Partial<Record<Area, () => Partial<Look>>> = {
+  Glass: () => Object.fromEntries(RANDOM.map(([key, a, b]) => [key, between(key, a, b)])),
+  Text: () => {
+    const head = any(Object.keys(FACES));
+    const text = any(Object.keys(FACES).filter((k) => ['Modern', 'Round', 'Serif'].includes(FACES[k].kind) && FACES[k].thin <= 400 && FACES[k].thick >= 700));
+    return { headFont: head, font: head, menuFont: head, simpleHead: head, pdfHead: head, textFont: text, smallFont: text, simpleFont: text, pdfFont: text };
+  },
+  Motion: () => ({
+    ...Object.fromEntries(['boxIn', 'textIn', 'turn', 'turnFrom', 'flow'].map((key) => [key, anyOf(key)])),
+    boxSpeed: between('boxSpeed', 60, 150),
+    boxBounce: between('boxBounce', 0, 65),
+    boxDelay: between('boxDelay', 0, 260),
+    turnSpeed: between('turnSpeed', 60, 150),
+    turnStep: between('turnStep', 10, 70),
+  }),
+};
+/** These only show when something comes in, so the preview plays it again. */
+const ENTRANCE = new Set(['boxIn', 'boxSpeed', 'boxBounce', 'boxDelay', 'textIn', 'textStep', 'countUp', 'turn', 'turnFrom', 'turnSpeed', 'turnStep']);
 
 export function playground(host: Host): Playground {
   /** What is open, kept in this browser tab so a reload changes nothing. */
-  const at: { page: string; screen: string; groups: Record<string, boolean> } = { page: '/', screen: 'desktop', groups: {}, ...JSON.parse(sessionStorage.getItem('playground') ?? '{}') };
+  const at: { page: string; screen: string; area: Area; groups: Record<string, boolean> } = { page: '/', screen: 'desktop', area: 'Glass', groups: {}, ...JSON.parse(sessionStorage.getItem('playground') ?? '{}') };
   const remember = () => sessionStorage.setItem('playground', JSON.stringify(at));
 
   // ----------------------------------------------------------------- preview
@@ -76,9 +104,33 @@ export function playground(host: Host): Playground {
   const view = h('div', { className: 'play-view' }, frame);
   let ready = false;
   let tabbed = true;
+  /** the page in the frame, and the last place on the site itself */
+  let loaded = '';
+  let site = pageOf(at.page) === '/' ? at.page : '/';
   const post = (message: object) => {
     if (ready) frame.contentWindow?.postMessage(message, location.origin);
   };
+  function visit(place: string) {
+    const page = pageOf(place);
+    if (page === loaded) return ready;
+    ready = false;
+    loaded = page;
+    frame.src = `${page}?preview`;
+    return false;
+  }
+  /** Opens a place in the preview. The settings for it come along. */
+  function open(place: string) {
+    at.page = place;
+    const own = pageOf(place);
+    if (own === '/') site = place;
+    if (visit(place)) post({ type: 'go', place });
+    if (own !== (OWN[at.area] ?? '/')) at.area = (Object.keys(OWN) as Area[]).find((a) => OWN[a] === own) ?? lastArea;
+    if (!OWN[at.area]) lastArea = at.area;
+    remember();
+    pages.paint();
+    paintArea();
+  }
+  let lastArea: Area = OWN[at.area] ? 'Glass' : at.area;
 
   let comparing = false;
   let waiting = 0;
@@ -103,10 +155,7 @@ export function playground(host: Host): Playground {
     paint();
     return { el, paint };
   };
-  const pages = tabs('Page', PAGES, (key) => key === (at.page === 'menu' ? at.page : `/${at.page.split('/')[1]}`), (key) => {
-    at.page = key;
-    post({ type: 'go', place: key });
-  });
+  const pages = tabs('Page', PAGES, (key) => key === (at.page === 'menu' ? at.page : `/${at.page.split('/')[1]}`), open);
   const screens = tabs('Screen', SCREENS, (key) => key === at.screen, (key) => {
     at.screen = key;
     fit();
@@ -136,10 +185,13 @@ export function playground(host: Host): Playground {
     if (e.origin !== location.origin || e.source !== frame.contentWindow) return;
     if (e.data?.type === 'ready') {
       ready = true;
+      loaded = e.data.page;
+      // Somebody pressed a button in the preview that leads to another page.
+      if (tabbed && pageOf(at.page) !== loaded) open(loaded);
       host.ready();
-    } else if (e.data?.type === 'at' && tabbed && ready) {
+    } else if (e.data?.type === 'at' && tabbed && ready && loaded === '/') {
       // Somebody used the site in the preview: the tabs follow.
-      at.page = e.data.place;
+      at.page = site = e.data.place;
       remember();
       pages.paint();
     }
@@ -170,7 +222,14 @@ export function playground(host: Host): Playground {
   const put = (key: Key, value: unknown) => {
     future = [];
     take({ ...host.look(), [key]: value });
+    if (ENTRANCE.has(key)) replay(320);
   };
+  let playing = 0;
+  /** Lets everything in the preview come in once more. */
+  function replay(wait = 0) {
+    clearTimeout(playing);
+    playing = window.setTimeout(() => post({ type: 'replay' }), wait);
+  }
   /** Takes over a whole look. */
   const set = (look: Look) => {
     step();
@@ -229,22 +288,63 @@ export function playground(host: Host): Playground {
     );
   }
 
-  function choice(f: Setting) {
+  function option(f: Setting, value: string, label: string, list: (() => void)[]) {
     const key = f.key as Key;
-    const inputs = f.options!.map(([value, label]) => {
-      const input = h('input', { type: 'radio', name: `s-${f.key}`, value });
-      input.addEventListener('change', () => {
-        step();
-        put(key, value);
-      });
-      paints.push(() => (input.checked = host.look()[key] === value));
-      const name = h('span', {}, label);
-      // Every font shows itself.
-      const face = f.key === 'font' ? FACES[value] : null;
-      if (face) Object.assign(name.style, { fontFamily: `"${face.family}"`, fontWeight: String(face.weight), fontSize: `${face.size}em` });
-      return h('label', {}, input, name);
+    const input = h('input', { type: 'radio', name: `s-${f.key}`, value });
+    input.addEventListener('change', () => {
+      step();
+      put(key, value);
     });
-    return h('fieldset', { className: 'play-choice' }, h('legend', {}, f.label), ...inputs);
+    list.push(() => (input.checked = host.look()[key] === value));
+    return h('label', {}, input, h('span', {}, label));
+  }
+  function choice(f: Setting) {
+    const hint = f.hint ? h('p', { className: 'play-hint', id: `s-${f.key}-hint` }, f.hint) : null;
+    return h('fieldset', { className: 'play-choice', 'aria-describedby': hint?.id }, h('legend', {}, f.label), ...f.options!.map(([value, label]) => option(f, value, label, paints)), hint);
+  }
+
+  /** One font after the other with two buttons, or all of them in a list where every font shows itself. */
+  function fonts(f: Setting) {
+    const key = f.key as Key;
+    const bold = /head|menu|^font$/i.test(f.key);
+    const all = Object.keys(FACES);
+    const face = (el: HTMLElement, value: string) => Object.assign(el.style, { fontFamily: `"${familyOf(value)}"`, fontWeight: String(weightOf(value, bold ? 760 : 460)), fontSize: `${Math.min(FACES[value].size, 1.2)}em` });
+    const name = h('span', { className: 'play-face' });
+    const turn = (by: number) => {
+      step();
+      put(key, all[(all.indexOf(String(host.look()[key])) + by + all.length) % all.length]);
+    };
+    const list = h('details', { className: 'play-fonts' }, h('summary', { 'aria-label': `${f.label}: all fonts` }, name));
+    let mine: (() => void)[] = [];
+    // The list loads every font, so it is made when somebody opens it.
+    list.addEventListener('toggle', () => {
+      if (!list.open || mine.length) return;
+      for (const kind of new Set(all.map((k) => FACES[k].kind))) {
+        const labels = all.filter((k) => FACES[k].kind === kind).map((k) => {
+          const label = option(f, k, FACES[k].name, mine);
+          face(label.lastElementChild as HTMLElement, k);
+          return label;
+        });
+        list.append(h('div', { className: 'play-kind', role: 'group', 'aria-label': kind }, h('p', {}, kind), ...labels));
+      }
+      for (const run of mine) run();
+    });
+    paints.push(() => {
+      const value = String(host.look()[key]);
+      if (name.textContent !== FACES[value]?.name) {
+        name.textContent = FACES[value]?.name ?? value;
+        if (FACES[value]) face(name, value);
+      }
+      for (const run of mine) run();
+    });
+    return h(
+      'div',
+      { className: 'play-font', role: 'group', 'aria-label': f.label },
+      h('span', { className: 'play-font-label' }, f.label),
+      h('button', { type: 'button', 'aria-label': 'Font before', title: 'Font before', onclick: () => turn(-1) }, '‹'),
+      h('button', { type: 'button', 'aria-label': 'Next font', title: 'Next font', onclick: () => turn(1) }, '›'),
+      list,
+    );
   }
 
   // ------------------------------------------------------------------- panel
@@ -277,7 +377,7 @@ export function playground(host: Host): Playground {
     },
     'Reset',
   );
-  const compare = h('button', { type: 'button', title: 'Shows the saved look while you hold it' }, 'Hold to compare');
+  const compare = h('button', { type: 'button', title: 'Hold it to see the saved look' }, 'Compare');
   const hold = (on: boolean) => {
     if (comparing === on) return;
     comparing = on;
@@ -289,29 +389,31 @@ export function playground(host: Host): Playground {
   compare.addEventListener('keydown', (e) => [' ', 'Enter'].includes(e.key) && hold(true));
 
   /** A button that turns into a whole look, and shows when that look is on. */
-  const chip = (label: string, look: () => Look, list: (() => void)[]) => {
-    const button = h('button', { type: 'button', onclick: () => set(look()) }, label);
+  const chip = (label: string, look: () => Look, list: (() => void)[], then?: () => void) => {
+    const button = h('button', { type: 'button', onclick: () => (set(look()), then?.()) }, label);
     list.push(() => button.setAttribute('aria-pressed', String(same(host.look(), look()))));
     return button;
   };
-  const starts = h(
-    'div',
-    { className: 'play-chips' },
-    chip('Saved', () => host.saved(), paints),
-    ...PRESETS.map(([name, values]) => chip(name, () => withPreset(host.look(), values), paints)),
-    h(
-      'button',
-      {
-        type: 'button',
-        onclick: () => {
-          const next: any = { ...host.look() };
-          for (const [key, a, b] of RANDOM) next[key] = tidy(SETTINGS.find((s) => s.key === key)!, a + Math.random() * (b - a));
-          set(next);
-        },
-      },
-      'Random',
-    ),
-  );
+  /** Places to start from, for one part of the settings. The others stay as they are. */
+  const starts = Object.entries(PRESETS).map(([area, { title, keys, list }]) => {
+    const again = area === 'Motion' ? () => replay(60) : undefined;
+    const dice = DICE[area as Area];
+    const back = () => ({ ...host.look(), ...Object.fromEntries(keys.map((k) => [k, host.saved()[k as Key]])) });
+    const el = h(
+      'div',
+      { className: 'play-group is-plain' },
+      h('h3', {}, title),
+      h(
+        'div',
+        { className: 'play-chips' },
+        chip('Saved', back, paints, again),
+        ...list.map(([name, values]) => chip(name, () => withPreset(host.look(), area, values), paints, again)),
+        dice ? h('button', { type: 'button', onclick: () => (set({ ...host.look(), ...dice() }), again?.()) }, 'Random') : null,
+      ),
+      area === 'Motion' ? h('button', { type: 'button', className: 'play-again', onclick: () => replay() }, 'Play again') : null,
+    );
+    return { area, el };
+  });
 
   const mine = h('div', { className: 'play-chips' });
   const keepButton = h('button', { type: 'button', className: 'is-quiet', onclick: () => keeping(host.keep(host.look())) }, '+ Keep this one');
@@ -353,34 +455,51 @@ export function playground(host: Host): Playground {
 
   const entries = LOOK.map((part) => {
     const items = part.fields.map((f) => ({
-      el: f.type === 'choice' ? choice(f) : slider(f),
-      text: `${part.title} ${f.label} ${f.hint ?? ''} ${f.key}`.toLowerCase(),
+      el: f.fonts ? fonts(f) : f.type === 'choice' ? choice(f) : slider(f),
+      text: `${part.area} ${part.title} ${f.label} ${f.hint ?? ''} ${f.key} ${(f.options ?? []).map((o) => o[1]).join(' ')}`.toLowerCase(),
     }));
-    const box = h('details', { className: 'play-group', open: at.groups[part.title] ?? part.open ?? false }, h('summary', {}, part.title), ...items.map((x) => x.el));
+    const name = `${part.area}: ${part.title}`;
+    const box = h('details', { className: 'play-group', open: at.groups[name] ?? part.open ?? false }, h('summary', {}, part.title), ...items.map((x) => x.el));
     box.addEventListener('toggle', () => {
       if (search.value.trim()) return;
-      at.groups[part.title] = box.open;
+      at.groups[name] = box.open;
       remember();
     });
-    return { part, box, items };
+    return { part, name, box, items };
   });
-  const search = h('input', { type: 'search', className: 'play-search', placeholder: 'Filter settings…', 'aria-label': 'Filter settings' });
-  const applyFilter = () => {
+  const areas = tabs('Settings for', AREAS.map((a) => [a, a]), (key) => key === at.area, (key) => {
+    at.area = key as Area;
+    if (!OWN[at.area]) lastArea = at.area;
+    list.scrollTop = 0;
+    // The simple page and the paper show themselves, and everything else shows on the site.
+    const page = OWN[at.area] ?? '/';
+    if (pageOf(at.page) !== page) open(page === '/' ? site : page);
+    paintArea();
+  });
+  areas.el.classList.add('play-areas');
+  const search = h('input', { type: 'search', className: 'play-search', placeholder: 'Find a setting…', 'aria-label': 'Find a setting' });
+  /** Shows the settings of the open part, or all that have the word in them. */
+  function paintArea() {
     const q = search.value.trim().toLowerCase();
-    for (const { part, box, items } of entries) {
+    areas.paint();
+    areas.el.classList.toggle('is-off', Boolean(q));
+    for (const { area, el } of starts) el.hidden = Boolean(q) || area !== at.area;
+    mineBox.hidden = Boolean(q);
+    for (const { part, name, box, items } of entries) {
       let shown = 0;
       for (const item of items) {
-        const match = !q || item.text.includes(q);
+        const match = !q || q.split(/\s+/).every((word) => item.text.includes(word));
         item.el.hidden = !match;
         if (match) shown++;
       }
-      box.hidden = Boolean(q) && shown === 0;
+      box.hidden = q ? shown === 0 : part.area !== at.area;
+      const title = box.firstElementChild!;
+      title.textContent = q ? name : part.title;
       if (q && shown > 0) box.open = true;
-      else if (!q) box.open = at.groups[part.title] ?? part.open ?? false;
+      else if (!q) box.open = at.groups[name] ?? part.open ?? false;
     }
-  };
-  search.addEventListener('input', applyFilter);
-  const groups = entries.map((e) => e.box);
+  }
+  search.addEventListener('input', paintArea);
 
   const save = host.save ? h('button', { type: 'button', className: 'is-main' }, 'Save to my site') : null;
   save?.addEventListener('click', async () => {
@@ -401,11 +520,13 @@ export function playground(host: Host): Playground {
     paintState();
   });
 
+  const mineBox = h('div', { className: 'play-group is-plain' }, h('h3', {}, 'My looks, all settings together'), mine);
+  const list = h('div', { className: 'play-settings' }, ...starts.map((s) => s.el), ...entries.map((e) => e.box), mineBox);
   const panel = h(
     'section',
     { className: 'play', 'aria-label': 'Settings' },
-    h('header', { className: 'play-head' }, h('h2', {}, 'Playground'), state, h('div', { className: 'play-tools' }, undoButton, redoButton, resetButton, compare), search),
-    h('div', { className: 'play-settings' }, h('div', { className: 'play-group is-plain' }, h('h3', {}, 'Start from'), starts), h('div', { className: 'play-group is-plain' }, h('h3', {}, 'My looks'), mine), ...groups),
+    h('header', { className: 'play-head' }, h('h2', {}, 'Playground'), state, h('div', { className: 'play-tools' }, undoButton, redoButton, resetButton, compare), search, areas.el),
+    list,
     save ? h('footer', { className: 'play-foot' }, save) : null,
   );
   window.addEventListener('keydown', (e) => {
@@ -413,14 +534,16 @@ export function playground(host: Host): Playground {
     e.preventDefault();
     e.shiftKey ? undo(future, past) : undo(past, future);
   });
+  paintArea();
   paint();
 
   return {
     panel,
     stage: h('div', { className: 'play-stage' }, top, view),
-    frame,
     post,
+    visit,
     place: () => at.page,
+    page: () => loaded || '/',
     paint,
     step,
     tabs: (on) => {
@@ -428,6 +551,8 @@ export function playground(host: Host): Playground {
       top.hidden = !on;
       pages.paint();
       fit();
+      // Next to a form the preview shows the site, whatever the playground had opened.
+      if (!on && loaded && loaded !== '/') visit('/');
     },
   };
 }

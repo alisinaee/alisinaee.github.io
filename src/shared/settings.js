@@ -1,11 +1,11 @@
-// Everything about the glass and the rows that can be set. The playground builds its sliders
+// Everything about the look of the site that can be set. The playground builds its controls
 // from this list, and the server checks saved values against it.
 import { FACES } from './look.js';
 
 /**
  * @typedef {import('./look.js').Look} Look
- * @typedef {{ key: string, label: string, type: 'range' | 'choice', fallback: any, min?: number, max?: number, step?: number, unit?: string, hint?: string, options?: [string, string][] }} Setting
- * @typedef {{ title: string, open?: boolean, fields: Setting[] }} Part
+ * @typedef {{ key: string, label: string, type: 'range' | 'choice', fallback: any, min?: number, max?: number, step?: number, unit?: string, hint?: string, options?: [string, string][], fonts?: boolean }} Setting
+ * @typedef {{ area: string, title: string, open?: boolean, fields: Setting[] }} Part
  */
 
 /** @returns {Setting} */
@@ -20,10 +20,24 @@ const range = (/** @type {string} */ key, /** @type {string} */ label, /** @type
   fallback,
   ...(hint ? { hint } : {}),
 });
+/** @returns {Setting} */
+const choice = (/** @type {string} */ key, /** @type {string} */ label, /** @type {[string, string][]} */ options, /** @type {string} */ fallback, /** @type {string} */ hint = '') => ({ key, label, type: 'choice', options, fallback, ...(hint ? { hint } : {}) });
+/** @returns {Setting} */
+const font = (/** @type {string} */ key, /** @type {string} */ label, /** @type {string} */ fallback) => ({ ...choice(key, label, Object.entries(FACES).map(([k, f]) => [k, f.name]), fallback), fonts: true });
+
+/** Brightness and opacity of one kind of text. @returns {Setting[]} */
+const light = (/** @type {string} */ key, /** @type {number} */ bright, /** @type {number} */ solid) => [
+  range(`${key}Light`, 'Brightness', 0, 100, 1, '%', bright, '0 is black, 100 is white.'),
+  range(`${key}Solid`, 'Opacity', 10, 100, 1, '%', solid),
+];
+
+/** The pages of the playground. */
+export const AREAS = /** @type {const} */ (['Glass', 'Boxes', 'Text', 'Rows', 'Motion', 'Simple', 'PDF']);
 
 /** @type {Part[]} */
 export const LOOK = [
   {
+    area: 'Glass',
     title: 'Warp, whole box',
     open: true,
     fields: [
@@ -38,6 +52,7 @@ export const LOOK = [
     ],
   },
   {
+    area: 'Glass',
     title: 'Edge of the glass',
     open: true,
     fields: [
@@ -49,6 +64,7 @@ export const LOOK = [
     ],
   },
   {
+    area: 'Glass',
     title: 'Blur',
     open: true,
     fields: [
@@ -58,6 +74,7 @@ export const LOOK = [
     ],
   },
   {
+    area: 'Glass',
     title: 'Light',
     fields: [
       range('rim', 'Edge light', 0, 250, 1, '%', 90),
@@ -70,6 +87,7 @@ export const LOOK = [
     ],
   },
   {
+    area: 'Glass',
     title: 'Shadow and tint',
     fields: [
       range('shadow', 'Shadow', 0, 80, 1, '%', 80),
@@ -81,75 +99,230 @@ export const LOOK = [
     ],
   },
   {
-    title: 'Boxes',
+    area: 'Boxes',
+    title: 'First box',
+    open: true,
     fields: [
-      range('cardWidth', 'Width of the first box', 320, 1280, 10, 'px', 780, 'On a laptop. It grows on larger screens.'),
-      range('fill', 'Size of the section boxes', 60, 100, 1, '%', 100),
-      range('boxGap', 'Space between boxes', 6, 48, 2, 'px', 16, 'Gap between the two glass panels in sections.'),
-      range('cardPad', 'Inner padding', 16, 64, 2, 'px', 36, 'Space inside the glass boxes around the text.'),
+      range('heroWidth', 'Width', 30, 100, 1, '%', 70, 'Of the whole screen.'),
+      range('heroHeight', 'Height', 0, 100, 1, '%', 0, '0 is as high as its text. The text grows or shrinks with the box.'),
+    ],
+  },
+  {
+    area: 'Boxes',
+    title: 'Boxes of the sections',
+    open: true,
+    fields: [
+      range('boxWidth', 'Width', 40, 100, 1, '%', 100, 'Of the whole screen, both boxes together.'),
+      range('boxHeight', 'Height', 40, 100, 1, '%', 100),
+      range('splitText', 'Left box in About and Contact', 25, 75, 1, '%', 50, 'The other box gets the rest.'),
+      range('splitList', 'Left box in Skills and Work', 20, 60, 1, '%', 34),
+      range('boxGap', 'Space between the boxes', 6, 48, 2, 'px', 16),
+    ],
+  },
+  {
+    area: 'Boxes',
+    title: 'On a phone',
+    fields: [range('phoneWidth', 'Width of all boxes', 70, 100, 1, '%', 100), range('phoneHeight', 'Height of the sections', 50, 100, 1, '%', 100)],
+  },
+  {
+    area: 'Boxes',
+    title: 'Shape',
+    open: true,
+    fields: [
+      range('cardPad', 'Space inside', 16, 64, 2, 'px', 36, 'Between the edge of a box and its text.'),
       range('radius', 'Round corners', 0, 140, 1, 'px', 38),
       range('corner', 'Corner smoothness', 2, 5, 0.1, '', 5, '2 is a circle. Higher is the longer iOS curve.'),
       range('flex', 'Stretch when pulled', 0, 300, 5, '%', 300, 'Grab any box or button and pull it.'),
     ],
   },
   {
-    title: 'Hover & motion',
+    area: 'Boxes',
+    title: 'Bar at the top',
     fields: [
-      range('hoverShift', 'Glass hover drift', 0, 12, 0.5, 'px', 3.5, 'How far a glass box gently follows the pointer on hover.'),
-      range('hoverScale', 'Glass hover swell', 0, 3, 0.1, '%', 0.6, 'How much a glass box breathes up on hover.'),
-      range('hoverGlow', 'Glass hover light', 0, 40, 1, '%', 10, 'Soft light inside the glass under the pointer.'),
-      range('hoverLens', 'Glass hover bend', 0, 60, 1, '%', 14, 'Gentle liquid refraction under the pointer while hovering.'),
-      range('sectionSpeed', 'Section row speed', 0, 200, 5, '%', 70, 'How fast the rows move behind open sections.'),
+      range('barSize', 'Size', 75, 130, 1, '%', 100),
+      choice('barWords', 'Buttons', [['words', 'Icons and words'], ['icons', 'Only icons']], 'words'),
     ],
   },
   {
-    title: 'Text in the boxes',
-    fields: [
-      range('text', 'Text size', 80, 140, 1, '%', 100),
-      range('halo', 'Soft shadow', 0, 200, 5, '%', 100),
-      range('outline', 'Dark outline', 0, 4, 0.1, 'px', 0),
-    ],
-  },
-  {
-    title: 'Menu',
+    area: 'Text',
+    title: 'Headings',
     open: true,
     fields: [
-      range('menuHeight', 'Menu row height', 50, 150, 2, '%', 100, 'Height of the four main menu rows.'),
-      range('grow', 'Hovered menu row', 100, 200, 1, '%', 145, 'How much a menu row grows under the pointer.'),
-      range('menuOuterHeight', 'Other rows height', 20, 120, 2, '%', 50, 'Height of the extra rows above and below the menu.'),
-      range('menuOuterFade', 'Other rows opacity', 0, 100, 2, '%', 100, 'Fade the extra rows around the menu into the background.'),
-      range('menuOuterShade', 'Other rows brightness', 0, 100, 2, '%', 100, 'Darken the extra rows around the menu.'),
-      {
-        key: 'menuOuterStyle',
-        label: 'Other rows colour',
-        type: 'choice',
-        options: [
-          ['alt', 'Alternating'],
-          ['dark', 'All dark'],
-          ['light', 'All light'],
-        ],
-        fallback: 'alt',
-      },
-      range('menuSpeed', 'Other rows speed', 0, 200, 5, '%', 60, 'How fast the extra rows move while the menu is open.'),
+      font('headFont', 'Font', 'geist'),
+      range('headSize', 'Size', 60, 160, 1, '%', 100, 'Your name, the titles and the big words.'),
+      range('headWeight', 'Boldness', 200, 900, 10, '', 800),
+      range('headSpace', 'Space between letters', -8, 10, 0.5, '%', -3),
+      ...light('head', 100, 100),
     ],
   },
   {
-    title: 'Rows',
+    area: 'Text',
+    title: 'Text in the boxes',
+    open: true,
     fields: [
-      { key: 'font', label: 'Font of the big rows', type: 'choice', options: Object.entries(FACES).map(([key, f]) => [key, f.name]), fallback: 'geist' },
+      font('textFont', 'Font', 'mona'),
+      range('text', 'Size', 70, 160, 1, '%', 100, 'In wide boxes the text also grows by itself until it fills them.'),
+      range('textWeight', 'Boldness', 200, 700, 10, '', 460),
+      range('textLines', 'Line height', 110, 200, 1, '%', 150),
+      ...light('text', 100, 100),
+    ],
+  },
+  {
+    area: 'Text',
+    title: 'Small labels',
+    open: true,
+    fields: [range('noteSize', 'Size', 70, 150, 1, '%', 100, 'Names of facts and stores, dates, companies in the lists.'), ...light('note', 100, 92)],
+  },
+  {
+    area: 'Text',
+    title: 'Lines and shadow',
+    fields: [
+      range('lineSolid', 'Opacity of the lines', 0, 100, 1, '%', 34),
+      range('halo', 'Soft shadow of the text', 0, 200, 5, '%', 100),
+      range('outline', 'Dark outline of the text', 0, 4, 0.1, 'px', 0),
+    ],
+  },
+  {
+    area: 'Rows',
+    title: 'Big rows',
+    open: true,
+    fields: [
+      font('font', 'Font', 'geist'),
+      range('rowWeight', 'Boldness', 200, 900, 10, '', 800),
       range('letters', 'Letter size', 50, 115, 1, '%', 100),
       range('gap', 'Space between words', 40, 300, 5, '%', 100),
+      range('rowDim', 'Opacity of the text', 15, 100, 5, '%', 100, 'Fades the letters into their row.'),
+    ],
+  },
+  {
+    area: 'Rows',
+    title: 'Small rows',
+    open: true,
+    fields: [
+      font('smallFont', 'Font', 'mona'),
+      range('weight', 'Boldness', 200, 900, 10, '', 480),
+      range('smallLetters', 'Letter size', 50, 130, 1, '%', 100),
+      range('small', 'Height of the rows', 12, 100, 1, '%', 25, 'Next to a big row.'),
+      range('smallDim', 'Opacity of the text', 15, 100, 5, '%', 100),
+    ],
+  },
+  {
+    area: 'Rows',
+    title: 'All rows',
+    open: true,
+    fields: [
       range('rows', 'Number of big rows', 4, 16, 0.1, '', 10),
-      range('small', 'Height of the small rows', 12, 100, 1, '%', 25),
-      range('weight', 'Boldness of the small rows', 200, 900, 10, '', 480),
-      range('speed', 'Speed', 0, 4, 0.05, '×', 0.45),
       range('angle', 'Angle', -75, 75, 1, '°', -28),
-      range('white', 'Brightness of the white rows', 30, 100, 1, '%', 98),
-      range('black', 'Brightness of the black rows', 0, 50, 1, '%', 0),
-      range('rowDim', 'Row text opacity', 15, 100, 5, '%', 100, 'Fade the moving letters into their row background.'),
-      range('smallDim', 'Small rows opacity', 15, 100, 5, '%', 100, 'Fade only the small secondary rows.'),
-      range('rowIconSize', 'Row icon size', 0, 140, 5, '%', 94, 'Size of project and experience icons in the rows. 0 hides them.'),
-      range('rowIcons', 'Row icon contrast', 50, 200, 5, '%', 100, 'Contrast of the icons in the moving rows.'),
+      range('white', 'Brightness of white', 30, 100, 1, '%', 98),
+      range('black', 'Brightness of black', 0, 50, 1, '%', 0),
+      range('rowIconSize', 'Size of the app icons', 0, 140, 5, '%', 94, '0 hides them.'),
+      range('rowIcons', 'Contrast of the app icons', 50, 200, 5, '%', 100),
+    ],
+  },
+  {
+    area: 'Rows',
+    title: 'Menu',
+    fields: [
+      font('menuFont', 'Font', 'geist'),
+      range('menuWeight', 'Boldness', 200, 900, 10, '', 800),
+      range('menuHeight', 'Height of the menu rows', 50, 150, 2, '%', 100),
+      range('grow', 'Row under the pointer', 100, 200, 1, '%', 145, 'How much it grows.'),
+      range('menuOuterHeight', 'Height of the other rows', 20, 120, 2, '%', 50, 'Above and below the menu.'),
+      range('menuOuterFade', 'Opacity of the other rows', 0, 100, 2, '%', 100),
+      range('menuOuterShade', 'Brightness of the other rows', 0, 100, 2, '%', 100),
+      choice('menuOuterStyle', 'Colour of the other rows', [['alt', 'Alternating'], ['dark', 'All dark'], ['light', 'All light']], 'alt'),
+    ],
+  },
+  {
+    area: 'Motion',
+    title: 'Boxes come in',
+    open: true,
+    fields: [
+      choice(
+        'boxIn',
+        'How',
+        [['condense', 'Condense'], ['fade', 'Fade'], ['rise', 'Rise'], ['drop', 'Fall'], ['slide', 'Slide in'], ['zoom', 'Zoom out'], ['pop', 'Pop'], ['unfold', 'Unfold'], ['stretch', 'Stretch']],
+        'condense',
+      ),
+      range('boxSpeed', 'Speed', 30, 250, 5, '%', 100),
+      range('boxBounce', 'Bounce', 0, 85, 1, '%', 40),
+      range('boxDelay', 'Time between two boxes', 0, 600, 10, 'ms', 70),
+      range('float', 'Floating', 0, 24, 0.5, 'px', 0, 'The boxes move gently up and down.'),
+    ],
+  },
+  {
+    area: 'Motion',
+    title: 'Text comes in',
+    open: true,
+    fields: [
+      choice('textIn', 'How', [['none', 'With its box'], ['fade', 'Fade'], ['rise', 'Rise'], ['slide', 'Slide'], ['blur', 'Sharpen'], ['grow', 'Grow']], 'none'),
+      range('textStep', 'Time between two lines', 0, 160, 5, 'ms', 40),
+      choice('countUp', 'Numbers', [['off', 'Stand still'], ['on', 'Count up']], 'off'),
+    ],
+  },
+  {
+    area: 'Motion',
+    title: 'Rows change',
+    open: true,
+    fields: [
+      choice('turn', 'How', [['flip', 'Flip'], ['spin', 'Spin'], ['roll', 'Roll'], ['fade', 'Fade']], 'flip'),
+      choice('turnFrom', 'First', [['near', 'The chosen row'], ['top', 'The top row'], ['bottom', 'The bottom row'], ['random', 'Any row']], 'near'),
+      range('turnSpeed', 'Speed', 30, 250, 5, '%', 100),
+      range('turnStep', 'Time between two rows', 0, 160, 2, 'ms', 34),
+    ],
+  },
+  {
+    area: 'Motion',
+    title: 'Rows run',
+    open: true,
+    fields: [
+      range('speed', 'Speed', 0, 4, 0.05, '×', 0.45),
+      range('sectionSpeed', 'Speed behind the sections', 0, 200, 5, '%', 70),
+      range('menuSpeed', 'Speed around the menu', 0, 200, 5, '%', 60),
+      choice('flow', 'Direction', [['mixed', 'Against each other'], ['left', 'All to the left'], ['right', 'All to the right']], 'mixed'),
+      range('breathe', 'Breathing', 0, 100, 1, '%', 0, 'The rows swell and shrink in slow waves.'),
+      range('lean', 'Tilt with the pointer', 0, 12, 0.5, '°', 0),
+      range('away', 'Move away from the pointer', 0, 80, 1, 'px', 0),
+      range('wheel', 'Push by scrolling', 0, 300, 5, '%', 100, 'On the start page.'),
+    ],
+  },
+  {
+    area: 'Motion',
+    title: 'Glass under the pointer',
+    fields: [
+      range('hoverShift', 'Follows the pointer', 0, 24, 0.5, 'px', 3.5),
+      range('hoverScale', 'Swells', 0, 6, 0.1, '%', 0.6),
+      range('hoverGlow', 'Light', 0, 60, 1, '%', 10),
+      range('hoverLens', 'Bends', 0, 80, 1, '%', 14),
+      range('lightSpin', 'Edge light goes round', 0, 90, 1, '°/s', 0),
+    ],
+  },
+  {
+    area: 'Simple',
+    title: 'Simple mode',
+    open: true,
+    fields: [
+      choice('simplePaper', 'Colours', [['auto', 'Like the device'], ['light', 'Light'], ['dark', 'Dark']], 'auto', 'Visitors can also change it on the page.'),
+      font('simpleHead', 'Font of the headings', 'geist'),
+      font('simpleFont', 'Font of the text', 'mona'),
+      range('simpleSize', 'Text size', 80, 150, 1, '%', 100),
+      range('simpleWidth', 'Width of the page', 40, 100, 1, '%', 64, 'Of the whole screen. On a phone it is always full.'),
+      range('simpleInk', 'Strength of the text', 50, 100, 1, '%', 92, 'Lower is softer.'),
+    ],
+  },
+  {
+    area: 'PDF',
+    title: 'PDF résumé',
+    open: true,
+    fields: [
+      choice('pdfFrom', 'The PDF button gives', [['data', 'A PDF made from my data'], ['file', 'The file I uploaded']], 'data', 'Your own file is under Profile.'),
+      choice('pdfTop', 'Top of the first page', [['dark', 'Black'], ['light', 'White']], 'dark'),
+      choice('pdfPhoto', 'Photo', [['on', 'With photo'], ['off', 'Without']], 'on'),
+      font('pdfHead', 'Font of the headings', 'geist'),
+      font('pdfFont', 'Font of the text', 'mona'),
+      range('pdfSize', 'Text size', 80, 125, 1, '%', 100),
+      range('pdfInk', 'Strength of the text', 50, 100, 1, '%', 90, 'Lower is softer.'),
+      range('pdfMargin', 'Edge of the paper', 8, 24, 1, 'mm', 12),
     ],
   },
 ];
@@ -160,25 +333,110 @@ export const SETTINGS = LOOK.flatMap((p) => p.fields);
 /** @type {Look} */
 export const DEFAULT_LOOK = /** @type {any} */ (Object.fromEntries(SETTINGS.map((f) => [f.key, f.fallback])));
 
+/**
+ * A look from before some settings were split up or got another unit, with the new ones
+ * filled in so that it stays the same. @param {any} look @returns {any}
+ */
+export const upgradeLook = (look) => {
+  if (!look || typeof look !== 'object') return look;
+  const { cardWidth, fill, font: big } = look;
+  return {
+    ...(cardWidth ? { heroWidth: Math.round(cardWidth / 14.4) } : {}),
+    ...(fill ? { boxWidth: fill, boxHeight: fill } : {}),
+    ...(big ? { headFont: big, menuFont: big } : {}),
+    ...look,
+  };
+};
+
+const keysOf = (/** @type {string} */ area) => LOOK.filter((p) => p.area === area).flatMap((p) => p.fields.map((f) => f.key));
+const only = (/** @type {string[]} */ keys, /** @type {any} */ from) => Object.fromEntries(keys.map((k) => [k, from[k]]));
+
 /** Glass without a tint, bent a little across the whole box. The named looks differ from this one. @type {Partial<Look>} */
 const PLAIN = { bulge: 46, zoom: 1.08, touch: 25, edge: 36, bend: 62, blur: 24, rimBlur: 4.5, clear: 34, shadow: 22, shadowSize: 50, shadowY: 18, inner: 22, tint: 0, outline: 0 };
-
-/** Places to start from. Everything that is not named keeps its default value. @type {[string, Partial<Look>][]} */
-export const PRESETS = [
-  ['Default', {}],
-  ['Soft lens', PLAIN],
-  ['iOS regular', { ...PLAIN, bulge: 8, zoom: 1, edge: 30, blur: 26, rimBlur: 3, clear: 26, rim: 100, rimWidth: 1.2, touch: 0 }],
-  ['iOS clear', { ...PLAIN, bulge: 0, zoom: 1, edge: 34, bend: 80, blur: 3, rimBlur: 0.5, clear: 30, rim: 120, gloss: 26, touch: 0, outline: 1.4, halo: 150 }],
-  ['Deep lens', { ...PLAIN, bulge: 68, dome: 2.6, zoom: 1.15, edge: 40, bend: 60, blur: 16, rimBlur: 4, clear: 60 }],
-  ['Liquid', { ...PLAIN, bulge: 30, wave: 34, waveSize: 320, waveSpeed: 0.8, edge: 40, bend: 60, blur: 14, rimBlur: 4, touch: 50 }],
-  ['Droplet', { ...PLAIN, bulge: 80, dome: 3.2, zoom: 1.3, edge: 120, bend: 130, curve: 2.4, blur: 12, rimBlur: 3, clear: 130, gloss: 40, shadow: 34 }],
-  ['Frosted', { ...PLAIN, bulge: 12, zoom: 1, edge: 24, bend: 30, blur: 36, rimBlur: 18, clear: 30, gloss: 8 }],
-];
-
-const STAY = LOOK.filter((p) => ['Rows', 'Menu', 'Boxes', 'Hover & motion'].includes(p.title)).flatMap((p) => p.fields.map((f) => f.key));
+/** Two fonts that go well together: one for the headings and big rows, one for the text. @returns {Partial<Look>} */
+const pair = (/** @type {string} */ head, /** @type {string} */ text, bold = 800) => ({
+  headFont: head,
+  font: head,
+  menuFont: head,
+  simpleHead: head,
+  pdfHead: head,
+  textFont: text,
+  smallFont: text,
+  simpleFont: text,
+  pdfFont: text,
+  headWeight: bold,
+  rowWeight: bold,
+  menuWeight: bold,
+});
 
 /**
- * The glass of a preset on somebody's own rows and boxes, which stay as they are.
- * @param {Look} look @param {Partial<Look>} preset @returns {Look}
+ * Places to start from, for each page of the playground. They only change that page:
+ * everything they do not name gets its usual value, and all other pages stay.
+ * @type {Record<string, { title: string, keys: string[], list: [string, Partial<Look>][] }>}
  */
-export const withPreset = (look, preset) => ({ ...DEFAULT_LOOK, ...Object.fromEntries(STAY.map((k) => [k, /** @type {any} */ (look)[k]])), ...preset });
+export const PRESETS = {
+  Glass: {
+    title: 'Start from',
+    keys: [...keysOf('Glass'), 'halo', 'outline'],
+    list: [
+      ['Default', {}],
+      ['Soft lens', PLAIN],
+      ['iOS regular', { ...PLAIN, bulge: 8, zoom: 1, edge: 30, blur: 26, rimBlur: 3, clear: 26, rim: 100, rimWidth: 1.2, touch: 0 }],
+      ['iOS clear', { ...PLAIN, bulge: 0, zoom: 1, edge: 34, bend: 80, blur: 3, rimBlur: 0.5, clear: 30, rim: 120, gloss: 26, touch: 0, outline: 1.4, halo: 150 }],
+      ['Deep lens', { ...PLAIN, bulge: 68, dome: 2.6, zoom: 1.15, edge: 40, bend: 60, blur: 16, rimBlur: 4, clear: 60 }],
+      ['Liquid', { ...PLAIN, bulge: 30, wave: 34, waveSize: 320, waveSpeed: 0.8, edge: 40, bend: 60, blur: 14, rimBlur: 4, touch: 50 }],
+      ['Droplet', { ...PLAIN, bulge: 80, dome: 3.2, zoom: 1.3, edge: 120, bend: 130, curve: 2.4, blur: 12, rimBlur: 3, clear: 130, gloss: 40, shadow: 34 }],
+      ['Frosted', { ...PLAIN, bulge: 12, zoom: 1, edge: 24, bend: 30, blur: 36, rimBlur: 18, clear: 30, gloss: 8 }],
+    ],
+  },
+  Boxes: {
+    title: 'Start from',
+    keys: ['heroWidth', 'heroHeight', 'boxWidth', 'boxHeight', 'splitText', 'splitList'],
+    list: [
+      ['Default', {}],
+      ['Full screen', { heroWidth: 100, heroHeight: 100 }],
+      ['70 %', { boxWidth: 70, boxHeight: 80 }],
+      ['Compact', { heroWidth: 54, boxWidth: 80, boxHeight: 80 }],
+      ['More rows', { heroWidth: 46, boxWidth: 62, boxHeight: 72 }],
+    ],
+  },
+  Text: {
+    title: 'Pairs of fonts, for the whole site',
+    keys: Object.keys(pair('', '')),
+    list: [
+      ['Geist + Mona Sans', pair('geist', 'mona')],
+      ['Inter + Inter', pair('inter', 'inter')],
+      ['Google Sans + Google Sans', pair('google', 'google')],
+      ['SN Pro + SN Pro', pair('snpro', 'snpro')],
+      ['Funnel + Figtree', pair('funnel', 'figtree')],
+      ['Bricolage + Hanken', pair('bricolage', 'hanken')],
+      ['Host + Onest', pair('host', 'onest')],
+      ['Space + Instrument', pair('space', 'instrument')],
+      ['Unbounded + Manrope', pair('unbounded', 'manrope')],
+      ['Mona Wide + Mona Sans', pair('monawide', 'mona')],
+      ['Anton + DM Sans', pair('anton', 'dm')],
+      ['Big Shoulders + Jakarta', pair('shoulders', 'jakarta', 900)],
+      ['Fraunces + Figtree', pair('fraunces', 'figtree', 700)],
+      ['Instrument Serif + Sans', pair('editorial', 'instrument')],
+      ['Newsreader + Geist', pair('newsreader', 'geist', 700)],
+      ['Geist Mono + Geist', pair('geistmono', 'geist')],
+    ],
+  },
+  Motion: {
+    title: 'Start from',
+    keys: keysOf('Motion'),
+    list: [
+      ['Default', {}],
+      ['Calm', { boxIn: 'fade', boxSpeed: 70, boxBounce: 0, turn: 'fade', turnStep: 20, speed: 0.25, hoverShift: 1.5, hoverScale: 0.2 }],
+      ['Lively', { boxIn: 'pop', boxBounce: 56, boxDelay: 120, textIn: 'rise', turnStep: 46, speed: 0.7, hoverShift: 6, hoverScale: 1.2, countUp: 'on' }],
+      ['Elegant', { boxIn: 'rise', boxSpeed: 80, boxBounce: 14, boxDelay: 110, textIn: 'blur', textStep: 55, turn: 'roll', turnFrom: 'top', turnStep: 30, flow: 'left', speed: 0.35 }],
+      ['Show', { boxIn: 'zoom', boxBounce: 45, boxDelay: 140, textIn: 'grow', turn: 'spin', turnSpeed: 80, turnStep: 50, breathe: 40, lean: 3, float: 5, lightSpin: 24, countUp: 'on' }],
+      ['Water', { boxIn: 'stretch', boxBounce: 62, boxSpeed: 85, textIn: 'fade', turn: 'roll', turnStep: 40, breathe: 60, float: 8, away: 24, speed: 0.55 }],
+      ['Slides', { boxIn: 'slide', boxBounce: 20, boxDelay: 90, textIn: 'slide', turn: 'roll', turnFrom: 'top', flow: 'left' }],
+      ['Still', { boxIn: 'fade', boxSpeed: 160, boxBounce: 0, turn: 'fade', turnStep: 0, turnSpeed: 160, speed: 0, sectionSpeed: 0, menuSpeed: 0, hoverShift: 0, hoverScale: 0, hoverLens: 0, wheel: 0 }],
+    ],
+  },
+};
+
+/** A look with the values of a place to start from. @param {Look} look @param {string} area @param {Partial<Look>} preset @returns {Look} */
+export const withPreset = (look, area, preset) => ({ ...look, .../** @type {any} */ (only(PRESETS[area].keys, DEFAULT_LOOK)), ...preset });

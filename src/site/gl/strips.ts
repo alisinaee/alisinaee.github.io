@@ -54,7 +54,7 @@ export const keyOf = (w: StripWish) =>
     w.type.icon.toFixed(2),
     ...w.items.map((x) => `${itemText(x)}\u0002${itemIcon(x)}`),
   ].join('\u0001');
-const fontOf = (t: Type, em: number) => `${t.weight} ${em}px "${t.family}", "Lane Text", system-ui, sans-serif`;
+const fontOf = (t: Type, em: number) => `${t.weight} ${em}px "${t.family}", "Lane Mona", system-ui, sans-serif`;
 
 /**
  * Draws lane text once and keeps it on the GPU. Moving text then only means

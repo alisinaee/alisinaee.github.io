@@ -1,24 +1,46 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { after, before, describe, test } from 'node:test';
-import { DEFAULT_LOOK, LOOK, PRESETS, SETTINGS, withPreset } from '../src/shared/settings.js';
+import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
 import { logoOf } from '../src/shared/logos.js';
-import { formatDownloads, json, parseDownloads, renderApp, renderHead, safeUrl, slug, slugs } from '../src/shared/render.js';
+import { FACES, familyOf, fontFile } from '../src/shared/look.js';
+import { paperHead, renderPaper } from '../src/shared/paper.js';
+import { formatDownloads, json, parseDownloads, pdfPath, renderApp, renderHead, safeUrl, slug, slugs } from '../src/shared/render.js';
+import { AREAS, DEFAULT_LOOK, LOOK, PRESETS, SETTINGS, withPreset } from '../src/shared/settings.js';
 import { cleanContent, cleanLook, ContentError } from '../src/shared/schema.js';
 import { exportSite } from './export.js';
 import { createLab } from './lab.js';
 import { Looks } from './looks.js';
+import { describe as withWords } from './pdf.js';
 import { PNG, sample } from './sample.js';
 import { createSite } from './site.js';
 import { rootDir, Store } from './store.js';
 
 const copy = () => structuredClone(sample);
 const secret = () => randomBytes(12).toString('hex');
+/** The built pages, as far as the server fills them. */
+const PAGES = ['index', 'admin', 'simple', 'print'];
+
+/** In the place of Chrome: it "prints" the address of the page, and notes every time it is asked. */
+let browser;
+before(async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'resume-browser-'));
+  const path = join(dir, 'browser');
+  const notes = join(dir, 'notes');
+  await writeFile(path, `#!/bin/sh\n[ -f "${dir}/broken" ] && exit 1\nfor a in "$@"; do case "$a" in --print-to-pdf=*) file="\${a#*=}";; esac; done\necho "$a" >> "${notes}"\nprintf '%%PDF-1.4 %s' "$a" > "$file"\n`);
+  await chmod(path, 0o755);
+  process.env.CHROME_PATH = path;
+  browser = {
+    printed: async () => (await readFile(notes, 'utf8').catch(() => '')).split('\n').filter(Boolean),
+    breaks: (yes) => (yes ? writeFile(join(dir, 'broken'), '') : rm(join(dir, 'broken'), { force: true })),
+    dir,
+  };
+});
+after(() => rm(browser.dir, { recursive: true, force: true }));
 
 /** A site with its own copy of the data, on a free port. */
 async function launch() {
@@ -26,8 +48,7 @@ async function launch() {
   const dist = join(dir, 'dist');
   await mkdir(join(dist, 'assets'), { recursive: true });
   await Promise.all([
-    cp(join(rootDir, 'index.html'), join(dist, 'index.html')),
-    cp(join(rootDir, 'admin.html'), join(dist, 'admin.html')),
+    ...PAGES.map((name) => cp(join(rootDir, `${name}.html`), join(dist, `${name}.html`))),
     writeFile(join(dist, 'assets', 'index-abc.js'), `// ${'x'.repeat(2000)}`),
     mkdir(join(dir, 'data', 'media'), { recursive: true }),
   ]);
@@ -123,20 +144,34 @@ describe('the look', () => {
     }
   });
 
-  test('every look to start from can be saved as it is', () => {
-    for (const [name, values] of PRESETS) {
-      const look = { ...DEFAULT_LOOK, ...values };
-      assert.deepEqual(cleanContent({ ...copy(), look }).look, look, name);
+  test('every place to start from can be saved as it is, and only changes its own settings', () => {
+    const mine = { ...DEFAULT_LOOK, ...Object.fromEntries(SETTINGS.map((f) => [f.key, f.type === 'choice' ? f.options.at(-1)[0] : f.max])) };
+    for (const [area, { keys, list }] of Object.entries(PRESETS)) {
+      assert.ok(AREAS.includes(area), area);
+      assert.equal(new Set(list.map(([name]) => name)).size, list.length, area);
+      for (const [name, values] of list) {
+        const look = withPreset(mine, area, values);
+        assert.deepEqual(cleanLook(look), look, name);
+        assert.deepEqual(Object.keys(values).filter((key) => !keys.includes(key)), [], name);
+        for (const { key } of SETTINGS) assert.equal(look[key], keys.includes(key) ? (values[key] ?? DEFAULT_LOOK[key]) : mine[key], `${name}, ${key}`);
+      }
     }
   });
 
-  test('a look to start from leaves the rows and boxes alone', () => {
-    const mine = { ...DEFAULT_LOOK, font: 'syne', rows: 7, angle: 10, radius: 90, cardWidth: 600, blur: 1, tint: 5 };
-    for (const [name, values] of PRESETS) {
-      const { font, rows, angle, radius, cardWidth, blur, tint } = withPreset(mine, values);
-      assert.deepEqual([font, rows, angle, radius, cardWidth], ['syne', 7, 10, 90, 600], name);
-      assert.notDeepEqual([blur, tint], [1, 5], name);
-    }
+  test('a look from before the settings were split up stays as it was', () => {
+    const look = cleanLook({ font: 'syne', cardWidth: 720, fill: 84, blur: 9, hoverShift: 4 });
+    assert.deepEqual([look.font, look.headFont, look.menuFont, look.heroWidth, look.boxWidth, look.boxHeight, look.blur, look.hoverShift], ['syne', 'syne', 'syne', 50, 84, 84, 9, 4]);
+    assert.deepEqual(Object.keys(look), SETTINGS.map((f) => f.key));
+    assert.deepEqual(cleanLook(look), look);
+    assert.deepEqual(cleanLook(null), DEFAULT_LOOK);
+  });
+
+  test('every font is there with its name, and no other one', async () => {
+    const css = await readFile(join(rootDir, 'src', 'shared', 'fonts.css'), 'utf8');
+    const files = (await readdir(join(rootDir, 'public', 'fonts'))).filter((name) => name.endsWith('.woff2'));
+    assert.deepEqual(files.map((name) => `/fonts/${name}`).sort(), Object.keys(FACES).map(fontFile).sort());
+    for (const key of Object.keys(FACES)) assert.ok(css.includes(`font-family: '${familyOf(key)}';\n  src: url('${fontFile(key)}')`), key);
+    assert.deepEqual([familyOf('nothing'), fontFile('nothing')], [familyOf('geist'), fontFile('geist')]);
   });
 });
 
@@ -217,7 +252,7 @@ describe('templates', () => {
     const c = copy();
     const fill = (v) => (typeof v === 'string' ? bad : Array.isArray(v) ? v.map(fill) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x)])) : v);
     const all = fill(c);
-    for (const html of [renderApp(all, 'home'), renderHead(all, 'https://example.com'), json(all)]) {
+    for (const html of [renderApp(all, 'home'), renderHead(all, 'https://example.com'), renderPaper(all), renderPaper(all, { paper: true, home: bad }), paperHead('print', all, 'https://example.com'), json(all)]) {
       assert.doesNotMatch(html, /<img src=x/);
       assert.doesNotMatch(html, /<script>(?!\{)/);
     }
@@ -290,6 +325,129 @@ describe('templates', () => {
     assert.equal(new Set(ids).size, ids.length, 'every id is used once');
     for (const [, used] of html.matchAll(/(?:href="|url\()#([\w-]+)/g)) assert.ok(ids.includes(used), used);
     assert.doesNotMatch(html, / style="/, 'the page is not allowed to have inline styles');
+  });
+});
+
+describe('the simple page and the paper', () => {
+  const ids = (html) => [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+  const words = (html) => html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const at = (id, html) => new RegExp(`<section class="part" id="${id}"[\\s\\S]*?</section>`).exec(html)?.[0] ?? '';
+
+  test('both have everything from the content, in the order it is read', () => {
+    for (const paper of [false, true]) {
+      const html = renderPaper(sample, { paper });
+      const text = words(html);
+      let from = 0;
+      for (const part of ['Sam Sample', 'Developer', 'I build things.', 'First.', 'Second.', 'How I can help', 'From start to end.', 'Dart, Swift', 'First Job', 'What First Job is.', 'Two', 'Second Job', 'Third Job', 'What one does.']) {
+        const place = text.indexOf(part, from);
+        assert.ok(place >= from, `${part}, ${paper ? 'paper' : 'simple'}`);
+        from = place;
+      }
+      assert.equal(new Set(ids(html)).size, ids(html).length, 'every id is used once');
+      for (const [, used] of html.matchAll(/href="#([\w-]+)/g)) assert.ok(ids(html).includes(used), used);
+      assert.doesNotMatch(html, / style="|undefined|null/);
+    }
+  });
+
+  test('a link can be pressed on the screen, and on paper it says where it leads', () => {
+    assert.match(at('experience', renderPaper(sample)), /<a class="link" href="https:\/\/example\.com\/"[^>]*>.*?Site/);
+    const paper = renderPaper(sample, { paper: true, home: 'https://sam.example' });
+    assert.match(at('experience', paper), /<a class="link" href="https:\/\/example\.com\/"[^>]*>example\.com</);
+    assert.match(at('projects', paper), />github\.com\/sam\/one</);
+    assert.match(words(paper), /Email sam@example\.com Phone \+1 555 0100 Website sam\.example GitHub github\.com\/sam /);
+    assert.doesNotMatch(words(renderPaper(sample, { paper: true, home: 'http://localhost:1' })), /Website/);
+  });
+
+  test('only the first project is told in full on paper', () => {
+    const [first, second] = at('projects', renderPaper(sample, { paper: true })).split('id="two"');
+    assert.match(first, /<ul class="points">/);
+    assert.doesNotMatch(second, /<ul class="points">/);
+    assert.match(at('projects', renderPaper(sample)).split('id="two"')[1], /<ul class="points">/);
+  });
+
+  test('parts without content are left out', () => {
+    const html = renderPaper({ ...sample, projects: [], skills: [], about: { ...sample.about, services: [], facts: [] } }, { paper: true });
+    assert.deepEqual(['about', 'help', 'skills', 'education', 'experience', 'projects', 'contact'].filter((id) => at(id, html)), ['about', 'experience']);
+  });
+
+  test('the settings of the PDF reach the paper', () => {
+    const look = { ...DEFAULT_LOOK, pdfHead: 'syne', pdfFont: 'inter', pdfSize: 110, pdfMargin: 18, pdfPhoto: 'off' };
+    const head = paperHead('print', { ...sample, look, profile: { ...sample.profile, name: 'Sam "x" Sample}' } });
+    assert.match(head, /lane-inter\.woff2[\s\S]*lane-syne\.woff2/);
+    assert.match(head, /--k:1\.1;/);
+    assert.match(head, /@page\{size:A4;margin:18mm 0;@bottom-center\{content:"Sam x Sample, page " counter\(page\)/);
+    assert.doesNotMatch(renderPaper({ ...sample, look }, { paper: true }), /class="photo"/);
+    assert.match(renderPaper({ ...sample, look }), /class="photo"/);
+  });
+
+  test('the bar leads to the simple mode and the PDF, and works there without a script', () => {
+    const bar = (html) => /<nav class="dock"[\s\S]*?<\/nav>/.exec(html)[0];
+    const file = { ...sample, look: { ...DEFAULT_LOOK, pdfFrom: 'file' } };
+    for (const html of [renderApp(sample), renderPaper(sample)]) {
+      assert.match(bar(html), /data-dock="home" href="\/"[\s\S]*data-dock="menu"[\s\S]*data-dock="simple"[\s\S]*data-dock="pdf" href="\/Sam-Sample-Resume\.pdf" download/);
+    }
+    assert.match(bar(renderApp(sample)), /data-dock="simple" href="\/simple\/"/);
+    assert.match(bar(renderPaper(sample)), /<details class="bar-menu"[\s\S]*href="#experience"[\s\S]*aria-current="page"/);
+    assert.match(bar(renderApp(file)), /data-dock="pdf" href="\/media\/sam\.pdf"/);
+    assert.match(bar(renderApp({ ...file, profile: { ...sample.profile, resume: '' } })), /data-dock="pdf" href="\/Sam-Sample-Resume\.pdf"/, 'without a file of their own the made one stays');
+    assert.equal(pdfPath({ profile: { name: ' Ünal Çelik-Öz ' } }), '/Unal-Celik-Oz-Resume.pdf');
+    assert.equal(pdfPath({ profile: { name: 'علی' } }), '/Resume.pdf');
+    assert.doesNotMatch(renderPaper(sample, { paper: true }), /class="dock"/);
+  });
+});
+
+describe('the PDF', () => {
+  let s;
+  beforeEach(async () => (s = await launch()));
+  afterEach(() => s.stop());
+  const get = (path = '/Sam-Sample-Resume.pdf') => s.call('GET', path);
+
+  test('it is printed from the page of this server, once for every version of the content', async () => {
+    const before = (await browser.printed()).length;
+    const [one, two] = await Promise.all([get(), get()]);
+    assert.deepEqual([one.status, one.headers.get('content-type')], [200, 'application/pdf']);
+    assert.equal(one.data, `%PDF-1.4 ${s.base}/print/`);
+    assert.equal(two.data, one.data);
+    assert.equal((await browser.printed()).length, before + 1);
+    const { content } = await s.store.read();
+    await s.store.write({ ...content, profile: { ...content.profile, status: 'Busy' } });
+    await get();
+    assert.equal((await browser.printed()).length, before + 2);
+    assert.equal((await get('/Someone-Else-Resume.pdf')).status, 404);
+    assert.equal((await s.call('HEAD', '/Sam-Sample-Resume.pdf')).data, '');
+  });
+
+  test('when it cannot be made, the file of the owner takes its place', async () => {
+    const warn = console.warn;
+    console.warn = () => {};
+    await browser.breaks(true);
+    try {
+      assert.equal((await get()).status, 404, 'there is no such file');
+      const { content } = await s.store.read();
+      await writeFile(join(s.dir, 'data', 'media', 'sam.pdf'), '%PDF-1.4 my own');
+      await s.store.write({ ...content, profile: { ...content.profile, status: 'Busy' } });
+      assert.equal((await get()).data, '%PDF-1.4 my own');
+    } finally {
+      await browser.breaks(false);
+      console.warn = warn;
+    }
+  });
+
+  test('it says who it is about, at the end of the file', () => {
+    const body = '%PDF-1.4\n1 0 obj\n<</Creator (A browser \\(new\\))\n/Title (Old)>>\nendobj\n2 0 obj\n<</Type /Catalog>>\nendobj\n';
+    const pdf = Buffer.from(`${body}xref\n0 3\ntrailer\n<</Size 3\n/Root 2 0 R\n/Info 1 0 R>>\nstartxref\n${body.length}\n%%EOF\n`, 'latin1');
+    const out = withWords(pdf, { Title: 'Sam, résumé', Author: 'Sam' }).toString('latin1');
+    assert.ok(out.startsWith(pdf.toString('latin1')), 'the file before stays as it is');
+    const added = out.slice(pdf.length);
+    const hex = (text) => Buffer.from(text, 'utf16le').swap16().toString('hex');
+    assert.match(added, new RegExp(`/Creator \\(A browser \\\\\\(new\\\\\\)\\)[^]*/Title <feff${hex('Sam, résumé')}>[^]*/Author <feff${hex('Sam')}>`));
+    assert.doesNotMatch(added, /\(Old\)/);
+    const place = Number(/startxref\n(\d+)/.exec(added)[1]);
+    assert.equal(out.slice(place, place + 4), 'xref');
+    assert.equal(out.slice(Number(/xref\n1 1\n(\d{10})/.exec(added)[1])).slice(0, 7), '1 0 obj');
+    assert.match(added, new RegExp(`/Prev ${body.length}>>`));
+    const other = Buffer.from('%PDF-1.7 written in another way');
+    assert.equal(withWords(other, { Title: 'x' }), other);
   });
 });
 
@@ -567,8 +725,7 @@ describe('the export', () => {
     dir = await mkdtemp(join(tmpdir(), 'resume-export-'));
     await Promise.all([mkdir(join(dir, 'dist', 'assets'), { recursive: true }), mkdir(join(dir, 'data', 'media'), { recursive: true })]);
     await Promise.all([
-      cp(join(rootDir, 'index.html'), join(dir, 'dist', 'index.html')),
-      cp(join(rootDir, 'admin.html'), join(dir, 'dist', 'admin.html')),
+      ...PAGES.map((name) => cp(join(rootDir, `${name}.html`), join(dir, 'dist', `${name}.html`))),
       writeFile(join(dir, 'dist', 'assets', 'index-abc.js'), ''),
       writeFile(join(dir, 'dist', 'assets', 'admin-abc.js'), ''),
       writeFile(join(dir, 'data', 'content.json'), JSON.stringify(sample)),
@@ -579,7 +736,7 @@ describe('the export', () => {
   after(() => rm(dir, { recursive: true, force: true }));
 
   test('every address has its page, and the private parts stay at home', async () => {
-    assert.deepEqual(await run(), { pages: 11, linked: false });
+    assert.deepEqual(await run(), { pages: 13, linked: false, pdf: true });
     for (const path of ['', 'about/', 'skills/', 'experience/', 'experience/second-job/', 'experience/two/', 'contact/']) {
       const html = await read(`${path}index.html`);
       assert.match(html, /<h1 id="hero-name">Sam Sample<\/h1>/, path);
@@ -587,7 +744,37 @@ describe('the export', () => {
     }
     assert.match(await read('404.html'), /Sam Sample/);
     assert.deepEqual(await readFile(join(dir, 'out', 'media', 'photo.png')), PNG);
-    for (const name of ['admin.html', 'admin/index.html', 'assets/admin-abc.js', 'content.json']) await missing(name);
+    for (const name of ['admin.html', 'simple.html', 'print.html', 'admin/index.html', 'assets/admin-abc.js', 'content.json']) await missing(name);
+  });
+
+  test('the simple page and the PDF are part of it', async () => {
+    await run({ origin: 'https://sam.example' });
+    const simple = await read('simple/index.html');
+    assert.match(simple, /<html lang="en" data-paper="auto">[\s\S]*<h1>Sam Sample<\/h1>/);
+    assert.doesNotMatch(simple, /noindex|<!--(head|app|content)-->/);
+    assert.match(simple, /<link rel="canonical" href="https:\/\/sam\.example\/">/);
+    assert.match(await read('print/index.html'), /data-top="dark"[\s\S]*noindex[\s\S]*>sam\.example</);
+    assert.match(await read('Sam-Sample-Resume.pdf'), /^%PDF-1\.4 http:\/\/127\.0\.0\.1:\d+\/print\/$/);
+  });
+
+  test('a PDF of their own is not replaced, and without any it is said', async () => {
+    const own = new Store(join(dir, 'own'));
+    await mkdir(own.media, { recursive: true });
+    const save = (content) => writeFile(own.file, JSON.stringify(content));
+    const before = (await browser.printed()).length;
+    await save({ ...sample, look: { ...DEFAULT_LOOK, pdfFrom: 'file' } });
+    assert.equal((await run({ store: own, out: join(dir, 'out2') })).pdf, true);
+    assert.equal((await browser.printed()).length, before);
+    const warn = console.warn;
+    console.warn = () => {};
+    await browser.breaks(true);
+    try {
+      await save({ ...sample, profile: { ...sample.profile, resume: '' } });
+      assert.equal((await run({ store: own, out: join(dir, 'out2') })).pdf, false);
+    } finally {
+      await browser.breaks(false);
+      console.warn = warn;
+    }
   });
 
   test('for GitHub the admin panel is part of it, and it knows where to save', async () => {
@@ -608,7 +795,11 @@ describe('the export', () => {
     assert.ok(rules(page).includes(`style-src 'self' 'sha256-${createHash('sha256').update(css).digest('base64')}'`));
     assert.match(rules(page), /default-src 'none'.*connect-src 'self';/);
     assert.match(rules(await read('admin/index.html')), /connect-src 'self' https:\/\/api\.github\.com;/);
-    for (const html of [page, await read('admin/index.html')]) assert.doesNotMatch(rules(html), /unsafe|frame-ancestors/);
+    for (const html of [page, await read('admin/index.html'), await read('simple/index.html')]) assert.doesNotMatch(rules(html), /unsafe|frame-ancestors/);
+    for (const name of ['simple/index.html', 'print/index.html']) {
+      const html = await read(name);
+      assert.ok(rules(html).includes(createHash('sha256').update(/<style>([^<]*)<\/style>/.exec(html)[1]).digest('base64')), name);
+    }
   });
 
   test('the version is the name git gives to the content', async () => {

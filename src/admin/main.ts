@@ -200,7 +200,12 @@ function previewing(on: boolean) {
 }
 
 let previewTimer = 0;
-const send = () => play.post({ type: 'draft', content: draft, place: current === 'look' ? play.place() : place, files: fresh });
+function send() {
+  // Next to a form somebody can open the simple page in the preview. Then the draft goes there.
+  const at = current === 'look' ? play.place() : play.page() === '/' ? place : play.page();
+  // Another page has to load first. Then it asks for the draft again.
+  if (play.visit(at)) play.post({ type: 'draft', content: draft, place: at, files: fresh });
+}
 
 /** What GitHub is doing with the last save. */
 let progress: string | Node = '';
@@ -757,7 +762,6 @@ async function open() {
     h('aside', { className: 'preview', 'aria-label': 'Preview' }, play.stage),
   );
   previewing(false);
-  play.frame.src = '/?preview';
   show(expired ? 'account' : location.hash.slice(1) || GROUPS[0].key);
   if (expired) notice('GitHub does not accept the saved token any more. Paste a new one here to publish again.');
   else if (older) notice('Your site is newer than your last edits in this browser. They are kept under Account.');

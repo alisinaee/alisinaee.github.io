@@ -7,6 +7,6 @@ export default defineConfig({
   server: { port: 5173, strictPort: true, watch: { ignored: ['**/data/**'] } },
   build: {
     target: ['chrome111', 'safari16.4', 'firefox114', 'edge111'],
-    rollupOptions: { input: { index: resolve(import.meta.dirname, 'index.html'), admin: resolve(import.meta.dirname, 'admin.html') } },
+    rollupOptions: { input: Object.fromEntries(['index', 'admin', 'simple', 'print'].map((name) => [name, resolve(import.meta.dirname, `${name}.html`)])) },
   },
 });

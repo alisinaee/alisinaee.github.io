@@ -7,34 +7,77 @@
  *   blur: number, rimBlur: number, clear: number,
  *   rim: number, rimWidth: number, gloss: number, lightAngle: number, spread: number, far: number, follow: number,
  *   shadow: number, shadowSize: number, shadowY: number, inner: number, tint: number, contrast: number,
- *   cardWidth: number, fill: number, radius: number, corner: number, flex: number, boxGap: number, cardPad: number,
- *   hoverShift: number, hoverScale: number, hoverGlow: number, hoverLens: number, sectionSpeed: number,
- *   text: number, halo: number, outline: number,
- *   menuHeight: number, menuOuterHeight: number, menuOuterFade: number, menuOuterShade: number, menuOuterStyle: string, menuSpeed: number,
- *   font: string, angle: number, speed: number, rows: number, small: number, weight: number, letters: number, gap: number, white: number, black: number, grow: number,
- *   rowDim: number, smallDim: number, rowIconSize: number, rowIcons: number
+ *   heroWidth: number, heroHeight: number, boxWidth: number, boxHeight: number, splitText: number, splitList: number, phoneWidth: number, phoneHeight: number,
+ *   boxGap: number, cardPad: number, radius: number, corner: number, flex: number, barSize: number, barWords: string,
+ *   headFont: string, headSize: number, headWeight: number, headSpace: number, headLight: number, headSolid: number,
+ *   textFont: string, text: number, textWeight: number, textLines: number, textLight: number, textSolid: number,
+ *   noteSize: number, noteLight: number, noteSolid: number, lineSolid: number, halo: number, outline: number,
+ *   font: string, rowWeight: number, letters: number, gap: number, rowDim: number,
+ *   smallFont: string, weight: number, smallLetters: number, smallDim: number,
+ *   rows: number, small: number, angle: number, white: number, black: number, rowIconSize: number, rowIcons: number,
+ *   menuFont: string, menuWeight: number, menuHeight: number, grow: number, menuOuterHeight: number, menuOuterFade: number, menuOuterShade: number, menuOuterStyle: string,
+ *   boxIn: string, boxSpeed: number, boxBounce: number, boxDelay: number, float: number, textIn: string, textStep: number, countUp: string,
+ *   turn: string, turnFrom: string, turnSpeed: number, turnStep: number,
+ *   speed: number, sectionSpeed: number, menuSpeed: number, flow: string, breathe: number, lean: number, away: number, wheel: number,
+ *   hoverShift: number, hoverScale: number, hoverGlow: number, hoverLens: number, lightSpin: number,
+ *   simpleHead: string, simpleFont: string, simpleSize: number, simpleWidth: number, simplePaper: string, simpleInk: number,
+ *   pdfFrom: string, pdfHead: string, pdfFont: string, pdfSize: number, pdfInk: number, pdfMargin: number, pdfTop: string, pdfPhoto: string
  * }} Look
  */
 
 /**
- * Fonts for the big rows and the headings. A visitor only loads the chosen one. Wide ones
- * get smaller headings through `size`, so the same words fit in the same boxes.
- * @type {Record<string, { name: string, family: string, weight: number, file: string, size: number }>}
+ * The fonts, one file each. A visitor only loads the chosen ones. All have the same letter
+ * height, so a change of font keeps the size of the text. `size` makes the headings of all
+ * fonts about equally wide, so the same words fit in the same boxes.
+ * @type {Record<string, { name: string, kind: string, size: number, thin: number, thick: number }>}
  */
 export const FACES = {
-  unbounded: { name: 'Unbounded', family: 'Lane Unbounded', weight: 800, file: 'lane-unbounded', size: 0.85 },
-  gothic: { name: 'Special Gothic', family: 'Lane Gothic', weight: 400, file: 'lane-gothic', size: 0.9 },
-  archivo: { name: 'Archivo Wide', family: 'Lane Archivo', weight: 850, file: 'lane-archivo', size: 0.88 },
-  sora: { name: 'Sora', family: 'Lane Sora', weight: 800, file: 'lane-sora', size: 1.03 },
-  geist: { name: 'Geist', family: 'Lane Geist', weight: 800, file: 'lane-geist', size: 1.05 },
-  outfit: { name: 'Outfit', family: 'Lane Outfit', weight: 800, file: 'lane-outfit', size: 1.1 },
-  bricolage: { name: 'Bricolage', family: 'Lane Bricolage', weight: 800, file: 'lane-bricolage', size: 1.08 },
-  syne: { name: 'Syne', family: 'Lane Syne', weight: 800, file: 'lane-syne', size: 0.68 },
-  space: { name: 'Space Grotesk', family: 'Lane Space', weight: 700, file: 'lane-space', size: 1.1 },
-  mona: { name: 'Mona Sans', family: 'Lane Black', weight: 900, file: 'lane-black', size: 1 },
+  geist: { name: 'Geist', kind: 'Modern', size: 1.058, thin: 100, thick: 900 },
+  inter: { name: 'Inter', kind: 'Modern', size: 1.118, thin: 100, thick: 900 },
+  google: { name: 'Google Sans', kind: 'Modern', size: 1.045, thin: 100, thick: 900 },
+  mona: { name: 'Mona Sans', kind: 'Modern', size: 1.078, thin: 200, thick: 900 },
+  figtree: { name: 'Figtree', kind: 'Modern', size: 1.098, thin: 300, thick: 900 },
+  onest: { name: 'Onest', kind: 'Modern', size: 1.122, thin: 100, thick: 900 },
+  manrope: { name: 'Manrope', kind: 'Modern', size: 1.121, thin: 200, thick: 800 },
+  jakarta: { name: 'Plus Jakarta', kind: 'Modern', size: 1.115, thin: 200, thick: 800 },
+  instrument: { name: 'Instrument Sans', kind: 'Modern', size: 1.078, thin: 400, thick: 700 },
+  dm: { name: 'DM Sans', kind: 'Modern', size: 1.027, thin: 100, thick: 900 },
+  hanken: { name: 'Hanken Grotesk', kind: 'Modern', size: 1.11, thin: 100, thick: 900 },
+  host: { name: 'Host Grotesk', kind: 'Modern', size: 1.118, thin: 300, thick: 800 },
+  funnel: { name: 'Funnel Display', kind: 'Modern', size: 1.054, thin: 300, thick: 800 },
+  redhat: { name: 'Red Hat', kind: 'Modern', size: 1.076, thin: 300, thick: 900 },
+  urbanist: { name: 'Urbanist', kind: 'Modern', size: 1.107, thin: 100, thick: 900 },
+  outfit: { name: 'Outfit', kind: 'Modern', size: 1.044, thin: 100, thick: 900 },
+  sora: { name: 'Sora', kind: 'Modern', size: 1.056, thin: 100, thick: 800 },
+  lexend: { name: 'Lexend', kind: 'Modern', size: 1.053, thin: 100, thick: 900 },
+  space: { name: 'Space Grotesk', kind: 'Modern', size: 1.049, thin: 300, thick: 700 },
+  bricolage: { name: 'Bricolage', kind: 'Modern', size: 1.069, thin: 200, thick: 800 },
+  unbounded: { name: 'Unbounded', kind: 'Wide', size: 0.921, thin: 200, thick: 900 },
+  monawide: { name: 'Mona Wide', kind: 'Wide', size: 0.968, thin: 200, thick: 900 },
+  archivo: { name: 'Archivo Wide', kind: 'Wide', size: 0.904, thin: 100, thick: 900 },
+  gothic: { name: 'Special Gothic', kind: 'Wide', size: 0.885, thin: 400, thick: 400 },
+  syne: { name: 'Syne', kind: 'Wide', size: 0.631, thin: 400, thick: 800 },
+  shoulders: { name: 'Big Shoulders', kind: 'Narrow', size: 1.309, thin: 100, thick: 900 },
+  anton: { name: 'Anton', kind: 'Narrow', size: 1.489, thin: 400, thick: 400 },
+  snpro: { name: 'SN Pro', kind: 'Round', size: 1.08, thin: 200, thick: 900 },
+  nunito: { name: 'Nunito', kind: 'Round', size: 1.095, thin: 200, thick: 900 },
+  fraunces: { name: 'Fraunces', kind: 'Serif', size: 0.967, thin: 100, thick: 900 },
+  newsreader: { name: 'Newsreader', kind: 'Serif', size: 0.98, thin: 200, thick: 800 },
+  serif4: { name: 'Source Serif', kind: 'Serif', size: 1.046, thin: 200, thick: 900 },
+  editorial: { name: 'Instrument Serif', kind: 'Serif', size: 1.237, thin: 400, thick: 400 },
+  geistmono: { name: 'Geist Mono', kind: 'Code', size: 1.016, thin: 100, thick: 900 },
+  jetbrains: { name: 'JetBrains Mono', kind: 'Code', size: 1.053, thin: 100, thick: 800 },
 };
 /** @param {string} key */
-export const faceOf = (key) => FACES[key] ?? Object.values(FACES)[0];
+export const faceOf = (key) => FACES[key] ?? FACES.geist;
+/** @param {string} key */
+const known = (key) => (key in FACES ? key : 'geist');
+/** The css name of a font. @param {string} key */
+export const familyOf = (key) => `Lane ${known(key).replace(/^./, (c) => c.toUpperCase())}`;
+/** @param {string} key */
+export const fontFile = (key) => `/fonts/lane-${known(key)}.woff2`;
+/** The weight a font has that is closest to the wanted one. @param {string} key @param {number} weight */
+export const weightOf = (key, weight) => Math.min(Math.max(weight, faceOf(key).thin), faceOf(key).thick);
 
 /**
  * Short 32-bit FNV-1a fingerprint of published content, so stale browser-mode drafts
@@ -48,33 +91,60 @@ export const contentHash = (v) => {
   return (h >>> 0).toString(36);
 };
 
+/** A grey between black (0) and white (100), more or less solid. @param {number} light @param {number} [solid] */
+export const ink = (light, solid = 100) => {
+  const v = Math.round(light * 2.55);
+  return `rgb(${v} ${v} ${v}${solid < 100 ? ` / ${solid / 100}` : ''})`;
+};
+/** Font, weight and size of a heading. @param {string} name @param {string} font @param {number} weight @param {number} size @returns {Record<string, string>} */
+export const headVars = (name, font, weight, size) => ({
+  [`--${name}`]: `"${familyOf(font)}"`,
+  [`--${name}-w`]: String(weightOf(font, weight)),
+  [`--${name}-k`]: String(Number(((faceOf(font).size * size) / 100).toFixed(3))),
+});
+
 /**
- * What the page needs before the script runs: sizes, text shadow, the plain glass and the
- * stripes that stand in for the drawing while it loads.
+ * What the page needs before the script runs: fonts, sizes and colours of the text, the boxes,
+ * the plain glass and the stripes that stand in for the drawing while it loads.
  * @param {Look} look
  */
 export const lookVars = (look) => {
-  const num = (/** @type {unknown} */ v, /** @type {number} */ fb) => (typeof v === 'number' && Number.isFinite(v) ? v : fb);
   const pair = 100 / look.rows;
   const big = pair / (1 + look.small / 100);
   const from = 50 - big / 2 - pair * Math.floor((50 - big / 2) / pair);
   const grey = (/** @type {number} */ v) => `rgb(${Math.round(v * 2.55)} ${Math.round(v * 2.55)} ${Math.round(v * 2.57)})`;
   const at = (/** @type {number} */ v) => `${v.toFixed(3)}%`;
   const shade = (/** @type {number} */ v) => `rgb(${v < 0 ? '0 0 0' : '255 255 255'} / ${Math.abs(v) / 100})`;
-  const face = faceOf(look.font);
+  const part = (/** @type {number} */ v) => String(v / 100);
+  const columns = (/** @type {number} */ left, /** @type {string} */ least) => `minmax(${least}, ${left}fr) minmax(0, ${100 - left}fr)`;
   return {
-    '--display': `"${face.family}"`,
-    '--display-w': String(face.weight),
-    '--display-k': String(face.size),
-    // In rem, so the box grows with its text on large screens.
-    '--card-w': `${look.cardWidth / 16}rem`,
-    '--fill': String(look.fill / 100),
-    '--pane-gap': `${num(look.boxGap, 16)}px`,
-    '--box-pad': `${num(look.cardPad, 36)}px`,
+    ...headVars('display', look.headFont, look.headWeight, look.headSize),
+    '--display-space': `${look.headSpace / 100}em`,
+    '--head-ink': ink(look.headLight, look.headSolid),
+    '--letters': `"${familyOf(look.textFont)}"`,
+    '--letters-w': String(look.textWeight),
+    '--text': part(look.text),
+    '--leading': part(look.textLines),
+    '--ink': ink(look.textLight, look.textSolid),
+    '--note-k': part(look.noteSize),
+    '--ink-2': ink(look.noteLight, look.noteSolid),
+    '--line': `rgb(255 255 255 / ${look.lineSolid / 100})`,
+    '--halo-k': part(look.halo),
+    '--outline': `${look.outline}px`,
+    ...headVars('menu', look.menuFont, look.menuWeight, 100),
+    // Boxes, as a part of the screen. A height of 0 is as high as the text.
+    '--hero-w': part(look.heroWidth),
+    '--hero-h': part(look.heroHeight),
+    '--box-w': part(look.boxWidth),
+    '--box-h': part(look.boxHeight),
+    '--phone-w': part(look.phoneWidth),
+    '--phone-h': part(look.phoneHeight),
+    '--split-text': columns(look.splitText, '0'),
+    '--split-list': columns(look.splitList, '280px'),
+    '--pane-gap': `${look.boxGap}px`,
+    '--box-pad': `${look.cardPad}px`,
     '--round': `${look.radius}px`,
-    '--text': String(look.text / 100),
-    '--halo-k': String(look.halo / 100),
-    '--outline': num(look.outline, 0) > 0 ? `${num(look.outline, 0)}px` : '0px',
+    '--bar-k': part(look.barSize),
     // The same glass, as far as the browser can draw it by itself: while it loads, and without WebGL.
     '--glass': shade(look.tint),
     '--glass-blur': `${look.blur}px`,
@@ -84,8 +154,10 @@ export const lookVars = (look) => {
   };
 };
 
-/** The same as a rule for the first paint. It outranks the values in the stylesheet. @param {Look} look */
-export const lookCss = (look) =>
-  `html:root{${Object.entries(lookVars(look))
+/** Variables as a rule for the first paint. It outranks the values in the stylesheet. @param {Record<string, string>} vars */
+export const rootCss = (vars) =>
+  `html:root{${Object.entries(vars)
     .map(([k, v]) => `${k}:${v}`)
     .join(';')}}`;
+/** @param {Look} look */
+export const lookCss = (look) => rootCss(lookVars(look));

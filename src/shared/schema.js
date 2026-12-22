@@ -1,6 +1,6 @@
 // One description of the content. The admin panel builds its form from it and the
 // server checks every save against it, so the two can never disagree.
-import { SETTINGS } from './settings.js';
+import { SETTINGS, upgradeLook } from './settings.js';
 
 /**
  * @typedef {{
@@ -43,7 +43,7 @@ export const GROUPS = [
       { key: 'intro', label: 'What you do, in one sentence', type: 'long', max: 160 },
       { key: 'skills', label: 'Main skills', type: 'tags', hint: 'Shown in the first box. Separate with commas.' },
       { key: 'status', label: 'Availability', type: 'text', max: 90 },
-      { key: 'resume', label: 'Résumé', type: 'file', hint: 'PDF, listed under Contact.' },
+      { key: 'resume', label: 'Your own résumé file', type: 'file', hint: 'PDF. The site makes one from your data by itself. This one is only used if you choose it in the Playground under PDF.' },
     ],
   },
   {
@@ -109,7 +109,8 @@ export const GROUPS = [
         { key: 'name', label: 'Product', type: 'text', max: 60, required: true, half: true },
         { key: 'company', label: 'Company', type: 'text', max: 100, half: true, hint: 'Shown in the companies row.' },
         { key: 'role', label: 'Role', type: 'text', max: 80, half: true },
-        { key: 'place', label: 'Location', type: 'text', max: 60, half: true },
+        { key: 'type', label: 'Kind of job', type: 'text', max: 40, half: true, placeholder: 'Full-time, freelance, project…' },
+        { key: 'place', label: 'Location', type: 'text', max: 60 },
         { key: 'start', label: 'From', type: 'month', half: true },
         { key: 'end', label: 'Until', type: 'month', half: true, hint: 'Leave empty if you still work there.' },
         { key: 'summary', label: 'Summary', type: 'long', max: 900 },
@@ -137,7 +138,7 @@ export const GROUPS = [
         { key: 'repo', label: 'GitHub repository', type: 'text', max: 120, half: true, placeholder: 'owner/name', hint: 'Used to update the stars.' },
         { key: 'stars', label: 'Stars', type: 'count', half: true },
         { key: 'summary', label: 'Summary', type: 'long', max: 600 },
-        { key: 'points', label: 'Highlights', type: 'lines', hint: 'One per line.' },
+        { key: 'points', label: 'Highlights', type: 'lines', hint: 'One per line. The PDF only shows those of the first project.' },
         { key: 'stack', label: 'Stack', type: 'tags', hint: 'Separate with commas.' },
         { key: 'links', label: 'More links', type: 'list', noun: 'link', title: 'label', fields: link },
       ],
@@ -272,14 +273,14 @@ const cleanObject = (fields, v, at) => {
 };
 
 /** A look by itself, with every value inside its range. @param {any} look */
-export const cleanLook = (look) => cleanObject(SETTINGS, look, 'look');
+export const cleanLook = (look) => cleanObject(SETTINGS, upgradeLook(look), 'look');
 
 /** The whole content, with unknown keys dropped. Throws ContentError. @param {any} input */
 export function cleanContent(input) {
   const src = input && typeof input === 'object' ? input : {};
   /** @type {Record<string, any>} */
   const out = { version: 1 };
-  for (const g of GROUPS) out[g.key] = g.list ? cleanField(g.list, src[g.key], g.key) : cleanObject(g.fields ?? [], src[g.key], g.key);
+  for (const g of GROUPS) out[g.key] = g.key === 'look' ? cleanLook(src.look) : g.list ? cleanField(g.list, src[g.key], g.key) : cleanObject(g.fields ?? [], src[g.key], g.key);
   return out;
 }
 

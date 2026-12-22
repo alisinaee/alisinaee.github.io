@@ -1,17 +1,31 @@
 import { createHash } from 'node:crypto';
 import { lookCss } from '../src/shared/look.js';
+import { PAPER, paperHead, renderPaper } from '../src/shared/paper.js';
 import { json, renderApp, renderHead, sceneOf } from '../src/shared/render.js';
 
-/** Puts the content into the built page: head, readable HTML and the data for the script. */
-export const fillPage = (template, content, origin, path = '/') =>
-  template
-    .replace('<!--head-->', () => renderHead(content, origin))
-    .replace('<!--app-->', () => renderApp(content, sceneOf(path)))
-    .replace('<!--content-->', () => `<script id="content" type="application/json">${json(content)}</script>`);
+/** Pages besides the site itself, by their address: the one to read, and the one that the PDF is made of. */
+export const PAPERS = { '/simple': 'simple', '/print': 'print' };
 
-/** What a page may load. @param {{ look?: object, connect?: string }} [o] the look for the one style element in a page, and another address it may talk to */
-export const policy = ({ look, connect = '' } = {}) => {
-  const style = look ? ` 'sha256-${createHash('sha256').update(lookCss(look)).digest('base64')}'` : '';
+/** Puts the content into a built page: head, readable HTML and the data for the script. `css` is what its style element has inside. */
+const fill = (template, content, head, app, css) => ({
+  html: template
+    .replace('<!--head-->', () => head)
+    .replace('<!--app-->', () => app)
+    .replace('<!--content-->', () => `<script id="content" type="application/json">${json(content)}</script>`),
+  css,
+});
+/** The site at one of its addresses. */
+export const fillPage = (template, content, origin, path = '/') => fill(template, content, renderHead(content, origin), renderApp(content, sceneOf(path)), lookCss(content.look));
+/** @param {string} template @param {'simple'|'print'} kind */
+export const fillPaper = (template, kind, content, origin) => {
+  // The colours that a visitor chose are there from the first moment on, so the script goes first.
+  const page = template.replace(/ data-(?:paper|top)="\w+"/, () => ` ${PAPER[kind].mark(content)}`).replace('<script type="module"', '<script type="module" blocking="render"');
+  return fill(page, content, paperHead(kind, content, origin), renderPaper(content, { paper: kind === 'print', home: content.site.url || origin }), PAPER[kind].css(content));
+};
+
+/** What a page may load. @param {{ css?: string, connect?: string }} [o] the rules in the one style element of a page, and another address it may talk to */
+export const policy = ({ css, connect = '' } = {}) => {
+  const style = css ? ` 'sha256-${createHash('sha256').update(css).digest('base64')}'` : '';
   return `default-src 'none'; script-src 'self'; style-src 'self'${style}; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'${connect && ` ${connect}`}; frame-src 'self'; base-uri 'none'; form-action 'self'`;
 };
 

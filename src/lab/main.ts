@@ -28,7 +28,7 @@ const play = playground({
   },
   ready: () => {
     play.paint();
-    if (play.place() !== '/') play.post({ type: 'go', place: play.place() });
+    play.post({ type: 'go', place: play.place() });
   },
   kept: async () => start.kept,
   keep: async (one) => (await call('POST', '/lab/kept', { look: one })).kept,
@@ -40,4 +40,4 @@ const play = playground({
 });
 
 document.getElementById('lab')!.replaceChildren(play.panel, play.stage);
-play.frame.src = '/?preview';
+play.visit(play.place());
