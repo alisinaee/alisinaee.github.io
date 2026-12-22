@@ -543,7 +543,7 @@ describe('the export', () => {
     }
     assert.match(await read('404.html'), /Sam Sample/);
     assert.deepEqual(await readFile(join(dir, 'out', 'media', 'photo.png')), PNG);
-    for (const name of ['admin.html', 'admin/index.html', 'assets/admin-abc.js']) await missing(name);
+    for (const name of ['admin.html', 'admin/index.html', 'assets/admin-abc.js', 'content.json']) await missing(name);
   });
 
   test('for GitHub the admin panel is part of it, and it knows where to save', async () => {
@@ -552,6 +552,7 @@ describe('the export', () => {
     assert.match(admin, /<meta name="github" content="sam\/sam\.github\.io main" \/>/);
     assert.match(admin, /noindex/);
     await read('assets/admin-abc.js');
+    assert.deepEqual(JSON.parse(await read('content.json')), sample);
     const page = await read('about/index.html');
     assert.match(page, /<link rel="canonical" href="https:\/\/sam\.github\.io\/">/);
     assert.match(page, /<meta property="og:image" content="https:\/\/sam\.github\.io\/media\/photo\.png">/);

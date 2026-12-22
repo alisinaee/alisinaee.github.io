@@ -28,6 +28,8 @@ let tag = '';
 let saved = '';
 let savedLook: Look;
 let place = '/';
+let githubConnected = false;
+let hasLocalChanges = false;
 const dirty = () => draft !== undefined && JSON.stringify(draft) !== saved;
 /** Remembers what the site uses now. */
 const isSaved = (content: any) => {
@@ -50,9 +52,9 @@ const steps = () =>
     h('li', {}, 'Press “Generate token”, copy the token and paste it here.'),
   );
 
-function gate(o: { title: string; text?: string; more?: Node; fields: [string, string, string][]; stay?: boolean; action: string; run: (v: Record<string, string>) => Promise<void> }) {
+function gate(o: { title: string; text?: string; more?: Node; fields: [string, string, string, string?][]; stay?: boolean; action: string; run: (v: Record<string, string>) => Promise<void> }) {
   const error = h('p', { className: 'error', role: 'alert' });
-  const inputs = o.fields.map(([name, label, auto]) => ({ name, label, el: h('input', { type: 'password', id: `g-${name}`, name, autocomplete: auto, required: true }) }));
+  const inputs = o.fields.map(([name, label, auto, type]) => ({ name, label, el: h('input', { type: type ?? 'password', id: `g-${name}`, name, autocomplete: auto, required: true }) }));
   const stay = o.stay ? h('input', { type: 'checkbox' }) : null;
   const button = h('button', { type: 'submit', className: 'button is-main' }, o.action);
   const form = h(
@@ -85,18 +87,33 @@ function gate(o: { title: string; text?: string; more?: Node; fields: [string, s
 }
 
 const signIn = () =>
-  gate({
-    title: 'Sign in',
-    text: repo ? 'This panel saves to your repository on GitHub. For that it needs a token: a key for this one repository.' : undefined,
-    more: repo ? steps() : undefined,
-    fields: [['password', secret, 'current-password']],
-    stay: Boolean(repo),
-    action: 'Sign in',
-    run: async ({ password, stay }) => {
-      await api('POST', '/api/login', { password, stay: stay !== '' });
-      await open();
-    },
-  });
+  gate(
+    repo
+      ? {
+          title: 'Sign in',
+          text: 'Sign in to edit your site and playground.',
+          fields: [
+            ['username', 'Username', 'username', 'text'],
+            ['password', 'Password', 'current-password', 'password'],
+          ],
+          stay: true,
+          action: 'Sign in',
+          run: async ({ username, password, stay }) => {
+            const out = await api('POST', '/api/login', { username, password, stay: stay !== '' });
+            githubConnected = Boolean(out.github);
+            await open();
+          },
+        }
+      : {
+          title: 'Sign in',
+          fields: [['password', secret, 'current-password']],
+          action: 'Sign in',
+          run: async ({ password }) => {
+            await api('POST', '/api/login', { password });
+            await open();
+          },
+        },
+  );
 
 function setup() {
   const code = new URLSearchParams(location.hash.slice(1)).get('setup');
@@ -275,8 +292,14 @@ async function store() {
     play.paint();
     main.querySelectorAll('.field > .error').forEach((e) => e.remove());
     touched();
-    if (repo) publish('Saved. Your site updates in about a minute');
-    else if (!more) state.textContent = 'Saved. Your site is up to date';
+    if (repo && githubConnected) {
+      hasLocalChanges = false;
+      publish('Saved. Your site updates in about a minute');
+    } else if (repo) {
+      hasLocalChanges = true;
+      progress = 'Saved in this browser';
+      if (!more) mark();
+    } else if (!more) state.textContent = 'Saved. Your site is up to date';
   } catch (err) {
     const e = err as ApiError;
     touched();
@@ -330,7 +353,8 @@ function signInAgain(action: string): Promise<void> {
           onsubmit: async (e: SubmitEvent) => {
             e.preventDefault();
             try {
-              await api('POST', '/api/login', { password: pass.value });
+              if (repo && githubConnected) await api('POST', '/api/github-token', { token: pass.value });
+              else await api('POST', '/api/login', { password: pass.value });
               done();
               dialog.close();
             } catch (err) {
@@ -484,11 +508,78 @@ function account(): Node[] {
     }
     file.value = '';
   });
+  const githubAccount = (): Node[] => {
+    if (!repo) return [];
+    if (githubConnected) {
+      return [
+        h('h3', {}, 'Publish to GitHub'),
+        h('p', { className: 'intro' }, `Connected to ${repo}. Every Save commits to GitHub and updates the live site.`),
+        h(
+          'div',
+          { className: 'row' },
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'button',
+              onclick: async () => {
+                await api('DELETE', '/api/github-token');
+                githubConnected = false;
+                progress = '';
+                show('account');
+                notice('Disconnected from GitHub. Saves now stay in this browser.');
+              },
+            },
+            'Disconnect GitHub',
+          ),
+        ),
+      ];
+    }
+    const tokenInput = h('input', { type: 'password', id: 'gh-token', autocomplete: 'off', required: true });
+    const stayBox = h('input', { type: 'checkbox' });
+    const tokenError = h('p', { className: 'error', role: 'alert' });
+    const connectBtn = h('button', { type: 'submit', className: 'button' }, 'Connect GitHub');
+    const connectForm = h(
+      'form',
+      {
+        className: 'fields',
+        onsubmit: async (e: SubmitEvent) => {
+          e.preventDefault();
+          tokenError.textContent = '';
+          connectBtn.disabled = true;
+          try {
+            await api('POST', '/api/github-token', { token: tokenInput.value, stay: stayBox.checked });
+            githubConnected = true;
+            hasLocalChanges = false;
+            const remote = await api('GET', '/api/content');
+            tag = remote.tag;
+            isSaved(remote.content);
+            await api('DELETE', '/api/local');
+            progress = '';
+            show('account');
+            notice('Connected to GitHub. Click Save to publish any changes.');
+          } catch (err) {
+            tokenError.textContent = (err as Error).message;
+            connectBtn.disabled = false;
+          }
+        },
+      },
+      h('div', { className: 'field' }, h('label', { htmlFor: 'gh-token' }, 'GitHub token'), tokenInput),
+      h('div', { className: 'field' }, h('label', { className: 'check' }, stayBox, 'Stay connected on this device')),
+      h('div', { className: 'field' }, tokenError, connectBtn),
+    );
+    return [
+      h('h3', {}, 'Publish to GitHub'),
+      h('p', { className: 'intro' }, 'Right now, saves stay only in this browser. Connect a GitHub token if you want Save to publish changes live to GitHub.'),
+      steps(),
+      connectForm,
+    ];
+  };
   return [
     h('h2', {}, 'Account'),
-    ...(repo ? [] : [h('h3', {}, 'Password'), form]),
+    ...(repo ? githubAccount() : [h('h3', {}, 'Password'), form]),
     h('h3', {}, 'Backup'),
-    h('p', { className: 'intro' }, `${repo ? 'GitHub keeps every version' : 'The server keeps your last 20 versions'}. You can also keep a copy yourself.`),
+    h('p', { className: 'intro' }, `${repo ? (githubConnected ? 'GitHub keeps every version' : 'Saves stay in this browser until you connect GitHub') : 'The server keeps your last 20 versions'}. You can also keep a copy yourself.`),
     h(
       'div',
       { className: 'row' },
@@ -507,10 +598,33 @@ function account(): Node[] {
       ),
       h('button', { type: 'button', className: 'button', onclick: () => file.click() }, 'Load a copy'),
       file,
+      repo && !githubConnected && hasLocalChanges
+        ? h(
+            'button',
+            {
+              type: 'button',
+              className: 'button',
+              onclick: async () => {
+                await api('DELETE', '/api/local');
+                for (const k of Object.keys(fresh)) delete fresh[k];
+                const out = await api('GET', '/api/content');
+                draft = out.content;
+                tag = out.tag;
+                hasLocalChanges = false;
+                progress = '';
+                isSaved(draft);
+                play.paint();
+                show('account');
+                notice('Reset to the published site.');
+              },
+            },
+            'Reset browser changes',
+          )
+        : null,
       repo ? h('a', { className: 'button', href: `https://github.com/${repo}/commits/${branch}/data/content.json`, target: '_blank', rel: 'noopener' }, 'All versions') : null,
     ),
     h('h3', {}, 'This device'),
-    ...(repo ? [h('p', { className: 'intro' }, 'Signing out forgets the token here. To switch it off everywhere, ', outside('https://github.com/settings/personal-access-tokens', 'delete it on GitHub'), '.')] : []),
+    ...(repo ? [h('p', { className: 'intro' }, 'Signing out forgets your session and any saved token on this device. To switch a GitHub token off everywhere, ', outside('https://github.com/settings/personal-access-tokens', 'delete it on GitHub'), '.')] : []),
     h('div', { className: repo ? 'row' : '' }, h('button', { type: 'button', className: 'button', onclick: async () => (await api('POST', '/api/logout', {}), (draft = undefined), location.reload()) }, 'Sign out')),
   ];
 }
@@ -521,7 +635,19 @@ async function open() {
   const out = await api('GET', '/api/content');
   draft = out.content;
   tag = out.tag;
+  hasLocalChanges = Boolean(out.local);
+  if (repo && !githubConnected) {
+    try {
+      const savedMedia = JSON.parse(localStorage.getItem('demo-media') ?? '{}');
+      for (const [url, dataUrl] of Object.entries<string>(savedMedia)) {
+        if (typeof dataUrl === 'string' && dataUrl.startsWith('data:')) fresh[url] ??= dataUrl;
+      }
+    } catch {
+      // Ignore unreadable local media cache.
+    }
+  }
   isSaved(draft);
+  progress = repo && !githubConnected && hasLocalChanges ? 'Saved in this browser' : '';
   play = playground({
     saved: () => savedLook,
     look: () => draft.look,
@@ -544,7 +670,7 @@ async function open() {
   previewing(false);
   play.frame.src = '/?preview';
   show(location.hash.slice(1) || GROUPS[0].key);
-  if (repo && (await online()) !== tag) publish('Your site is being updated');
+  if (repo && githubConnected && (await online()) !== tag) publish('Your site is being updated');
 }
 
 window.addEventListener('hashchange', () => draft && show(location.hash.slice(1)));
@@ -557,7 +683,8 @@ window.addEventListener('keydown', (e) => {
 });
 
 async function start() {
-  const { signedIn, needsSetup } = await api<{ signedIn: boolean; needsSetup: boolean }>('GET', '/api/session');
+  const { signedIn, needsSetup, github = false } = await api<{ signedIn: boolean; needsSetup: boolean; github?: boolean }>('GET', '/api/session');
+  githubConnected = Boolean(github);
   if (needsSetup) setup();
   else if (signedIn) await open();
   else signIn();

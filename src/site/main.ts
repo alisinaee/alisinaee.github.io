@@ -16,13 +16,33 @@ const app = document.getElementById('app')!;
 const $ = <T extends Element = HTMLElement>(sel: string, from: ParentNode = document) => from.querySelector<T>(sel)!;
 const $$ = <T extends Element = HTMLElement>(sel: string, from: ParentNode = document) => [...from.querySelectorAll<T>(sel)];
 
+const preview = new URLSearchParams(location.search).has('preview') && window.parent !== window;
 let content = JSON.parse(document.getElementById('content')!.textContent!);
-if (!app.firstElementChild) app.innerHTML = renderApp(content);
+let usedLocal = false;
+if (!preview) {
+  try {
+    const raw = localStorage.getItem('demo-content');
+    const local = raw ? JSON.parse(raw) : null;
+    if (local && typeof local === 'object' && local.profile && local.look) {
+      content = local;
+      usedLocal = true;
+      for (const [k, v] of Object.entries(lookVars(content.look))) root.style.setProperty(k, v);
+      let html = renderApp(content);
+      const savedMedia = JSON.parse(localStorage.getItem('demo-media') ?? '{}');
+      for (const [url, copy] of Object.entries<string>(savedMedia)) {
+        if (typeof copy === 'string' && copy.startsWith('data:')) html = html.replaceAll(`"${url}"`, `"${copy}"`);
+      }
+      app.innerHTML = html;
+    }
+  } catch {
+    // Ignore unreadable browser-mode draft and show published content.
+  }
+}
+if (!usedLocal && !app.firstElementChild) app.innerHTML = renderApp(content);
 
 const isSection = (id: SceneId): id is SectionId => (SECTIONS as readonly string[]).includes(id);
 const wide = matchMedia('(min-width: 820px)');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const preview = new URLSearchParams(location.search).has('preview') && window.parent !== window;
 
 // ------------------------------------------------------------------ parts
 
@@ -506,7 +526,7 @@ window.addEventListener('message', (e) => {
   scenes = buildScenes(content);
   let html = renderApp(content);
   // Files that were just chosen may not be online yet, so the panel lends its own copy.
-  for (const [url, copy] of Object.entries<string>(files ?? {})) if (copy.startsWith('blob:')) html = html.replaceAll(`"${url}"`, `"${copy}"`);
+  for (const [url, copy] of Object.entries<string>(files ?? {})) if (copy.startsWith('blob:') || copy.startsWith('data:')) html = html.replaceAll(`"${url}"`, `"${copy}"`);
   app.innerHTML = html;
   bind();
   layout();

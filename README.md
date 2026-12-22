@@ -70,7 +70,7 @@ This repository includes `.github/workflows/deploy.yml`, so both the site and th
 2. In GitHub, open **Settings → Pages** and set the source to **GitHub Actions**.
 3. Push to `main`. The workflow runs the tests, builds the site, exports it (including `/admin`) and deploys it automatically.
 
-To edit the site online, open `/admin` and sign in with a fine-grained GitHub personal access token for that one repository with **Contents: Read and write**. The sign-in page has a prepared link. Each **Save** makes one commit to `main` and updates the live site in about a minute. Kept looks are saved to `data/looks.json` with `[skip ci]`, so they do not trigger a rebuild.
+To edit the site online, open `/admin` and sign in with your username and password. In browser mode, changes save in your browser so you can edit and preview everything right away. To publish changes live to everyone, open **Account** in the panel and connect a fine-grained GitHub personal access token for that one repository with **Contents: Read and write** (there is a prepared link there). Each **Save** then makes one commit to `main` and updates the live site in about a minute. Kept looks are saved to `data/looks.json` with `[skip ci]`, so they do not trigger a rebuild.
 
 **As plain files**, for other static hosts:
 

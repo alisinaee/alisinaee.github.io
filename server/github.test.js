@@ -23,30 +23,74 @@ describe('the admin panel on GitHub', () => {
     globalThis.sessionStorage = storage();
     globalThis.localStorage = storage();
     api = repository(REPO, 'main');
-    await api('POST', '/api/login', { password: ' may-write\n', stay: false });
+    await api('POST', '/api/github-token', { token: ' may-write\n', stay: false });
     git.log.length = 0;
   });
   afterEach(() => (globalThis.fetch = real));
 
-  test('only a token that may write opens it', async () => {
+  test('username and password opens browser mode without calling GitHub', async () => {
+    globalThis.sessionStorage = storage();
+    globalThis.localStorage = storage();
+    const calls = [];
+    globalThis.fetch = async (url) => {
+      calls.push(String(url));
+      if (String(url) === '/content.json') return new Response(text(sample), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+    const panel = repository(REPO, 'main');
+    assert.deepEqual(await panel('GET', '/api/session'), { signedIn: false, needsSetup: false, github: false });
+    await assert.rejects(panel('POST', '/api/login', { username: 'admin', password: 'wrong' }), refused(401, /Wrong username/));
+    await assert.rejects(panel('POST', '/api/login', { username: 'other', password: 'Aa@123456' }), refused(401, /Wrong username/));
+    assert.deepEqual(await panel('POST', '/api/login', { username: 'admin', password: 'Aa@123456', stay: false }), { ok: true, github: false });
+    assert.deepEqual([sessionStorage.all.size, localStorage.all.size], [1, 0]);
+    assert.deepEqual(await panel('GET', '/api/session'), { signedIn: true, needsSetup: false, github: false });
+
+    const loaded = await panel('GET', '/api/content');
+    assert.deepEqual(loaded.content, sample);
+    assert.equal(loaded.local, false);
+    assert.deepEqual(calls, ['/content.json']);
+
+    loaded.content.profile.role = 'Edited locally';
+    const saved = await panel('PUT', '/api/content', { content: loaded.content, tag: loaded.tag });
+    assert.equal(saved.local, true);
+    assert.equal(saved.tag, 'local');
+    assert.equal((await panel('GET', '/api/content')).content.profile.role, 'Edited locally');
+
+    const kept = await panel('POST', '/api/looks', { look: { ...DEFAULT_LOOK, bulge: 4 } });
+    assert.equal(kept.kept.length, 1);
+    assert.equal((await panel('DELETE', '/api/looks?name=Mine%201')).kept.length, 0);
+
+    await panel('DELETE', '/api/local', {});
+    assert.equal((await panel('GET', '/api/content')).local, false);
+
+    await panel('POST', '/api/login', { username: 'admin', password: 'Aa@123456', stay: true });
+    assert.deepEqual([sessionStorage.all.size, localStorage.all.size], [0, 1]);
+    await panel('POST', '/api/logout', {});
+    assert.deepEqual([sessionStorage.all.size, localStorage.all.size], [0, 0]);
+  });
+
+  test('only a token that may write connects GitHub, and disconnecting returns to browser mode', async () => {
     const fresh = repository(REPO, 'main');
-    await assert.rejects(fresh('POST', '/api/login', { password: 'wrong' }), refused(401, /does not accept/));
-    await assert.rejects(fresh('POST', '/api/login', { password: 'may-read' }), refused(403, /Read and write/));
+    await assert.rejects(fresh('POST', '/api/github-token', { token: 'wrong' }), refused(401, /does not accept/));
+    await assert.rejects(fresh('POST', '/api/github-token', { token: 'may-read' }), refused(403, /Read and write/));
     assert.equal(sessionStorage.getItem('github-token'), 'may-write');
     assert.equal(git.history().length, 1);
+    assert.deepEqual(await api('DELETE', '/api/github-token'), { ok: true, github: false });
+    assert.equal(sessionStorage.getItem('github-token'), null);
+    assert.deepEqual(await api('GET', '/api/session'), { signedIn: true, needsSetup: false, github: false });
   });
 
   test('the token stays on this device only when asked, and signing out forgets it', async () => {
     assert.deepEqual([sessionStorage.all.size, localStorage.all.size], [1, 0]);
-    assert.deepEqual(await api('GET', '/api/session'), { signedIn: true, needsSetup: false });
-    await api('POST', '/api/login', { password: 'may-write', stay: true });
+    assert.deepEqual(await api('GET', '/api/session'), { signedIn: true, needsSetup: false, github: true });
+    await api('POST', '/api/github-token', { token: 'may-write', stay: true });
     assert.deepEqual([sessionStorage.all.size, localStorage.all.size], [0, 1]);
-    // Signing in again after the token ran out keeps that choice.
-    await api('POST', '/api/login', { password: 'may-write' });
+    // Connecting again after the token ran out keeps that choice.
+    await api('POST', '/api/github-token', { token: 'may-write' });
     assert.deepEqual([sessionStorage.all.size, localStorage.all.size], [0, 1]);
     await api('POST', '/api/logout', {});
     assert.deepEqual([sessionStorage.all.size, localStorage.all.size], [0, 0]);
-    assert.equal((await api('GET', '/api/session')).signedIn, false);
+    assert.deepEqual(await api('GET', '/api/session'), { signedIn: false, needsSetup: false, github: false });
   });
 
   test('a save is one commit with the content and the new files', async () => {

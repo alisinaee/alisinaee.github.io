@@ -37,7 +37,7 @@ export async function exportSite({ store = new Store(), dist = join(rootDir, 'di
     put('404.html', page('/')),
     // The name git gives to this content. The admin panel looks here to see when a save is online.
     put('version.txt', createHash('sha1').update(`blob ${source.length}\0`).update(source).digest('hex')),
-    ...(repo ? [put('admin/index.html', guard(admin, policy({ connect: 'https://api.github.com' }), `\n    <meta name="github" content="${esc(`${repo} ${branch}`)}" />`))] : []),
+    ...(repo ? [put('admin/index.html', guard(admin, policy({ connect: 'https://api.github.com' }), `\n    <meta name="github" content="${esc(`${repo} ${branch}`)}" />`)), put('content.json', source)] : []),
   ]);
   return { pages: paths.length, linked: Boolean(content.site.url || origin) };
 }

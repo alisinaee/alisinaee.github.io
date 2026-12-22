@@ -8,13 +8,33 @@ import { ApiError, type Api } from './api.ts';
 // everything in the repository that the site is built from. A save is one commit, and after
 // every commit GitHub builds the site again and puts it online.
 
+const SESSION_KEY = 'admin-session';
 const KEY = 'github-token';
+const DEMO_CONTENT = 'demo-content';
+const DEMO_LOOKS = 'demo-looks';
+const DEMO_MEDIA = 'demo-media';
+const EXPECTED_HASH = '36c8ee0270a91d0d2dea3893c9ec3c1e538ea85675974e5af520294f369d77e1';
 const CONTENT = 'data/content.json';
 const LOOKS = 'data/looks.json';
 
 type Files = [path: string, file: Blob][];
 
 const asFile = (data: unknown) => new Blob([`${JSON.stringify(data, null, 2)}\n`]);
+
+async function sha256Hex(text: string): Promise<string> {
+  const bytes = new TextEncoder().encode(text);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function readJsonStorage<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
 
 async function base64(file: Blob) {
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -28,6 +48,7 @@ async function base64(file: Blob) {
 export function repository(repo: string, branch: string): Api {
   const at = `/repos/${repo}`;
   let token = sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY) ?? '';
+  let signedIn = sessionStorage.getItem(SESSION_KEY) !== null || localStorage.getItem(SESSION_KEY) !== null || token !== '';
   /** Files that were chosen but not saved yet, by their address on the site. */
   const waiting = new Map<string, Blob>();
 
@@ -105,31 +126,93 @@ export function repository(repo: string, branch: string): Api {
     return { kept };
   }
 
-  function forget() {
+  function forgetToken() {
     token = '';
     sessionStorage.removeItem(KEY);
     localStorage.removeItem(KEY);
   }
 
+  function forgetAll() {
+    forgetToken();
+    signedIn = false;
+    sessionStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(SESSION_KEY);
+  }
+
+  function clearLocal() {
+    localStorage.removeItem(DEMO_CONTENT);
+    localStorage.removeItem(DEMO_LOOKS);
+    localStorage.removeItem(DEMO_MEDIA);
+  }
+
+  async function readPublishedContent() {
+    const res = await fetch('/content.json', { cache: 'no-store' }).catch(() => {
+      throw new ApiError('Could not load the published content. Check your connection and try again.', 0);
+    });
+    if (!res.ok) throw new ApiError(`Could not load the published content (${res.status}).`, res.status);
+    return res.json().catch(() => {
+      throw new ApiError('The published content could not be read.', 500);
+    });
+  }
+
+  const localLooks = () => readKept(readJsonStorage<unknown>(DEMO_LOOKS) ?? []);
+  const saveLocalLooks = (kept: Awaited<ReturnType<typeof looks>>) => {
+    try {
+      localStorage.setItem(DEMO_LOOKS, JSON.stringify(kept));
+    } catch {
+      throw new ApiError('Browser storage is full. Remove a kept look or connect GitHub.', 413);
+    }
+    return { kept };
+  };
+
   const routes: Record<string, (data: any, query: URLSearchParams) => Promise<unknown>> = {
-    'GET /api/session': async () => ({ signedIn: token !== '', needsSetup: false }),
-    'POST /api/login': async ({ password, stay = localStorage.getItem(KEY) !== null }) => {
-      const key = String(password).trim();
+    'GET /api/session': async () => ({ signedIn, needsSetup: false, github: token !== '' }),
+    'POST /api/login': async ({ username, password, stay = false }) => {
+      const hash = await sha256Hex(`${String(username ?? '').trim()}:${String(password ?? '')}`);
+      if (hash !== EXPECTED_HASH) throw new ApiError('Wrong username or password.', 401);
+      sessionStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(SESSION_KEY);
+      signedIn = true;
+      (stay ? localStorage : sessionStorage).setItem(SESSION_KEY, '1');
+      return { ok: true, github: token !== '' };
+    },
+    'POST /api/github-token': async ({ token: rawToken, stay = localStorage.getItem(KEY) !== null }) => {
+      const key = String(rawToken ?? '').trim();
       // An empty file that belongs to nothing: the only way to find out if a token may write.
       await ask('POST', `${at}/git/blobs`, { content: '', encoding: 'utf-8' }, key);
-      forget();
+      forgetToken();
       token = key;
+      signedIn = true;
       (stay ? localStorage : sessionStorage).setItem(KEY, key);
-      return { ok: true };
+      return { ok: true, github: true };
     },
-    'POST /api/logout': async () => (forget(), { ok: true }),
+    'DELETE /api/github-token': async () => {
+      forgetToken();
+      return { ok: true, github: false };
+    },
+    'POST /api/logout': async () => (forgetAll(), { ok: true }),
+    'DELETE /api/local': async () => (clearLocal(), { ok: true }),
 
     'GET /api/content': async () => {
-      const { data, sha } = await read(CONTENT);
-      return { content: cleanContent(data), tag: sha };
+      if (token !== '') {
+        const { data, sha } = await read(CONTENT);
+        return { content: cleanContent(data), tag: sha };
+      }
+      const local = readJsonStorage<unknown>(DEMO_CONTENT);
+      if (local) return { content: cleanContent(local), tag: 'local', local: true };
+      const data = await readPublishedContent();
+      return { content: cleanContent(data), tag: 'published', local: false };
     },
     'PUT /api/content': async ({ content, tag }) => {
       const clean = cleanContent(content);
+      if (token === '') {
+        try {
+          localStorage.setItem(DEMO_CONTENT, JSON.stringify(clean));
+        } catch {
+          throw new ApiError('Browser storage is full. Try smaller images or connect GitHub.', 413);
+        }
+        return { content: clean, tag: 'local', local: true };
+      }
       const words = JSON.stringify(clean);
       const used = [...waiting].filter(([url]) => words.includes(`"${url}"`));
       const names = await commit(async (head) => {
@@ -139,20 +222,35 @@ export function repository(repo: string, branch: string): Api {
         return { message: `Update ${parts.join(', ') || 'the content'}`, files: [[CONTENT, asFile(clean)], ...used.map(([url, file]): Files[number] => [`data${url}`, file])] };
       });
       for (const [url] of used) waiting.delete(url);
+      localStorage.removeItem(DEMO_CONTENT);
+      localStorage.removeItem(DEMO_MEDIA);
       return { content: clean, tag: names.get(CONTENT) };
     },
     'POST /api/check': async (data) => ({ content: cleanContent(data) }),
     'POST /api/media': async (file: Blob, query) => {
       const url = `/media/${await mediaName(new Uint8Array(await file.arrayBuffer()), query.get('name') ?? '')}`;
       waiting.set(url, file);
+      if (token === '' && file.size <= 512 * 1024) {
+        try {
+          const savedMedia = readJsonStorage<Record<string, string>>(DEMO_MEDIA) ?? {};
+          savedMedia[url] = `data:${file.type || 'application/octet-stream'};base64,${await base64(file)}`;
+          localStorage.setItem(DEMO_MEDIA, JSON.stringify(savedMedia));
+        } catch {
+          // Best-effort persistence in browser mode; in-memory preview still works.
+        }
+      }
       return { url };
     },
 
-    'GET /api/looks': async () => ({ kept: await looks() }),
-    'POST /api/looks': ({ look }) => changeLooks('Keep a look', (kept) => keepLook(kept, look)),
-    'DELETE /api/looks': (_data, query) => changeLooks('Remove a kept look', (kept) => dropLook(kept, query.get('name'))),
+    'GET /api/looks': async () => ({ kept: token !== '' ? await looks() : localLooks() }),
+    'POST /api/looks': ({ look }) =>
+      token !== '' ? changeLooks('Keep a look', (kept) => keepLook(kept, look)) : Promise.resolve(saveLocalLooks(keepLook(localLooks(), look))),
+    'DELETE /api/looks': (_data, query) =>
+      token !== ''
+        ? changeLooks('Remove a kept look', (kept) => dropLook(kept, query.get('name')))
+        : Promise.resolve(saveLocalLooks(dropLook(localLooks(), query.get('name')))),
 
-    'GET /api/github': async (_data, query) => ({ repos: await listRepos(query.get('user') ?? '', { Authorization: `Bearer ${token}` }) }),
+    'GET /api/github': async (_data, query) => ({ repos: await listRepos(query.get('user') ?? '', token ? { Authorization: `Bearer ${token}` } : {}) }),
   };
 
   return async (method, url, data) => {
