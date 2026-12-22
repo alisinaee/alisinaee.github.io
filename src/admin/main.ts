@@ -3,7 +3,7 @@ import './styles.css';
 import { playground, type Kept, type Playground } from '../playground/playground';
 import { h } from '../shared/dom';
 import type { Look } from '../shared/look.js';
-import { slugs } from '../shared/render.js';
+import { slugs, workItems } from '../shared/render.js';
 import { ApiError, server } from './api';
 import { control, list, type FormContext } from './form';
 import { repository } from './github';
@@ -248,7 +248,18 @@ function show(key: string) {
   place = g.place;
   const parts: (Node | null)[] = [h('h2', {}, g.label), g.intro ? h('p', { className: 'intro' }, g.intro) : null];
   if (g.key === 'projects') parts.push(github());
-  if (g.list) parts.push(list(g.list, draft, '', ctx, () => g.place, (x) => `${g.place}/${slugs(draft[g.key])[draft[g.key].indexOf(x)]}`));
+  if (g.list) {
+    const previewPlace = (x: any) => {
+      if (g.key === 'experience' || g.key === 'projects') {
+        const all = workItems(draft);
+        const i = all.findIndex((item) => item.name === x.name && item.kind === (g.key === 'projects' ? 'project' : 'experience'));
+        const listSlugs = slugs(all);
+        return `/experience/${listSlugs[i >= 0 ? i : 0] ?? ''}`;
+      }
+      return `${g.place}/${slugs(draft[g.key])[draft[g.key].indexOf(x)]}`;
+    };
+    parts.push(list(g.list, draft, '', ctx, () => g.place, previewPlace));
+  }
   else parts.push(h('div', { className: 'fields' }, ...(g.fields ?? []).map((f) => control(f, draft[g.key], g.key, ctx, () => g.place))));
   main.replaceChildren(...parts.filter((p): p is Node => p !== null));
   touched();

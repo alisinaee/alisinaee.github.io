@@ -223,6 +223,9 @@ html:not(.is-ready) :is(.dock, .menu) {
   border-top: 1.5px solid var(--line);
 }
 .brief dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 0.9375rem;
   line-height: 1.3;
   color: var(--ink-2);
@@ -417,6 +420,22 @@ html:not(.is-ready) :is(.dock, .menu) {
   line-height: 1;
   letter-spacing: -0.03em;
 }
+.head-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34em;
+}
+.head-title svg {
+  width: 0.78em;
+  height: 0.78em;
+}
+.i-inline {
+  width: 0.98em;
+  height: 0.98em;
+  vertical-align: -0.14em;
+  opacity: 0.86;
+  flex: none;
+}
 .pane-head p {
   margin-top: 6px;
   color: var(--ink-2);
@@ -470,6 +489,9 @@ html:not(.is-ready) :is(.dock, .menu) {
   border-bottom: 0;
 }
 .facts dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   font-size: 0.9375rem;
   color: var(--ink-2);
 }
@@ -493,6 +515,9 @@ html:not(.is-ready) :is(.dock, .menu) {
   border-bottom: 0;
 }
 .services h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 1.125rem;
   font-weight: 660;
   letter-spacing: -0.015em;
@@ -503,11 +528,60 @@ html:not(.is-ready) :is(.dock, .menu) {
   max-width: 54ch;
 }
 
+/* filter pills in the merged Work section */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 17px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+.filter svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+.filter-count {
+  font-size: 0.8125rem;
+  opacity: 0.72;
+}
+.filter[aria-pressed='true'] {
+  background: var(--white);
+  color: var(--black);
+  text-shadow: none;
+  -webkit-text-stroke-width: 0;
+  box-shadow: none;
+}
+.filter[aria-pressed='true'] svg {
+  filter: none;
+}
+@media (hover: hover) {
+  .filter:not([aria-pressed='true']):hover {
+    background: rgb(255 255 255 / 0.14);
+  }
+}
+
 /* list of entries, with one highlight that slides between them */
 
 .list {
   position: relative;
   margin: 0 calc(var(--pad) * -1 + 12px);
+}
+.list > li[hidden] {
+  display: none;
 }
 .thumb {
   position: absolute;
@@ -572,6 +646,28 @@ html:not(.is-ready) :is(.dock, .menu) {
   color: var(--white);
   font-weight: 760;
 }
+.is-badge {
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 0.12);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink);
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.is-badge svg {
+  width: 52%;
+  height: 52%;
+}
+@media (min-width: 820px) {
+  .row[aria-current] .is-badge {
+    background: rgb(0 0 0 / 0.08);
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2);
+    color: var(--black);
+  }
+}
 .row-text {
   flex: 1;
   min-width: 0;
@@ -608,6 +704,10 @@ html:not(.is-ready) :is(.dock, .menu) {
   .ways .i-out {
     display: none;
   }
+}
+.row-meta svg {
+  width: 0.95rem;
+  height: 0.95rem;
 }
 .i-star {
   width: 0.95rem;
@@ -737,6 +837,9 @@ html:not(.is-ready) :is(.dock, .menu) {
   border-top: 1px solid var(--line);
 }
 .mail-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
   font-size: 1.1875rem;
   font-weight: 640;
   letter-spacing: -0.015em;
@@ -745,7 +848,26 @@ html:not(.is-ready) :is(.dock, .menu) {
   overflow-wrap: anywhere;
 }
 .copy {
+  gap: 7px;
   padding: 0 18px;
+}
+.copy svg {
+  width: 1rem;
+  height: 1rem;
+}
+.way-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.way-icon svg {
+  width: 21px;
+  height: 21px;
 }
 .ways li {
   border-bottom: 1px solid var(--line);

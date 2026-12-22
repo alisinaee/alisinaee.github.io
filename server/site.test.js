@@ -243,9 +243,14 @@ describe('templates', () => {
 
   test('every section is in the page, with the opened one first in view', () => {
     const html = renderApp(sample, 'experience');
-    for (const id of ['about', 'skills', 'experience', 'projects', 'contact']) assert.match(html, new RegExp(`id="${id}"`));
+    for (const id of ['about', 'skills', 'experience', 'contact']) assert.match(html, new RegExp(`id="${id}"`));
     assert.equal(html.match(/is-first/g).length, 1);
     assert.match(html, /is-list is-first" id="experience"/);
+    assert.match(html, /data-filter="all"/);
+    assert.match(html, /data-filter="experience"/);
+    assert.match(html, /data-filter="project"/);
+    assert.match(html, /First Job/);
+    assert.match(html, /data-item="two"/);
   });
 });
 
@@ -535,8 +540,8 @@ describe('the export', () => {
   after(() => rm(dir, { recursive: true, force: true }));
 
   test('every address has its page, and the private parts stay at home', async () => {
-    assert.deepEqual(await run(), { pages: 12, linked: false });
-    for (const path of ['', 'about/', 'skills/', 'experience/', 'experience/second-job/', 'projects/two/', 'contact/']) {
+    assert.deepEqual(await run(), { pages: 11, linked: false });
+    for (const path of ['', 'about/', 'skills/', 'experience/', 'experience/second-job/', 'experience/two/', 'contact/']) {
       const html = await read(`${path}index.html`);
       assert.match(html, /<h1 id="hero-name">Sam Sample<\/h1>/, path);
       assert.doesNotMatch(html, /<!--(head|app|content)-->|name="github"/, path);

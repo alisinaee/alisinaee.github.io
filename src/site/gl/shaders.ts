@@ -37,19 +37,24 @@ uniform vec3 uFgA;
 uniform vec3 uFgB;
 uniform float uShade;
 out vec4 o;
-float ink(sampler2D t, vec4 m, float once, vec2 q) {
+vec2 ink(sampler2D t, vec4 m, float once, vec2 q) {
   float u = q.x * m.x + m.y;
   float v = (m.z < 0.0 ? 1.0 - q.y : q.y) + m.w;
   float inside = step(0.0, v) * step(v, 1.0) * max(1.0 - once, step(0.0, u) * step(u, 1.0));
-  return texture(t, vec2(u, clamp(v, 0.0, 1.0)), -0.3).r * inside;
+  return texture(t, vec2(u, clamp(v, 0.0, 1.0)), -0.3).rg * inside;
+}
+vec3 paint(vec3 bg, vec3 fg, vec2 s) {
+  vec3 text = mix(bg, fg, s.r);
+  vec3 pic = mix(min(bg, fg), max(bg, fg), s.r);
+  return mix(text, pic, s.g);
 }
 void main() {
   float e = vQ.y / max(fwidth(vQ.y), 1e-5);
   float edge = clamp(e + 0.5, 0.0, 1.0);
-  vec3 col = mix(uBgA, uFgA, ink(uTexA, uMapA, uOnceA, vQ));
+  vec3 col = paint(uBgA, uFgA, ink(uTexA, uMapA, uOnceA, vQ));
   if (uHasB > 0.5) {
     // Rolling text: the incoming face pushes the old one up and out of the lane.
-    vec3 next = mix(uBgB, uFgB, ink(uTexB, uMapB, uOnceB, vQ));
+    vec3 next = paint(uBgB, uFgB, ink(uTexB, uMapB, uOnceB, vQ));
     float at = vQ.y + uMapB.w;
     col = mix(col, next, clamp(at / max(fwidth(vQ.y), 1e-5) + 0.5, 0.0, 1.0));
   }

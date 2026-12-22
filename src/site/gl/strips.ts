@@ -18,8 +18,13 @@ export interface Type {
   gap: number;
 }
 
+/** One phrase on a moving row, with an optional icon URL. */
+export type LaneItem = string | { text: string; icon?: string };
+export const itemText = (item: LaneItem) => (typeof item === 'string' ? item : item.text);
+export const itemIcon = (item: LaneItem) => (typeof item === 'string' ? '' : item.icon ?? '');
+
 export interface StripWish {
-  items: string[];
+  items: LaneItem[];
   /** lane height in device pixels */
   px: number;
   /** lane angle, so separators stand upright on screen */
@@ -29,7 +34,17 @@ export interface StripWish {
   type: Type;
 }
 
-export const keyOf = (w: StripWish) => [w.px, w.angle.toFixed(2), w.once, w.type.family, w.type.weight, w.type.size.toFixed(2), w.type.gap.toFixed(2), ...w.items].join('\u0001');
+export const keyOf = (w: StripWish) =>
+  [
+    w.px,
+    w.angle.toFixed(2),
+    w.once,
+    w.type.family,
+    w.type.weight,
+    w.type.size.toFixed(2),
+    w.type.gap.toFixed(2),
+    ...w.items.map((x) => `${itemText(x)}\u0002${itemIcon(x)}`),
+  ].join('\u0001');
 const fontOf = (t: Type, em: number) => `${t.weight} ${em}px "${t.family}", "Lane Text", system-ui, sans-serif`;
 
 /**
@@ -40,11 +55,68 @@ export class StripCache {
   private map = new Map<string, Strip>();
   private canvas = document.createElement('canvas');
   private ctx = this.canvas.getContext('2d', { alpha: false })!;
+  private iconCanvas = document.createElement('canvas');
+  private iconCtx = this.iconCanvas.getContext('2d', { willReadFrequently: true })!;
+  private icons = new Map<string, HTMLImageElement | 'loading' | 'error'>();
   private caps = new Map<string, number>();
   private bytes = 0;
   private frame = 0;
+  onIconLoad: (() => void) | null = null;
 
   constructor(private stage: Stage, private budget: number) {}
+
+  private loadIcon(url: string): HTMLImageElement | null {
+    const cached = this.icons.get(url);
+    if (cached instanceof HTMLImageElement) return cached;
+    if (cached) return null;
+    this.icons.set(url, 'loading');
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      this.icons.set(url, img);
+      for (const [key, strip] of [...this.map]) {
+        if (!key.includes(`\u0002${url}`)) continue;
+        this.stage.free(strip);
+        this.map.delete(key);
+        this.bytes -= strip.bytes;
+      }
+      this.onIconLoad?.();
+    };
+    img.onerror = () => {
+      this.icons.set(url, 'error');
+    };
+    img.src = url;
+    return null;
+  }
+
+  /** Converts a loaded logo/icon into a monochrome RG bitmap (R = luminance, G = icon mask). */
+  private monoIcon(img: HTMLImageElement, size: number) {
+    const px = Math.max(8, Math.round(size));
+    const c = this.iconCanvas;
+    const g = this.iconCtx;
+    c.width = px;
+    c.height = px;
+    g.fillStyle = '#f2f2f2';
+    g.fillRect(0, 0, px, px);
+    const ratio = Math.min(img.naturalWidth / px, img.naturalHeight / px) || 1;
+    const sw = px * ratio;
+    const sh = px * ratio;
+    const sx = (img.naturalWidth - sw) / 2;
+    const sy = (img.naturalHeight - sh) / 2;
+    g.drawImage(img, sx, sy, sw, sh, 0, 0, px, px);
+    const image = g.getImageData(0, 0, px, px);
+    const d = image.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      const contrast = Math.min(255, Math.max(0, (l - 128) * 1.15 + 128));
+      d[i] = contrast;
+      d[i + 1] = 255;
+      d[i + 2] = 0;
+      d[i + 3] = 255;
+    }
+    g.putImageData(image, 0, 0);
+    return c;
+  }
 
   /** Size of one em, relative to the lane height. Every font gets capitals of the same height. */
   private em(t: Type): number {
@@ -106,10 +178,15 @@ export class StripCache {
     let em = px * this.em(type);
     let cap = px * CAPS * type.size;
     ctx.font = fontOf(type, em);
-    let widths = items.map((t) => ctx.measureText(t).width);
+    let widths = items.map((t) => ctx.measureText(itemText(t)).width);
+    const loaded = items.map((t) => {
+      const url = itemIcon(t);
+      return url ? this.loadIcon(url) : null;
+    });
+    const iconUnit = loaded.map((img) => (img ? 0.94 + 0.28 : 0));
     const gap = GAP * type.gap;
     const extra = once ? GAP * 2 : gap * 2 + DOT;
-    let total = widths.reduce((a, w) => a + w + cap * extra, 0);
+    let total = widths.reduce((a, w, i) => a + w + cap * (extra + iconUnit[i]), 0);
 
     // Very long lanes are drawn a little smaller instead of being cut.
     const fit = Math.min(1, this.stage.maxTexture / total);
@@ -123,7 +200,8 @@ export class StripCache {
 
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, canvas.width, h);
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = '#f00';
+    ctx.strokeStyle = '#f00';
     ctx.font = fontOf(type, em);
     ctx.textBaseline = 'alphabetic';
     ctx.scale(canvas.width / total, 1);
@@ -132,13 +210,34 @@ export class StripCache {
     // The strip repeats in the middle of a gap, where there is nothing to cut through.
     const start = cap * (once ? GAP : gap / 2);
     let x = start;
-    items.forEach((text, i) => {
-      ctx.fillText(text, x, middle + cap / 2);
+    items.forEach((item, i) => {
+      const img = loaded[i];
+      if (img) {
+        const size = cap * 0.94;
+        const y = middle - size / 2;
+        const r = size * 0.24;
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(x, y, size, size, r);
+        ctx.clip();
+        ctx.drawImage(this.monoIcon(img, size), x, y, size, size);
+        ctx.restore();
+        ctx.save();
+        ctx.strokeStyle = '#f00';
+        ctx.lineWidth = Math.max(1.5, cap * 0.045);
+        ctx.beginPath();
+        ctx.roundRect(x, y, size, size, r);
+        ctx.stroke();
+        ctx.restore();
+        x += cap * iconUnit[i];
+      }
+      ctx.fillStyle = '#f00';
+      ctx.fillText(itemText(item), x, middle + cap / 2);
       x += widths[i];
       if (!once) this.tile(x + cap * (gap + DOT / 2), middle, cap * DOT, -angle);
       x += cap * extra;
     });
-    return { canvas, mid: (start + widths[0] / 2) / total };
+    return { canvas, mid: (start + (widths[0] + cap * iconUnit[0]) / 2) / total };
   }
 
   /** Separator: an app-icon shape that stands upright on screen while the lane is tilted. */

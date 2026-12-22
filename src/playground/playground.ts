@@ -55,7 +55,7 @@ const tidy = (f: Setting, v: number) => {
   return Number(n.toFixed(2));
 };
 
-const PAGES: [string, string][] = [['/', 'Start'], ['menu', 'Menu'], ['/about', 'About'], ['/skills', 'Skills'], ['/experience', 'Experience'], ['/projects', 'Projects'], ['/contact', 'Contact']];
+const PAGES: [string, string][] = [['/', 'Start'], ['menu', 'Menu'], ['/about', 'About'], ['/skills', 'Skills'], ['/experience', 'Work'], ['/contact', 'Contact']];
 const SCREENS: [string, string][] = [['desktop', 'Desktop'], ['tablet', 'Tablet'], ['phone', 'Phone']];
 const SIZES: Record<string, [number, number]> = { tablet: [820, 1180], phone: [390, 844] };
 

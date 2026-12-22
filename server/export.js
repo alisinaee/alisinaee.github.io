@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { esc, SECTIONS, slugs } from '../src/shared/render.js';
+import { esc, SECTIONS, slugs, workItems } from '../src/shared/render.js';
 import { fillPage, policy } from './page.js';
 import { rootDir, Store } from './store.js';
 
@@ -31,7 +31,7 @@ export async function exportSite({ store = new Store(), dist = join(rootDir, 'di
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, text);
   };
-  const paths = ['/', ...SECTIONS.flatMap((id) => [`/${id}`, ...(Array.isArray(content[id]) ? slugs(content[id]).map((key) => `/${id}/${key}`) : [])])];
+  const paths = ['/', ...SECTIONS.flatMap((id) => [`/${id}`, ...(id === 'experience' ? slugs(workItems(content)) : Array.isArray(content[id]) ? slugs(content[id]) : []).map((key) => `/${id}/${key}`)])];
   await Promise.all([
     ...paths.map((path) => put(join(path, 'index.html'), page(path))),
     put('404.html', page('/')),

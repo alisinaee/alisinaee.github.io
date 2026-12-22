@@ -2,7 +2,7 @@ import '../shared/fonts.css';
 import './styles.css';
 import { faceOf, lookVars, type Look } from '../shared/look.js';
 import { renderApp, SECTIONS } from '../shared/render.js';
-import { FIVE, LaneField, type Turn } from './gl/lanes';
+import { MENU_LANES, LaneField, type Turn } from './gl/lanes';
 import { clamp, Spring } from './gl/spring';
 import { Stage, type GlassDraw } from './gl/stage';
 import { Dock } from './dock';
@@ -127,12 +127,13 @@ interface Route {
 }
 const parse = (path: string): Route => {
   const [a, b] = path.split('/').filter(Boolean);
-  return a && isSection(a as SceneId) ? { scene: a as SectionId, item: b ? decodeURIComponent(b) : null } : { scene: 'home', item: null };
+  const mapped = a === 'projects' ? 'experience' : a;
+  return mapped && isSection(mapped as SceneId) ? { scene: mapped as SectionId, item: b ? decodeURIComponent(b) : null } : { scene: 'home', item: null };
 };
 const pathOf = (r: Route) => (r.scene === 'home' || r.scene === 'menu' ? '/' : `/${r.scene}${r.item ? `/${encodeURIComponent(r.item)}` : ''}`);
 /** A place as the admin panel names it: an address, or the menu, which has none. */
 const toRoute = (place: string): Route => (place === 'menu' ? { scene: 'menu', item: null } : parse(place));
-const laneOf = (id: SceneId) => (isSection(id) ? FIVE[SECTIONS.indexOf(id)] : 0);
+const laneOf = (id: SceneId) => (isSection(id) ? MENU_LANES[SECTIONS.indexOf(id)] : 0);
 
 /** Opens a place. `how` only matters for the lanes; glass and focus follow by themselves. */
 function enter(next: Route, o: { how?: Turn; from?: number; focus?: boolean } = {}) {
@@ -212,11 +213,18 @@ window.addEventListener('popstate', () => {
 
 /** Shows one entry of a list section. On a phone an entry slides over the list. */
 function pick(el: HTMLElement, id: string | null, quiet = false) {
-  const rows = $$<HTMLButtonElement>('.row', el);
-  const chosen = rows.find((r) => r.dataset.item === id) ?? rows[0];
+  const allRows = $$<HTMLButtonElement>('.row', el);
+  let target = id ? allRows.find((r) => r.dataset.item === id) : undefined;
+  if (target && target.closest('li')?.hidden) {
+    // Deep link to a filtered-out entry: reset the filter so it is visible.
+    for (const b of $$<HTMLButtonElement>('.filter', el)) b.setAttribute('aria-pressed', String(b.dataset.filter === 'all'));
+    for (const li of $$<HTMLLIElement>('.list > li', el)) li.hidden = false;
+  }
+  const rows = allRows.filter((r) => !r.closest('li')?.hidden);
+  const chosen = target ?? rows[0];
   if (!chosen) return;
   const key = chosen.dataset.item!;
-  for (const r of rows) r === chosen ? r.setAttribute('aria-current', 'true') : r.removeAttribute('aria-current');
+  for (const r of allRows) r === chosen ? r.setAttribute('aria-current', 'true') : r.removeAttribute('aria-current');
   for (const d of $$('.detail', el)) {
     const on = d.dataset.detail === key;
     if (on && !d.classList.contains('is-on') && !quiet) $('.pane-detail .scroll', el).scrollTop = 0;
@@ -238,6 +246,26 @@ function bindLists() {
   for (const el of $$('.section.is-list')) {
     const id = el.id as SectionId;
     const rows = $$<HTMLButtonElement>('.row', el);
+    const filters = $$<HTMLButtonElement>('.filter', el);
+    filters.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const wanted = btn.dataset.filter ?? 'all';
+        for (const b of filters) b.setAttribute('aria-pressed', String(b === btn));
+        for (const li of $$<HTMLLIElement>('.list > li', el)) {
+          li.hidden = wanted !== 'all' && li.dataset.kind !== wanted;
+        }
+        const active = rows.find((r) => r.getAttribute('aria-current') === 'true');
+        if (active && !active.closest('li')?.hidden) pick(el, active.dataset.item!, false);
+        else {
+          const first = rows.find((r) => !r.closest('li')?.hidden);
+          if (first) {
+            const key = first.dataset.item!;
+            item = key;
+            pick(el, key, false);
+          }
+        }
+      });
+    });
     rows.forEach((row, i) => {
       row.addEventListener('click', () => {
         const key = row.dataset.item!;
@@ -256,11 +284,14 @@ function bindLists() {
         }
       });
       row.addEventListener('keydown', (e) => {
-        const to = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : -1;
-        if (!rows[to]) return;
+        const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+        if (!step) return;
+        let next = i + step;
+        while (rows[next] && rows[next].closest('li')?.hidden) next += step;
+        if (!rows[next]) return;
         e.preventDefault();
-        rows[to].focus();
-        if (wide.matches) rows[to].click();
+        rows[next].focus();
+        if (wide.matches) rows[next].click();
       });
     });
     $('[data-back]', el).addEventListener('click', () => {
@@ -283,7 +314,7 @@ function bindMenu() {
   let touch = false;
   let skipClick = 0;
 
-  const open = (lane: number, focus: boolean) => goto({ scene: SECTIONS[lane / 2 + 2], item: null }, { from: lane, focus });
+  const open = (lane: number, focus: boolean) => goto({ scene: SECTIONS[MENU_LANES.indexOf(lane as (typeof MENU_LANES)[number])], item: null }, { from: lane, focus });
   const at = (e: PointerEvent) => field?.laneAt(e.clientX, e.clientY) ?? null;
 
   nav.addEventListener('pointerdown', (e) => {
@@ -315,10 +346,10 @@ function bindMenu() {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
       e.preventDefault();
       if (performance.now() - skipClick < 500) return;
-      open(FIVE[i], e.detail === 0);
+      open(MENU_LANES[i], e.detail === 0);
     });
-    a.addEventListener('focus', () => a.matches(':focus-visible') && field?.point(FIVE[i]));
-    a.addEventListener('blur', () => field?.active === FIVE[i] && field.point(null));
+    a.addEventListener('focus', () => a.matches(':focus-visible') && field?.point(MENU_LANES[i]));
+    a.addEventListener('blur', () => field?.active === MENU_LANES[i] && field.point(null));
     a.addEventListener('keydown', (e) => {
       const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
       if (!step) return;
@@ -332,7 +363,7 @@ function bindMenu() {
 function trackLinks() {
   if (!field || scene !== 'menu') return;
   const deg = (field.angle * 180) / Math.PI;
-  FIVE.forEach((lane, i) => {
+  MENU_LANES.forEach((lane, i) => {
     const l = field!.lane(lane);
     const a = links[i];
     a.style.height = `${l.height.value.toFixed(1)}px`;
@@ -385,9 +416,24 @@ const track = (e: PointerEvent) => {
   const fresh = pointer.k.value < 0.02;
   for (const [s, v] of [[pointer.x, e.clientX], [pointer.y, e.clientY]] as const) fresh ? s.snap(v) : (s.target = v);
   pointer.k.target = calm.matches ? 0 : 1;
-  if (e.pointerType === 'mouse') turned = e.clientX / innerWidth - 0.5;
+  if (e.pointerType === 'mouse') {
+    turned = e.clientX / innerWidth - 0.5;
+    if (!calm.matches) {
+      const shown = boxes(scene);
+      const hit = shown.find((b) => b.contains(e.clientX, e.clientY));
+      for (const b of bodies.values()) {
+        if (b === hit) b.hoverAt(e.clientX, e.clientY);
+        else b.hoverLeave();
+      }
+    }
+  }
 };
-const letGo = (e: PointerEvent) => (e.pointerType !== 'mouse' || e.type === 'pointerleave') && (pointer.k.target = 0);
+const letGo = (e: PointerEvent) => {
+  if (e.pointerType !== 'mouse' || e.type === 'pointerleave') {
+    pointer.k.target = 0;
+    for (const b of bodies.values()) b.hoverLeave();
+  }
+};
 window.addEventListener('pointermove', track, { passive: true });
 window.addEventListener('pointerdown', track, { passive: true });
 window.addEventListener('pointerup', letGo);

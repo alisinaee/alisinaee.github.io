@@ -115,7 +115,7 @@ export const GROUPS = [
   {
     key: 'projects',
     label: 'Projects',
-    place: '/projects',
+    place: '/experience',
     list: {
       key: 'projects',
       label: 'Open-source projects',
@@ -160,13 +160,12 @@ export const GROUPS = [
     key: 'menu',
     label: 'Menu',
     place: '/',
-    intro: 'The five big buttons. Short words read best.',
+    intro: 'The four big buttons. Short words read best.',
     fields: [
       { key: 'about', label: 'Row 1, name and info', type: 'text', max: 16, required: true, fallback: 'About' },
       { key: 'skills', label: 'Row 2, skills', type: 'text', max: 16, required: true, fallback: 'Skills' },
-      { key: 'experience', label: 'Row 3, companies', type: 'text', max: 16, required: true, fallback: 'Experience' },
-      { key: 'projects', label: 'Row 4, project names', type: 'text', max: 16, required: true, fallback: 'Projects' },
-      { key: 'contact', label: 'Row 5, contact', type: 'text', max: 16, required: true, fallback: 'Contact' },
+      { key: 'experience', label: 'Row 3, work and projects', type: 'text', max: 16, required: true, fallback: 'Work' },
+      { key: 'contact', label: 'Row 4, contact', type: 'text', max: 16, required: true, fallback: 'Contact' },
     ],
   },
   {

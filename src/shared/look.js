@@ -56,7 +56,7 @@ export const lookVars = (look) => {
     '--round': `${look.radius}px`,
     '--text': String(look.text / 100),
     '--halo-k': String(look.halo / 100),
-    '--outline': `${look.outline}px`,
+    '--outline': look.outline > 0 ? `${look.outline}px` : '0px',
     // The same glass, as far as the browser can draw it by itself: while it loads, and without WebGL.
     '--glass': shade(look.tint),
     '--glass-blur': `${look.blur}px`,

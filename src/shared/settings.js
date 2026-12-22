@@ -95,7 +95,7 @@ export const LOOK = [
     fields: [
       range('text', 'Text size', 80, 140, 1, '%', 100),
       range('halo', 'Soft shadow', 0, 200, 5, '%', 100),
-      range('outline', 'Dark outline', 0, 4, 0.1, 'px', 1.4),
+      range('outline', 'Dark outline', 0, 4, 0.1, 'px', 0),
     ],
   },
   {

@@ -83,6 +83,13 @@ export class GlassBody implements Grip {
   readonly sx = new Spring(1, 2.3, 0.58);
   readonly sy = new Spring(1, 2.3, 0.58);
   readonly glow = new Spring(0, 2.4, 1);
+  readonly hover = new Spring(0, 2.2, 1);
+  private hx = new Spring(0, 3.2, 0.85);
+  private hy = new Spring(0, 3.2, 0.85);
+  private mx = new Spring(0, 2.2, 0.82);
+  private my = new Spring(0, 2.2, 0.82);
+  private ms = new Spring(1, 2.4, 0.85);
+  private dragging = false;
   private box = { x: 0, y: 0, w: 0, h: 0 };
   private hold = 0;
   private wanted = 0;
@@ -122,10 +129,15 @@ export class GlassBody implements Grip {
   hide() {
     this.wanted = 0;
     this.hold = 0;
+    this.dragging = false;
     this.on.to(0, 2.6, 1);
     this.sx.target = 1.05;
     this.sy.target = 1.05;
     this.glow.target = 0;
+    this.hover.target = 0;
+    this.mx.target = 0;
+    this.my.target = 0;
+    this.ms.target = 1;
     this.x.target = 0;
     this.y.target = 0;
   }
@@ -133,9 +145,41 @@ export class GlassBody implements Grip {
   snap(on: boolean) {
     this.wanted = on ? 1 : 0;
     this.hold = 0;
+    this.dragging = false;
     this.on.snap(this.wanted);
-    for (const s of [this.sx, this.sy]) s.snap(1);
-    for (const s of [this.x, this.y, this.glow]) s.snap(0);
+    for (const s of [this.sx, this.sy, this.ms]) s.snap(1);
+    for (const s of [this.x, this.y, this.glow, this.hover, this.mx, this.my]) s.snap(0);
+  }
+
+  /** Tests whether a viewport point lies inside this glass slab's resting bounds. */
+  contains(x: number, y: number) {
+    const b = this.box;
+    return this.visible && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+  }
+
+  /** Subtle magnetic drift, breath and soft sheen when the mouse glides over the glass. */
+  hoverAt(x: number, y: number) {
+    if (this.dragging || !this.visible) return;
+    if (this.hover.value < 0.02) {
+      this.hx.snap(x);
+      this.hy.snap(y);
+    } else {
+      this.hx.target = x;
+      this.hy.target = y;
+    }
+    this.hover.target = 1;
+    const nx = clamp((x - (this.box.x + this.box.w / 2)) / Math.max(this.box.w / 2, 1), -1, 1);
+    const ny = clamp((y - (this.box.y + this.box.h / 2)) / Math.max(this.box.h / 2, 1), -1, 1);
+    this.mx.target = nx * 3.5;
+    this.my.target = ny * 3.5;
+    this.ms.target = 1.006;
+  }
+
+  hoverLeave() {
+    this.hover.target = 0;
+    this.mx.target = 0;
+    this.my.target = 0;
+    this.ms.target = 1;
   }
 
   /** A short squeeze, like a drop that was tapped. */
@@ -155,6 +199,8 @@ export class GlassBody implements Grip {
   }
 
   press(x: number, y: number) {
+    this.dragging = true;
+    this.hoverLeave();
     this.pointer = { x, y };
     this.glow.target = 1;
   }
@@ -165,6 +211,7 @@ export class GlassBody implements Grip {
   }
 
   drop() {
+    this.dragging = false;
     this.glow.target = 0;
     this.x.to(0, 1.7, 0.42);
     this.y.to(0, 1.7, 0.42);
@@ -220,18 +267,22 @@ export class GlassBody implements Grip {
       } else flexTo(this.x, this.y, this.sx, this.sy, this.box.w, this.box.h, give);
     }
     this.pressed = false;
-    for (const s of [this.on, this.x, this.y, this.sx, this.sy, this.glow]) s.step(dt);
+    for (const s of [this.on, this.x, this.y, this.sx, this.sy, this.glow, this.hover, this.hx, this.hy, this.mx, this.my, this.ms]) s.step(dt);
     if (calm) {
-      for (const s of [this.x, this.y]) s.snap(0);
-      for (const s of [this.sx, this.sy]) s.snap(1);
+      for (const s of [this.x, this.y, this.mx, this.my, this.hover]) s.snap(0);
+      for (const s of [this.sx, this.sy, this.ms]) s.snap(1);
     }
   }
 
   /** Puts the element where the springs are. */
   paint() {
     const o = smooth((this.on.value - 0.4) / 0.6);
-    const still = this.x.value === 0 && this.y.value === 0 && this.sx.value === 1 && this.sy.value === 1;
-    const next = `${this.visible ? o.toFixed(3) : '0'}|${still ? 'none' : `translate(${this.x.value.toFixed(2)}px,${this.y.value.toFixed(2)}px) scale(${this.sx.value.toFixed(4)},${this.sy.value.toFixed(4)})`}`;
+    const tx = this.x.value + this.mx.value;
+    const ty = this.y.value + this.my.value;
+    const sx = this.sx.value * this.ms.value;
+    const sy = this.sy.value * this.ms.value;
+    const still = Math.abs(tx) < 0.01 && Math.abs(ty) < 0.01 && Math.abs(sx - 1) < 0.0001 && Math.abs(sy - 1) < 0.0001;
+    const next = `${this.visible ? o.toFixed(3) : '0'}|${still ? 'none' : `translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px) scale(${sx.toFixed(4)},${sy.toFixed(4)})`}`;
     if (next === this.painted) return;
     this.painted = next;
     const [opacity, transform] = next.split('|');
@@ -242,23 +293,40 @@ export class GlassBody implements Grip {
 
   shape(view: View): GlassDraw {
     const { x, y, w, h } = this.box;
-    const sw = w * this.sx.value;
-    const sh = h * this.sy.value;
+    const tx = this.x.value + this.mx.value;
+    const ty = this.y.value + this.my.value;
+    const sx = this.sx.value * this.ms.value;
+    const sy = this.sy.value * this.ms.value;
+    const sw = w * sx;
+    const sh = h * sy;
     const flex = 1 + clamp(Math.abs(this.sx.velocity) * 0.25, 0, 0.5);
+    const k = clamp(this.on.value, 0, 1);
+    const draw = lens(view, view.box, this.side, k, flex);
+    const pressGlow = this.glow.value * 0.2;
+    const hoverGlow = this.hover.value * 0.095;
+    const useHover = hoverGlow > pressGlow;
+    const s = clamp((view.box / BOX) ** 0.6, 0.3, 1.2);
+    const hoverLens = this.hover.value * k * 0.14;
+    if (hoverLens > draw.touch[3]) draw.touch = [this.hx.value, this.hy.value, 170 * s, hoverLens];
     return {
-      ...lens(view, view.box, this.side, clamp(this.on.value, 0, 1), flex),
+      ...draw,
       shapes: [
         {
-          x: x + this.x.value + (w - sw) / 2,
-          y: y + this.y.value + (h - sh) / 2,
+          x: x + tx + (w - sw) / 2,
+          y: y + ty + (h - sh) / 2,
           w: sw,
           h: sh,
-          radius: this.radius * Math.min(this.sx.value, this.sy.value),
+          radius: this.radius * Math.min(sx, sy),
           corner: view.look.corner,
         },
       ],
       merge: 1,
-      glow: { x: this.pointer.x, y: this.pointer.y, r: Math.max(w, h) * 0.55, k: this.glow.value * 0.2 },
+      glow: {
+        x: useHover ? this.hx.value : this.pointer.x,
+        y: useHover ? this.hy.value : this.pointer.y,
+        r: Math.max(w, h) * (useHover ? 0.5 : 0.55),
+        k: Math.max(pressGlow, hoverGlow),
+      },
     };
   }
 }

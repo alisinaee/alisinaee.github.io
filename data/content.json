@@ -20,7 +20,7 @@
     "resume": "/media/AliSinaee.pdf"
   },
   "about": {
-    "summary": "I build production Flutter apps, and the AI-agent tooling that ships them faster. For 6+ years I have shipped apps for iOS, Android and the web: ToBank, the neobank of Tourism Bank with 1.1M+ installs on Café Bazaar, a school super-app with 260K+ installs, and an AI interior-design app I built on my own.\n\nRight now I build ToBank SDUI, the server-driven next version of ToBank. Most of my engineering runs through AI coding agents, and I build what keeps them reliable on real codebases: MCP servers, agent skills, validators and evals.",
+    "summary": "I build production Flutter apps, and the AI-agent tooling that ships them faster. Since 2017 (9+ years) I have shipped apps for iOS, Android and the web: ToBank, the neobank of Tourism Bank with 1.1M+ installs on Café Bazaar, a school super-app with 260K+ installs, and an AI interior-design app I built on my own.\n\nRight now I build ToBank SDUI, the server-driven next version of ToBank. Most of my engineering runs through AI coding agents, and I build what keeps them reliable on real codebases: MCP servers, agent skills, validators and evals.",
     "facts": [
       {
         "label": "Location",
@@ -28,7 +28,7 @@
       },
       {
         "label": "Experience",
-        "value": "6+ years with Flutter"
+        "value": "9+ years with Flutter (since 2017)"
       },
       {
         "label": "Languages",
@@ -614,8 +614,7 @@
   "menu": {
     "about": "About",
     "skills": "Skills",
-    "experience": "Experience",
-    "projects": "Projects",
+    "experience": "Work",
     "contact": "Contact"
   },
   "look": {
@@ -655,7 +654,7 @@
     "flex": 300,
     "text": 100,
     "halo": 100,
-    "outline": 1.4,
+    "outline": 0,
     "font": "geist",
     "letters": 100,
     "gap": 100,
@@ -670,7 +669,7 @@
   },
   "site": {
     "title": "Ali Sinaee, Senior Flutter Developer and AI-Agent Engineer",
-    "description": "Senior Flutter developer with 6+ years of production apps for iOS, Android and the web, and the AI-agent tooling that ships them faster. Open to remote freelance and contract projects.",
+    "description": "Senior Flutter developer since 2017 (9+ years) with production apps for iOS, Android and the web, and the AI-agent tooling that ships them faster. Open to remote freelance and contract projects.",
     "url": ""
   }
 }

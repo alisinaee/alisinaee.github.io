@@ -1,6 +1,6 @@
 import { clamp, lerp, Spring } from './spring';
 import type { Face, LaneDraw, RGB, Stage, Strip } from './stage';
-import { keyOf, StripCache, type StripWish } from './strips';
+import { itemIcon, itemText, keyOf, StripCache, type LaneItem, type StripWish } from './strips';
 
 export interface Paint {
   bg: RGB;
@@ -9,9 +9,9 @@ export interface Paint {
 
 /** What the lanes show. Lane 0 is in the middle; even lanes are big, odd ones small. */
 export interface LaneScene {
-  text: (i: number) => string[];
+  text: (i: number) => LaneItem[];
   color: (i: number) => Paint;
-  /** the five big lanes in the middle become titles that stand still */
+  /** the four big lanes in the middle become titles that stand still */
   menu?: boolean;
   drift: number;
 }
@@ -37,7 +37,7 @@ export interface LaneStyle {
 
 /** One face of a lane: its text, its colours and where the text is. */
 interface Side extends Paint {
-  items: string[];
+  items: LaneItem[];
   once: boolean;
   shift: number;
   anchor: number;
@@ -69,13 +69,13 @@ const INK = 0.33;
 /** Half the height of a title, relative to its lane, with room for p and j. */
 const TITLE = 0.4;
 /** The big lanes that turn into the menu. */
-export const FIVE = [-4, -2, 0, 2, 4] as const;
+export const MENU_LANES = [-2, 0, 2, 4] as const;
 /** seen behind turning lanes */
 const BEHIND: RGB = [0.2, 0.2, 0.21];
 
 const even = (i: number) => i % 2 === 0;
 const cycle = (i: number, n: number) => ((i % n) + n) % n;
-const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+const same = (a: LaneItem[], b: LaneItem[]) => a.length === b.length && a.every((x, i) => itemText(x) === itemText(b[i]) && itemIcon(x) === itemIcon(b[i]));
 const BLANK: Paint = { bg: [0, 0, 0], fg: [0, 0, 0] };
 
 export class LaneField {
@@ -106,6 +106,7 @@ export class LaneField {
   constructor(private stage: Stage) {
     const phone = Math.min(screen.width, screen.height) < 820;
     this.strips = new StripCache(stage, (phone ? 40 : 110) * 1024 * 1024);
+    this.strips.onIconLoad = () => this.refresh();
     for (let i = -OUTER; i <= OUTER; i++) {
       // Neighbours of the same size run against each other, at slightly different speeds.
       const pair = Math.floor(i / 2);
@@ -144,14 +145,14 @@ export class LaneField {
   private sizeOf(i: number): number {
     const { big, style, menu } = this;
     if (!this.scene?.menu) return even(i) ? big : big * style.small;
-    if (Math.abs(i) > 4) return even(i) ? menu.outer : menu.outer * style.small;
+    if (i < -2 || i > 4) return even(i) ? menu.outer : menu.outer * style.small;
     if (!even(i)) return 0;
-    // The growing lane takes its extra height from the other four.
-    return menu.size * (this.active === null ? 1 : this.active === i ? style.grow : 1 - (style.grow - 1) / 4);
+    // The growing lane takes its extra height from the other three.
+    return menu.size * (this.active === null ? 1 : this.active === i ? style.grow : 1 - (style.grow - 1) / 3);
   }
 
   /**
-   * Finds the largest lanes at which all five titles are whole with their middles on
+   * Finds the largest lanes at which all four titles are whole with their middles on
    * one straight line through the free part of the screen. On a wide screen the line
    * runs from left to right, on a tall one from top to bottom.
    */
@@ -164,19 +165,19 @@ export class LaneField {
     const { grow, small } = this.style;
     let level = s > 0.3 ? Infinity : 0;
     let upright = Infinity;
-    for (const i of FIVE) {
-      const steps = Math.abs(i / 2);
+    MENU_LANES.forEach((i, idx) => {
+      const steps = Math.abs(idx - (MENU_LANES.length - 1) / 2);
       // Checked at the size a title has while it is pointed at.
-      const half = (this.strips.measure(scene.text(i)[0] ?? '', this.type(true)) / 2) * grow;
+      const half = (this.strips.measure(itemText(scene.text(i)[0] ?? ''), this.type(true)) / 2) * grow;
       const x = half * c + TITLE * grow * s;
       const y = half * s + TITLE * grow * c;
       if (level) level = Math.min(level, h / y, w / (steps / s + x));
       upright = Math.min(upright, w / x, h / (steps / c + y));
-    }
-    const size = Math.min(Math.max(level, upright), this.extent * 0.12);
+    });
+    const size = Math.min(Math.max(level, upright), this.extent * 0.13);
     // Around them, smaller lanes fill the rest of the screen.
-    const pairs = (OUTER - 4) / 2;
-    const rest = (this.extent / 2 + this.foot) * 1.05 - size * 2.5;
+    const pairs = (OUTER - 3) / 2;
+    const rest = (this.extent / 2 + this.foot) * 1.05 - size * 2;
     this.menu = { size, outer: Math.max(size * 0.5, rest / pairs / (1 + small)), level: level >= upright, y: -this.foot / 2 };
   }
 
@@ -191,12 +192,18 @@ export class LaneField {
   private aim(instant = false) {
     if (!this.scene) return;
     if (this.scene.menu) this.fitMenu(this.scene);
-    this.middle.target = this.scene.menu ? this.menu.y * Math.cos(this.angle) : 0;
+    // Lanes [-2, 0, 2, 4] are centred between 0 and 2, so shift by half a menu lane.
+    this.middle.target = this.scene.menu ? this.menu.y * Math.cos(this.angle) - this.menu.size * 0.5 : 0;
     if (instant) this.middle.snap(this.middle.target);
     for (const lane of this.lanes) {
       lane.height.target = this.sizeOf(lane.index);
       if (instant) lane.height.snap(lane.height.target);
     }
+  }
+
+  /** Marks cached lane strips for redraw after async assets like icons finish loading. */
+  refresh() {
+    this.version++;
   }
 
   // ------------------------------------------------------------------- state
@@ -291,7 +298,7 @@ export class LaneField {
   laneAt(x: number, y: number): number | null {
     if (!this.scene?.menu) return null;
     const v = this.across(x, y);
-    return FIVE.find((i) => Math.abs(v - this.lane(i).v) <= this.lane(i).height.value / 2) ?? null;
+    return MENU_LANES.find((i) => Math.abs(v - this.lane(i).v) <= this.lane(i).height.value / 2) ?? null;
   }
 
   lane(index: number): Lane {
@@ -304,7 +311,7 @@ export class LaneField {
 
   private side(lane: Lane, scene: LaneScene): Side {
     const i = lane.index;
-    const once = Boolean(scene.menu) && even(i) && Math.abs(i) <= 4;
+    const once = Boolean(scene.menu) && (MENU_LANES as readonly number[]).includes(i);
     const to = scene.color(i);
     return {
       items: scene.text(i),
