@@ -9,6 +9,13 @@
   --k: 1;
   --page: 64vw;
   --strength: 92%;
+  --bar: 'Lane Mona';
+  --bar-w: 640;
+  --bar-k: 1;
+  --round: 38px;
+  --radius: var(--round);
+  --dock-gap: max(18px, calc(env(safe-area-inset-top) + 6px));
+  --dock-h: calc(54px * var(--bar-k));
   color-scheme: light;
   --paper: #fff;
   --full: #0a0a0b;
@@ -142,29 +149,29 @@ svg {
 
 /* -------------------------------------------------------------------- bar */
 
+/* The bar of the site, in the same place and with the same letters (see site/styles.css). Only what it is made of is different. */
 .dock {
   position: fixed;
   z-index: 1;
-  inset: max(18px, calc(env(safe-area-inset-top) + 6px)) 0 auto;
+  inset: var(--dock-gap) 0 auto;
+  height: var(--dock-h);
   display: flex;
   justify-content: center;
   pointer-events: none;
 }
 .bar {
+  --in: calc(5px * var(--bar-k));
   display: flex;
-  gap: 2px;
-  height: 54px;
-  padding: 5px;
-  border-radius: 27px;
+  height: 100%;
+  padding: var(--in);
+  border-radius: min(var(--radius), var(--dock-h) / 2);
   background: color-mix(in srgb, var(--paper) 80%, transparent);
   -webkit-backdrop-filter: blur(20px) saturate(1.8);
   backdrop-filter: blur(20px) saturate(1.8);
   box-shadow:
     0 0 0 1px var(--line),
     0 10px 30px rgb(0 0 0 / 0.1);
-  font-size: 1rem;
-  font-weight: var(--w-bold);
-  line-height: 1;
+  font: var(--bar-w) calc(clamp(15px, 9.3px + 0.395vw, 18px) * var(--bar-k)) / 1 var(--bar), 'Lane Mona', system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--full);
   pointer-events: auto;
   view-transition-name: bar;
@@ -174,18 +181,31 @@ svg {
   align-items: center;
   justify-content: center;
   gap: 0.5em;
-  min-width: 44px;
+  min-width: calc(44px * var(--bar-k));
   height: 100%;
   padding: 0 0.95em;
-  border: 0;
-  border-radius: 22px;
-  background: none;
+  border-radius: min(var(--radius) - var(--in), var(--dock-h) / 2);
   color: inherit;
-  font: inherit;
   text-decoration: none;
   white-space: nowrap;
+  letter-spacing: -0.01em;
   cursor: pointer;
   list-style: none;
+}
+.bar-item svg {
+  width: 1.25em;
+  height: 1.25em;
+}
+.bar-word {
+  display: grid;
+  justify-items: center;
+}
+.bar-word > * {
+  grid-area: 1 / 1;
+}
+details:not([open]) .bar-word > :last-child,
+[open] .bar-word > :first-child {
+  visibility: hidden;
 }
 .bar-item::-webkit-details-marker {
   display: none;
@@ -197,13 +217,11 @@ svg {
 }
 .bar-item:focus-visible {
   outline-offset: -3px;
-  border-radius: 22px;
-}
-.bar-item[data-dock='paper'] {
-  padding: 0 0.7em;
+  border-radius: min(var(--radius) - var(--in), var(--dock-h) / 2);
 }
 .bar-menu {
   position: relative;
+  height: 100%;
 }
 .bar-menu ul {
   position: absolute;
@@ -218,29 +236,40 @@ svg {
     0 0 0 1px var(--line),
     0 18px 50px rgb(0 0 0 / 0.2);
 }
-.bar-menu li a {
+.bar-menu li :is(a, button) {
   display: flex;
+  width: 100%;
   align-items: center;
   gap: 0.7em;
   padding: 14px 16px;
+  border: 0;
   border-radius: 16px;
+  background: none;
+  color: inherit;
+  font: inherit;
   text-decoration: none;
+  cursor: pointer;
 }
-.bar-menu li a:hover {
+.bar-menu li:last-child {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.bar-menu li :is(a, button):hover {
   background: var(--fill);
 }
-/* The button shows what it changes the page to. */
-[data-paper='light'] .i-sun,
-[data-paper='dark'] .i-moon {
+/* The button says what it changes the page to. */
+[data-paper='light'] :is(.i-sun, .on-dark),
+[data-paper='dark'] :is(.i-moon, .on-light) {
   display: none;
 }
 @media (prefers-color-scheme: light) {
-  [data-paper='auto'] .i-sun {
+  [data-paper='auto'] :is(.i-sun, .on-dark) {
     display: none;
   }
 }
 @media (prefers-color-scheme: dark) {
-  [data-paper='auto'] .i-moon {
+  [data-paper='auto'] :is(.i-moon, .on-light) {
     display: none;
   }
 }
@@ -250,6 +279,10 @@ svg {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+.bar.is-short .bar-item {
+  min-width: calc(52px * var(--bar-k));
+  padding: 0 0.8em;
 }
 
 /* ------------------------------------------------------------------- page */
@@ -561,11 +594,6 @@ strong {
     height: 92px;
     border-radius: 24px;
   }
-  .bar-item {
-    gap: 0.35em;
-    padding: 0 0.62em;
-    font-size: 0.9375rem;
-  }
   .installs {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(6.1em, 1fr));
@@ -586,13 +614,35 @@ strong {
     padding-left: 62px;
   }
 }
-@media (max-width: 400px) {
-  .bar-item:not([data-dock='paper']) > svg {
-    display: none;
+@media (max-width: 480px) {
+  :root {
+    --radius: calc(var(--round) * 0.82);
   }
-  .bar-item[data-dock='paper'] {
-    min-width: 40px;
-    padding: 0;
+  .bar {
+    font-size: calc(15px * var(--bar-k));
+  }
+  .bar-item {
+    gap: 0.36em;
+    padding: 0 0.8em;
+  }
+  .bar [data-dock='home'] > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 359.98px) {
+  .bar-item {
+    padding: 0 0.6em;
+  }
+}
+@media (max-height: 560px) {
+  :root {
+    --radius: calc(var(--round) * 0.7);
+    --dock-h: calc(46px * var(--bar-k));
+    --dock-gap: max(8px, env(safe-area-inset-top));
   }
 }
 

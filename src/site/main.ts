@@ -3,17 +3,19 @@ import './styles.css';
 import { familyOf, lookVars, weightOf, type Look } from '../shared/look.js';
 import { lend, ownEdits, ownFiles } from '../shared/own';
 import { linksOf } from '../shared/links.js';
+import { chosenPaper, isDark, paperColour } from '../shared/night';
 import { icon, onlyLabel, renderApp, rowInstalls, SECTIONS, workItems } from '../shared/render.js';
-import { MENU_LANES, LaneField, type Change, type LaneMoves, type Letters } from './gl/lanes';
+import { MENU_LANES, LaneField, type Change, type LaneMoves, type LaneScene, type Letters } from './gl/lanes';
 import { clamp, Spring } from './gl/spring';
-import { Stage, type GlassDraw } from './gl/stage';
+import { Stage, type GlassDraw, type RGB } from './gl/stage';
 import { Bar } from './dock';
 import { thisTime } from './dynamic';
 import { fitText, lines, NumberRun, textIn } from './text';
 import { GlassBody, through, type View } from './glass';
 import { Pace } from './pace';
 import { bindPulls } from './pull';
-import { buildScenes, empty, type SceneId, type Scenes, type SectionId } from './scenes';
+import { blank, buildScenes, empty, type SceneId, type Scenes, type SectionId } from './scenes';
+import { Sheet } from './sheet';
 
 const root = document.documentElement;
 const app = document.getElementById('app')!;
@@ -76,8 +78,10 @@ function slabs(id: SectionId): GlassBody[] {
 
 /** The glass that belongs to a place. The menu has none. */
 const boxes = (id: SceneId): GlassBody[] => (id === 'home' ? [hero] : isSection(id) ? slabs(id) : []);
-/** The rows that belong to a place. */
-const rowsOf = (id: SceneId) => (isSection(id) ? scenes.section[id] : scenes[id]);
+/** The place whose rows lie under the simple page: where it was opened, or where it leads to. */
+let below: Exclude<SceneId, 'simple'> = 'home';
+/** The rows that belong to a place. Under the simple page they are as blank as its paper. */
+const rowsOf = (id: SceneId): LaneScene => (id === 'simple' ? blank(rowsOf(below), rgb(paper())) : isSection(id) ? scenes.section[id] : scenes[id]);
 
 /** Finds the elements again after the markup was replaced. */
 function bind() {
@@ -119,22 +123,24 @@ interface Route {
   /** the part of Work that a link asks for, as it stands in the address: "store=google-play" or "with=bloc" */
   only?: string;
 }
-const parse = (path: string, search = ''): Route => {
+const parse = (path: string, search = '', hash = ''): Route => {
   const [a, b] = path.split('/').filter(Boolean);
+  // Without the drawing the simple page opens like any other page.
+  if (a === 'simple' && field) return { scene: 'simple', item: hash.slice(1) || null };
   const mapped = a === 'projects' ? 'experience' : a;
   if (!mapped || !isSection(mapped as SceneId)) return { scene: 'home', item: null };
   const only = mapped === 'experience' ? linksOf(content).only(search) : null;
   return { scene: mapped as SectionId, item: b ? decodeURIComponent(b) : null, ...(only ? { only: `${only.kind}=${only.key}` } : {}) };
 };
 /** The place that the address of this page names. */
-const here = () => parse(location.pathname, location.search);
-const pathOf = (r: Route) => (r.scene === 'home' || r.scene === 'menu' ? '/' : `/${r.scene}${r.item ? `/${encodeURIComponent(r.item)}` : ''}`);
+const here = () => parse(location.pathname, location.search, location.hash);
+const pathOf = (r: Route) => (r.scene === 'simple' ? '/simple/' : r.scene === 'home' || r.scene === 'menu' ? '/' : `/${r.scene}${r.item ? `/${encodeURIComponent(r.item)}` : ''}`);
 /** What an address can say besides the place, like ?preview. It stays when the place changes. */
 const flags = new URLSearchParams(location.search);
 for (const key of ['store', 'with']) flags.delete(key);
 const address = (r: Route) => {
   const search = [r.only, flags.toString()].filter(Boolean).join('&');
-  return pathOf(r) + (search && `?${search}`);
+  return pathOf(r) + (search && `?${search}`) + (r.scene === 'simple' && r.item ? `#${r.item}` : '');
 };
 /** A place as the admin panel names it: an address, or the menu, which has none. */
 const toRoute = (place: string): Route => (place === 'menu' ? { scene: 'menu', item: null } : parse(place));
@@ -167,8 +173,24 @@ function enter(next: Route, o: { how?: Change; from?: number; focus?: boolean; a
     else arrive(arriving, how === 'place' ? 0.4 : 0.16, o.again);
     // The menu always grows out of the lanes in the same way.
     if (how === 'place') moveLanes();
-    field?.show(rowsOf(scene), how, o.from ?? laneOf(isSection(scene) ? scene : prev), o.again);
+    const paged = scene === 'simple' || prev === 'simple';
+    if (scene !== 'simple') below = scene;
+    else if (prev !== 'simple') below = prev;
+    if (prev === 'simple' && scene !== 'simple') {
+      // Nobody sees the rows yet. They are paper with the texts of the next place on the back.
+      if (asleep) field?.show(rowsOf('simple'), 'cut');
+      wake();
+      sheet.close(cut);
+    }
+    // Behind them is paper too, so black rows get thin on white. Somebody who wants the simple page does not want to wait.
+    const like = paged ? { behind: rgb(paper()), haste: scene === 'simple' ? 1.6 : 1 } : {};
+    field?.show(rowsOf(scene), how, o.from ?? laneOf(isSection(scene) ? scene : prev), o.again || paged, like);
   }
+  if (scene === 'simple') {
+    letGo();
+    sheet.open(item ?? '', cut || calm.matches ? 0 : TURN);
+  }
+  tint();
 
   const button = bar.button('menu');
   button.setAttribute('aria-expanded', String(scene === 'menu'));
@@ -185,8 +207,60 @@ function enter(next: Route, o: { how?: Change; from?: number; focus?: boolean; a
   if (o.focus) {
     if (scene === 'menu') focusOn(links[prev !== 'home' && isSection(prev) ? SECTIONS.indexOf(prev) : 0] ?? links[0]);
     else if (isSection(scene)) focusOn($(item ? '.detail.is-on h3' : 'h2', sectionEl(scene)));
-    else if (scene === 'home') focusOn(button);
+    else if (scene === 'home') focusOn(prev === 'simple' ? bar.button('simple') : button);
   }
+}
+
+// ------------------------------------------------------------ simple page
+
+/** The seconds that the rows have to turn into paper before the simple page shows. */
+const TURN = 0.36;
+/** The simple page covers everything, so nothing is drawn below it. */
+let asleep = false;
+/** Its colour, as the page itself said. */
+let dark: boolean | null = null;
+const paper = () => paperColour(dark ?? isDark((preview ? null : chosenPaper()) ?? look().simplePaper));
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as RGB;
+/** Files that the panel lent with its last draft. */
+let lent: Record<string, string> = {};
+
+const sheet = new Sheet({
+  search: preview ? '?preview' : '',
+  calm: () => calm.matches,
+  ready: () => preview && sheet.post({ type: 'draft', content, files: lent }),
+  covered: () => {
+    asleep = true;
+    $('#dock').inert = true;
+  },
+  lost: () => location.reload(),
+  leave: (to, keys) => {
+    const { pathname, search } = new URL(to, location.href);
+    goto(parse(pathname, search), { focus: keys });
+  },
+  part: (id) => {
+    item = id || null;
+    history.replaceState(history.state, '', address({ scene: 'simple', item }));
+  },
+  colour: (is) => {
+    dark = is;
+    tint();
+  },
+});
+
+/** The frame of the browser on a phone has the colour of what is open. */
+const edge = $<HTMLMetaElement>('meta[name="theme-color"]');
+const night = edge.content;
+function tint() {
+  edge.content = scene === 'simple' ? paper() : night;
+}
+
+function wake() {
+  $('#dock').inert = false;
+  if (!asleep) return;
+  asleep = false;
+  last = performance.now();
+  cancelAnimationFrame(ticket);
+  ticket = requestAnimationFrame(frame);
 }
 
 /** How the lanes turn and run from now on. */
@@ -228,7 +302,7 @@ function closeMenu() {
 }
 function goto(r: Route, o: { from?: number; focus?: boolean } = {}) {
   if (history.state?.menu) history.replaceState({}, '', address(r));
-  else if (address(r) !== location.pathname + location.search) history.pushState({}, '', address(r));
+  else if (address(r) !== location.pathname + location.search + location.hash) history.pushState({}, '', address(r));
   enter(r, o);
 }
 /** Opens what a text on a row leads to: a part of the site here, anything else like a link. */
@@ -248,8 +322,8 @@ window.addEventListener('popstate', () => {
 app.addEventListener('click', (e) => {
   const a = (e.target as Element).closest<HTMLAnchorElement>('a[href^="/"]');
   if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button || a.target || a.hasAttribute('download')) return;
-  const { pathname, search } = new URL(a.href);
-  const to = parse(pathname, search);
+  const { pathname, search, hash } = new URL(a.href);
+  const to = parse(pathname, search, hash);
   if (to.scene === 'home' && pathname !== '/') return;
   e.preventDefault();
   goto(to, { focus: e.detail === 0 });
@@ -466,11 +540,14 @@ function bindBar() {
     e.preventDefault();
     if (scene !== 'home') goto({ scene: 'home', item: null }, { focus: kb(e) });
   });
+  // Until somebody clicks, the simple page has the time to get ready.
+  if (field) for (const type of ['pointerenter', 'pointerdown', 'focus']) bar.button('simple').addEventListener(type, () => sheet.near());
 }
 
 window.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (scene === 'menu') closeMenu();
+  else if (scene === 'simple') goto({ scene: 'home', item: null }, { focus: true });
   else if (isSection(scene)) {
     const back = $<HTMLButtonElement>('[data-back]', sectionEl(scene));
     if (!wide.matches && item && back) back.click();
@@ -526,18 +603,21 @@ const track = (e: PointerEvent) => {
     }
   }
 };
-const letGo = (e: PointerEvent) => {
-  if (e.pointerType !== 'mouse' || e.type === 'pointerleave') {
-    pointer.k.target = 0;
-    for (const b of bodies.values()) b.hoverLeave();
-    if (e.type === 'pointerleave') field?.point(null);
-  }
-};
+/** The pointer is gone, or on something above the site. */
+function letGo() {
+  pointer.k.target = 0;
+  onRows = null;
+  for (const b of bodies.values()) b.hoverLeave();
+}
+const lift = (e: PointerEvent) => e.pointerType !== 'mouse' && letGo();
 window.addEventListener('pointermove', track, { passive: true });
 window.addEventListener('pointerdown', track, { passive: true });
-window.addEventListener('pointerup', letGo);
-window.addEventListener('pointercancel', letGo);
-root.addEventListener('pointerleave', letGo);
+window.addEventListener('pointerup', lift);
+window.addEventListener('pointercancel', lift);
+root.addEventListener('pointerleave', () => {
+  letGo();
+  field?.point(null);
+});
 // Phones that share their tilt without asking move the light like real glass would.
 if (!('requestPermission' in (window.DeviceOrientationEvent ?? {}))) {
   window.addEventListener('deviceorientation', (e) => e.gamma !== null && (turned = clamp(e.gamma / 50, -0.7, 0.7)), { passive: true });
@@ -549,12 +629,12 @@ const canvas = $<HTMLCanvasElement>('#stage');
 canvas.addEventListener('pointermove', (e) => (onRows = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null), { passive: true });
 canvas.addEventListener('pointerleave', () => (onRows = null));
 canvas.addEventListener('click', (e) => {
-  const url = scenes.links.get(field?.textAt(e.clientX, e.clientY)?.text ?? '');
+  const url = scene !== 'simple' && scenes.links.get(field?.textAt(e.clientX, e.clientY)?.text ?? '');
   if (url) follow(url);
 });
 /** A row waits while the mouse is on a text that leads somewhere, also when the text comes to the mouse. */
 function holdRow() {
-  const hit = onRows && field ? field.textAt(onRows.x, onRows.y) : null;
+  const hit = onRows && field && scene !== 'simple' ? field.textAt(onRows.x, onRows.y) : null;
   const leads = hit !== null && scenes.links.has(hit.text);
   if (field) field.held = leads ? hit.lane : null;
   canvas.classList.toggle('is-link', leads);
@@ -574,6 +654,7 @@ window.addEventListener(
 
 const pace = new Pace();
 let last = 0;
+let ticket = 0;
 let warm: (() => boolean)[] = [];
 
 /** The drawing never gets bigger than this many pixels, whatever the screen. */
@@ -673,12 +754,14 @@ function restyle(next: Look) {
     field?.recolor(rowsOf(scene));
   }
   layout();
+  sheet.post({ type: 'look', look: next });
   const fonts = ['font', 'smallFont', 'menuFont', 'headFont', 'titleFont', 'textFont'] as const;
   if (fonts.some((k) => before[k] !== next[k])) loadFonts(true).then(() => (field?.strips.reset(), layout()));
 }
 
 function frame(now: number) {
-  requestAnimationFrame(frame);
+  if (asleep) return;
+  ticket = requestAnimationFrame(frame);
   const raw = (now - last) / 1000;
   last = now;
   const dt = clamp(raw, 0.0001, 1 / 24);
@@ -721,6 +804,9 @@ function preheat() {
   if (!field) return;
   const f = field;
   warm = [scenes.menu, ...SECTIONS.map((id) => scenes.section[id])].map((s) => () => f.prepare(s));
+  // The simple page is small, but not everybody wants to pay for something they may never open.
+  const thrifty = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+  if (!preview && !thrifty) warm.push(() => (sheet.load(), true));
 }
 
 /** Opens a place without a new step in the history, because the buttons for it are outside this page. */
@@ -735,7 +821,7 @@ window.addEventListener('message', (e) => {
   const { type, content: draft, look: settings, place, files } = e.data ?? {};
   if (type === 'look' && settings) return restyle(settings);
   if (type === 'go' && place) return jump(toRoute(place));
-  if (type === 'replay') return enter({ scene, item }, { how: 'place', again: true });
+  if (type === 'replay') return scene === 'simple' ? undefined : enter({ scene, item }, { how: 'place', again: true });
   if (type === 'hover') return showHover();
   if (type !== 'draft' || !draft) return;
   const to = toRoute(place ?? pathOf({ scene, item }));
@@ -745,8 +831,11 @@ window.addEventListener('message', (e) => {
   restyle(draft.look);
   scenes = buildScenes(content);
   // Files that were just chosen may not be online yet, so the panel lends its own copy.
-  app.innerHTML = lend(renderApp(content), files ?? {});
+  lent = files ?? {};
+  app.innerHTML = lend(renderApp(content), lent);
   bind();
+  $('#dock').inert = asleep;
+  sheet.post({ type: 'draft', content, files: lent });
   layout();
   jump(to, 'cut');
   layout();
@@ -805,7 +894,7 @@ async function start() {
   first?.classList.remove('is-first');
   root.classList.add('is-ready');
   last = performance.now();
-  requestAnimationFrame(frame);
+  ticket = requestAnimationFrame(frame);
   // The rows start as empty as they were until now. They turn and the glass comes in like at any other
   // place, but only after the first two pictures, because those take longer.
   if (intro) requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -815,6 +904,6 @@ async function start() {
   }));
   setTimeout(preheat, 700);
   document.fonts.ready.then(layout);
-  if (preview) window.parent.postMessage({ type: 'ready', page: '/' }, location.origin);
+  if (preview) window.parent.postMessage({ type: 'ready', page: '/', simple: field !== null }, location.origin);
 }
 start();

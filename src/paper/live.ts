@@ -8,6 +8,8 @@ export const root = document.documentElement;
 export const app = document.getElementById('app')!;
 /** In a frame of the admin panel or the test page. */
 export const preview = new URLSearchParams(location.search).has('preview') && window.parent !== window;
+/** In the frame that the site has for the simple page. */
+export const inside = window.frameElement?.id === 'simple-page';
 
 /** `painted` runs after the first showing, and after every change of the text or the settings. */
 export async function live(page: string, render: (content: any) => string, vars: (look: Look) => Record<string, string>, painted: (look: Look, fresh: boolean) => void) {
@@ -29,8 +31,7 @@ export async function live(page: string, render: (content: any) => string, vars:
   if (own || !app.firstElementChild) paint();
   else painted(content.look, true);
 
-  if (!preview) return;
-  window.addEventListener('message', (e) => {
+  if (preview) window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || e.source !== window.parent) return;
     const { type } = e.data ?? {};
     if (type === 'look') content = { ...content, look: e.data.look };
@@ -38,5 +39,5 @@ export async function live(page: string, render: (content: any) => string, vars:
     else return;
     paint();
   });
-  window.parent.postMessage({ type: 'ready', page }, location.origin);
+  if (preview || inside) window.parent.postMessage({ type: 'ready', page }, location.origin);
 }

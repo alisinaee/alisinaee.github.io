@@ -498,13 +498,11 @@ export const bar = (c, simple = false) => `<nav class="dock" id="dock" aria-labe
     <a class="bar-item" data-dock="home" href="/">${icon.home}<span>Home</span></a>
     ${
       simple
-        ? `<details class="bar-menu" data-dock="menu"><summary class="bar-item">${icon.menu}<span>Menu</span></summary><ul>${SECTIONS.map((id) => `<li><a href="#${id}">${icon[id]}${esc(c.menu[id])}</a></li>`).join('')}</ul></details>`
+        ? `<details class="bar-menu" data-dock="menu"><summary class="bar-item">${icon.menu}<span class="bar-word"><span>Menu</span><span>Close</span></span></summary><ul>${SECTIONS.map((id) => `<li><a href="#${id}">${icon[id]}${esc(c.menu[id])}</a></li>`).join('')}<li><button type="button" data-dock="paper">${icon.sun}<span class="on-dark">Light page</span>${icon.moon}<span class="on-light">Dark page</span></button></li></ul></details>`
         : `<button type="button" class="bar-item" data-dock="menu" aria-expanded="false" aria-controls="menu">${icon.menu}<span class="bar-word"><span>Menu</span><span>Close</span></span></button>`
     }
     <a class="bar-item" data-dock="simple" href="${simple ? '#top' : '/simple/'}"${simple ? ' aria-current="page"' : ''}>${icon.simple}<span>Simple</span></a>
-    <a class="bar-item" data-dock="pdf" href="${esc(pdfUrl(c))}" download>${icon.save}<span>PDF</span></a>${
-      simple ? `\n    <button type="button" class="bar-item" data-dock="paper" title="Light or dark" aria-label="Light or dark page">${icon.sun}${icon.moon}</button>` : ''
-    }
+    <a class="bar-item" data-dock="pdf" href="${esc(pdfUrl(c))}" download>${icon.save}<span>PDF</span></a>
   </div>
 </nav>`;
 

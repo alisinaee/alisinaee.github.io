@@ -132,7 +132,8 @@ export class LaneField {
   readonly strips: StripCache;
   readonly lanes: Lane[] = [];
   readonly boost = new Spring(0, 0.6, 1);
-  readonly backdrop = BEHIND;
+  /** what is seen behind the lanes while they turn */
+  backdrop = BEHIND;
   /** the angle that is set, and the one in this frame: it can lean towards the pointer */
   base = -Math.PI / 4;
   angle = this.base;
@@ -334,13 +335,17 @@ export class LaneField {
    * Shows another set of texts, starting at lane `from` and running outwards. The menu
    * grows out of the lanes, so there the new texts only push the old ones aside.
    * @param again lets the lanes turn even when their texts stay the same
+   * @param o how much faster they turn than usual, and what is seen behind them
    */
-  show(scene: LaneScene, what: Change, from = 0, again = false) {
+  show(scene: LaneScene, what: Change, from = 0, again = false, o: { haste?: number; behind?: RGB } = {}) {
+    const { haste = 1, behind = BEHIND } = o;
+    this.backdrop = behind;
     this.scene = scene;
     this.active = null;
     this.held = null;
     this.aim(what === 'cut');
-    const { pace, step } = this.style;
+    const pace = this.style.pace * haste;
+    const step = this.style.step / haste;
     const { turn, from: start } = this.moves;
     const how: Turn = what === 'cut' ? 'cut' : this.calm ? 'fade' : what === 'menu' && turn !== 'fade' ? 'roll' : turn;
     const flips = how === 'flip' || how === 'spin';

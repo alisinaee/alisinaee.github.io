@@ -246,6 +246,25 @@ svg[class*='ic-'] {
   display: none;
 }
 
+/* The simple page, see sheet.ts. Without a scheme of its own it would be as dark as the site. */
+#simple-page {
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  color-scheme: light dark;
+  opacity: 0;
+  visibility: hidden;
+}
+#simple-page[hidden] {
+  display: none;
+}
+#simple-page.is-on {
+  visibility: visible;
+}
+
 /* Glass bodies stay hidden until the script lets them come in. When that takes long,
    the first one is simply there, as plain frosted glass. */
 .hero,

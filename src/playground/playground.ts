@@ -112,23 +112,30 @@ export function playground(host: Host): Playground {
   /** the page in the frame, and the last place on the site itself */
   let loaded = '';
   let site = pageOf(at.page) === '/' ? at.page : '/';
+  /** The site shows the simple page by itself, over its rows. Then that page is the one that is seen. */
+  let both = false;
+  let seen = '';
   const post = (message: object) => {
     if (ready) frame.contentWindow?.postMessage(message, location.origin);
   };
   function visit(place: string) {
     const page = pageOf(place);
-    if (page === loaded) return ready;
-    ready = false;
-    loaded = page;
+    if (page === loaded || (both && page === OWN.Simple)) return ready;
+    ready = both = false;
+    loaded = seen = page;
     frame.src = `${page}?preview`;
     return false;
   }
-  /** Opens a place in the preview. The settings for it come along. */
+  /** Opens a place in the preview. */
   function open(place: string) {
+    if (visit(place)) post({ type: 'go', place });
+    follow(place);
+  }
+  /** The tabs and the settings go to the place that is open. */
+  function follow(place: string) {
     at.page = place;
     const own = pageOf(place);
     if (own === '/') site = place;
-    if (visit(place)) post({ type: 'go', place });
     if (own !== (OWN[at.area] ?? '/')) at.area = (Object.keys(OWN) as Area[]).find((a) => OWN[a] === own) ?? lastArea;
     if (!OWN[at.area]) lastArea = at.area;
     remember();
@@ -190,15 +197,15 @@ export function playground(host: Host): Playground {
     if (e.origin !== location.origin || e.source !== frame.contentWindow) return;
     if (e.data?.type === 'ready') {
       ready = true;
-      loaded = e.data.page;
+      loaded = seen = e.data.page;
+      both = Boolean(e.data.simple);
       // Somebody pressed a button in the preview that leads to another page.
       if (tabbed && pageOf(at.page) !== loaded) open(loaded);
       host.ready();
-    } else if (e.data?.type === 'at' && tabbed && ready && loaded === '/') {
-      // Somebody used the site in the preview: the tabs follow.
-      at.page = site = e.data.place;
-      remember();
-      pages.paint();
+    } else if (e.data?.type === 'at' && ready && loaded === '/') {
+      seen = pageOf(e.data.place);
+      // Somebody used the site in the preview.
+      if (tabbed) follow(e.data.place);
     }
   });
 
@@ -555,7 +562,7 @@ export function playground(host: Host): Playground {
     post,
     visit,
     place: () => at.page,
-    page: () => loaded || '/',
+    page: () => seen || '/',
     paint,
     step,
     tabs: (on) => {
@@ -564,7 +571,9 @@ export function playground(host: Host): Playground {
       pages.paint();
       fit();
       // Next to a form the preview shows the site, whatever the playground had opened.
-      if (!on && loaded && loaded !== '/') visit('/');
+      if (on || !seen || seen === '/') return;
+      seen = '/';
+      visit('/');
     },
   };
 }

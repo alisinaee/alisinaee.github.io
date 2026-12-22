@@ -112,6 +112,11 @@ export const simpleVars = (look) => ({
   '--letters-w': String(weightOf(look.simpleFont, 420)),
   '--k': share(look.simpleSize),
   '--page': `${look.simpleWidth}vw`,
+  // The bar is the one of the site.
+  '--bar': `"${familyOf(look.textFont)}"`,
+  '--bar-w': String(look.textWeight + 180),
+  '--bar-k': share(look.barSize),
+  '--round': `${look.radius}px`,
   '--strength': `${look.simpleInk}%`,
 });
 /** The same for the PDF. @param {import('./look.js').Look} look */
@@ -130,7 +135,7 @@ const sheet = ({ look, profile }) =>
 /** The two pages: which fonts they load first, their rules for the first paint, and what the root element says about them. */
 export const PAPER = {
   simple: {
-    fonts: (/** @type {any} */ { look }) => [look.simpleFont, look.simpleHead],
+    fonts: (/** @type {any} */ { look }) => [look.simpleFont, look.simpleHead, look.textFont],
     css: (/** @type {any} */ { look }) => rootCss(simpleVars(look)),
     mark: (/** @type {any} */ { look }) => `data-paper="${look.simplePaper}"`,
   },

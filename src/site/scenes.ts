@@ -5,7 +5,8 @@ import { factLink, linksOf, mapLink } from '../shared/links.js';
 import { brief, safeUrl, SECTIONS, ways } from '../shared/render.js';
 
 export type SectionId = (typeof SECTIONS)[number];
-export type SceneId = 'home' | 'menu' | SectionId;
+/** What can be open. The simple page is one of them: it lies over the rows, see sheet.ts. */
+export type SceneId = 'home' | 'menu' | 'simple' | SectionId;
 
 export interface Scenes {
   home: LaneScene;
@@ -24,6 +25,9 @@ const shadePaint = (p: Paint, k: number): Paint => ({ bg: scaleRgb(p.bg, k), fg:
 
 /** The same rows before their text is there. */
 export const empty = (s: LaneScene): LaneScene => ({ ...s, color: (i) => ({ bg: s.color(i).bg, fg: s.color(i).bg, tone: [0, 1] }) });
+
+/** The same rows in one colour and without text, like a sheet of paper. */
+export const blank = (s: LaneScene, paper: RGB): LaneScene => ({ ...s, color: () => ({ bg: paper, fg: paper, tone: [0, 1] }) });
 
 /** A black row with white letters, and the other way round. Both are set from 0 to 100. */
 const pair = (light: number, dark: number): { black: Paint; white: Paint } => {
