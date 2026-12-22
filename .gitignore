@@ -1,0 +1,10 @@
+node_modules/
+dist/
+out/
+data/.auth.json
+data/backups/
+data/look-draft.json
+*.private.md
+.claude/
+*.tmp
+.DS_Store

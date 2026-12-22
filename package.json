@@ -1,0 +1,20 @@
+{
+  "name": "ali-sinaee-resume",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "start": "node server/index.js",
+    "test": "node --test server/*.test.js",
+    "password": "node server/password.js",
+    "export": "node server/export.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

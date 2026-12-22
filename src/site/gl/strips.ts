@@ -1,0 +1,155 @@
+import type { Stage, Strip } from './stage';
+
+/** Cap height, as a part of the lane height. */
+const CAPS = 0.656;
+/** Text sits a touch above the middle, which leaves room for g, p and y. */
+const LIFT = 0.03;
+/** Space around a phrase and the size of the separator, in cap heights. */
+const GAP = 0.42;
+const DOT = 0.33;
+
+export interface Type {
+  /** css family; the fallback fonts cover scripts it does not have */
+  family: string;
+  weight: number;
+  /** letter size within the lane, 1 is the usual one */
+  size: number;
+  /** space between phrases, 1 is the usual one */
+  gap: number;
+}
+
+export interface StripWish {
+  items: string[];
+  /** lane height in device pixels */
+  px: number;
+  /** lane angle, so separators stand upright on screen */
+  angle: number;
+  /** a title: shown a single time instead of repeating along the lane */
+  once: boolean;
+  type: Type;
+}
+
+export const keyOf = (w: StripWish) => [w.px, w.angle.toFixed(2), w.once, w.type.family, w.type.weight, w.type.size.toFixed(2), w.type.gap.toFixed(2), ...w.items].join('\u0001');
+const fontOf = (t: Type, em: number) => `${t.weight} ${em}px "${t.family}", "Lane Text", system-ui, sans-serif`;
+
+/**
+ * Draws lane text once and keeps it on the GPU. Moving text then only means
+ * moving texture coordinates, so a running lane costs nothing extra.
+ */
+export class StripCache {
+  private map = new Map<string, Strip>();
+  private canvas = document.createElement('canvas');
+  private ctx = this.canvas.getContext('2d', { alpha: false })!;
+  private caps = new Map<string, number>();
+  private bytes = 0;
+  private frame = 0;
+
+  constructor(private stage: Stage, private budget: number) {}
+
+  /** Size of one em, relative to the lane height. Every font gets capitals of the same height. */
+  private em(t: Type): number {
+    const key = `${t.weight} ${t.family}`;
+    let cap = this.caps.get(key);
+    if (!cap) {
+      this.ctx.font = fontOf(t, 200);
+      cap = this.ctx.measureText('H').actualBoundingBoxAscent / 200 || 0.72;
+      this.caps.set(key, cap);
+    }
+    return (CAPS * t.size) / cap;
+  }
+
+  /** Width of a phrase relative to the lane height. */
+  measure(text: string, type: Type): number {
+    this.ctx.font = fontOf(type, 100);
+    return (this.ctx.measureText(text).width / 100) * this.em(type);
+  }
+
+  has(w: StripWish): boolean {
+    return this.map.has(keyOf(w));
+  }
+
+  get(w: StripWish): Strip {
+    const key = keyOf(w);
+    let strip = this.map.get(key);
+    if (!strip) {
+      strip = this.stage.upload(this.draw(w), key);
+      this.map.set(key, strip);
+      this.bytes += strip.bytes;
+    }
+    strip.used = this.frame;
+    return strip;
+  }
+
+  /** Called once per frame with the strips on screen. Lets go of the oldest others when there are too many. */
+  tick(used: Strip[]) {
+    this.frame++;
+    for (const s of used) s.used = this.frame;
+    if (this.bytes <= this.budget) return;
+    for (const [key, strip] of [...this.map].sort((a, b) => a[1].used - b[1].used)) {
+      if (this.bytes <= this.budget || strip.used === this.frame) break;
+      this.stage.free(strip);
+      this.map.delete(key);
+      this.bytes -= strip.bytes;
+    }
+  }
+
+  /** Forgets everything: after the GPU has lost it, or when a font has just arrived. */
+  reset() {
+    for (const s of this.map.values()) this.stage.free(s);
+    this.map.clear();
+    this.caps.clear();
+    this.bytes = 0;
+  }
+
+  private draw({ items, px, angle, once, type }: StripWish) {
+    const { ctx, canvas } = this;
+    let em = px * this.em(type);
+    let cap = px * CAPS * type.size;
+    ctx.font = fontOf(type, em);
+    let widths = items.map((t) => ctx.measureText(t).width);
+    const gap = GAP * type.gap;
+    const extra = once ? GAP * 2 : gap * 2 + DOT;
+    let total = widths.reduce((a, w) => a + w + cap * extra, 0);
+
+    // Very long lanes are drawn a little smaller instead of being cut.
+    const fit = Math.min(1, this.stage.maxTexture / total);
+    em *= fit;
+    cap *= fit;
+    total *= fit;
+    widths = widths.map((w) => w * fit);
+    const h = Math.round(px * fit);
+    canvas.width = Math.max(2, Math.round(total));
+    canvas.height = h;
+
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, canvas.width, h);
+    ctx.fillStyle = '#fff';
+    ctx.font = fontOf(type, em);
+    ctx.textBaseline = 'alphabetic';
+    ctx.scale(canvas.width / total, 1);
+    const middle = h * (0.5 - LIFT);
+
+    // The strip repeats in the middle of a gap, where there is nothing to cut through.
+    const start = cap * (once ? GAP : gap / 2);
+    let x = start;
+    items.forEach((text, i) => {
+      ctx.fillText(text, x, middle + cap / 2);
+      x += widths[i];
+      if (!once) this.tile(x + cap * (gap + DOT / 2), middle, cap * DOT, -angle);
+      x += cap * extra;
+    });
+    return { canvas, mid: (start + widths[0] / 2) / total };
+  }
+
+  /** Separator: an app-icon shape that stands upright on screen while the lane is tilted. */
+  private tile(cx: number, cy: number, size: number, angle: number) {
+    const { ctx } = this;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.roundRect(-size / 2, -size / 2, size, size, size * 0.3);
+    ctx.fill();
+    ctx.restore();
+  }
+}

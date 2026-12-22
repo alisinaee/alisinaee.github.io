@@ -1,0 +1,576 @@
+import '../shared/fonts.css';
+import './styles.css';
+import { playground, type Kept, type Playground } from '../playground/playground';
+import { h } from '../shared/dom';
+import type { Look } from '../shared/look.js';
+import { slugs } from '../shared/render.js';
+import { ApiError, server } from './api';
+import { control, list, type FormContext } from './form';
+import { repository } from './github';
+import { GROUPS } from './types';
+
+interface Repo {
+  repo: string;
+  name: string;
+  url: string;
+  stars: number;
+  summary: string;
+  stack: string[];
+}
+
+/** "owner/name" and the branch. Only the site on GitHub Pages has them: no server runs there, so the panel saves to GitHub. */
+const [repo, branch] = document.querySelector<HTMLMetaElement>('meta[name="github"]')?.content.split(' ') ?? [];
+const api = repo ? repository(repo, branch) : server;
+
+const app = document.getElementById('admin')!;
+let draft: any;
+let tag = '';
+let saved = '';
+let savedLook: Look;
+let place = '/';
+const dirty = () => draft !== undefined && JSON.stringify(draft) !== saved;
+/** Remembers what the site uses now. */
+const isSaved = (content: any) => {
+  saved = JSON.stringify(content);
+  savedLook = { ...content.look };
+};
+
+// --------------------------------------------------------------- signing in
+
+/** What opens the panel. */
+const secret = repo ? 'GitHub token' : 'Password';
+const tokenPage = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({ name: 'Admin panel of my site', description: `Lets the admin panel save to ${repo}`, target_name: `${repo}`.split('/')[0], expires_in: '366', contents: 'write' })}`;
+const outside = (href: string, text: string) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
+const steps = () =>
+  h(
+    'ol',
+    { className: 'steps' },
+    h('li', {}, outside(tokenPage, 'Open the token page on GitHub'), '. Most of it is filled in.'),
+    h('li', {}, 'Under “Repository access” choose “Only select repositories” and pick ', h('strong', {}, repo), '.'),
+    h('li', {}, 'Press “Generate token”, copy the token and paste it here.'),
+  );
+
+function gate(o: { title: string; text?: string; more?: Node; fields: [string, string, string][]; stay?: boolean; action: string; run: (v: Record<string, string>) => Promise<void> }) {
+  const error = h('p', { className: 'error', role: 'alert' });
+  const inputs = o.fields.map(([name, label, auto]) => ({ name, label, el: h('input', { type: 'password', id: `g-${name}`, name, autocomplete: auto, required: true }) }));
+  const stay = o.stay ? h('input', { type: 'checkbox' }) : null;
+  const button = h('button', { type: 'submit', className: 'button is-main' }, o.action);
+  const form = h(
+    'form',
+    {
+      className: 'gate',
+      onsubmit: async (e: SubmitEvent) => {
+        e.preventDefault();
+        error.textContent = '';
+        button.disabled = true;
+        try {
+          await o.run({ ...Object.fromEntries(inputs.map((i) => [i.name, i.el.value])), stay: stay?.checked ? 'yes' : '' });
+        } catch (err) {
+          error.textContent = (err as Error).message;
+          button.disabled = false;
+          inputs[0].el.select();
+        }
+      },
+    },
+    h('h1', {}, o.title),
+    o.text ? h('p', { className: 'hint' }, o.text) : null,
+    o.more,
+    ...inputs.map((i) => h('div', { className: 'field' }, h('label', { htmlFor: i.el.id }, i.label), i.el)),
+    stay ? h('label', { className: 'check' }, stay, 'Stay signed in on this device') : null,
+    error,
+    button,
+  );
+  app.replaceChildren(form);
+  inputs[0]?.el.focus();
+}
+
+const signIn = () =>
+  gate({
+    title: 'Sign in',
+    text: repo ? 'This panel saves to your repository on GitHub. For that it needs a token: a key for this one repository.' : undefined,
+    more: repo ? steps() : undefined,
+    fields: [['password', secret, 'current-password']],
+    stay: Boolean(repo),
+    action: 'Sign in',
+    run: async ({ password, stay }) => {
+      await api('POST', '/api/login', { password, stay: stay !== '' });
+      await open();
+    },
+  });
+
+function setup() {
+  const code = new URLSearchParams(location.hash.slice(1)).get('setup');
+  if (!code) {
+    app.replaceChildren(
+      h('div', { className: 'gate' }, h('h1', {}, 'Almost there'), h('p', {}, 'No password is set yet. Open the setup link that the server printed in the terminal. It proves that this site is yours.')),
+    );
+    return;
+  }
+  gate({
+    title: 'Choose a password',
+    text: 'At least 10 characters. You will use it to edit your site.',
+    fields: [
+      ['password', 'Password', 'new-password'],
+      ['again', 'Password again', 'new-password'],
+    ],
+    action: 'Save and continue',
+    run: async ({ password, again }) => {
+      if (password !== again) throw new Error('The two passwords are different.');
+      await api('POST', '/api/setup', { code, password });
+      history.replaceState(null, '', location.pathname);
+      await open();
+    },
+  });
+}
+
+// ------------------------------------------------------------------- notices
+
+const notices = h('div', { className: 'notices', role: 'status' });
+document.body.append(notices);
+let noticeTimer = 0;
+function notice(text: string, undo?: () => void) {
+  clearTimeout(noticeTimer);
+  const close = () => notices.replaceChildren();
+  notices.replaceChildren(h('div', { className: 'notice' }, h('span', {}, text), undo ? h('button', { type: 'button', onclick: () => (undo(), close()) }, 'Undo') : null));
+  noticeTimer = window.setTimeout(close, undo ? 8000 : 4000);
+}
+
+// ------------------------------------------------------------------- uploads
+
+/** Photos are scaled down in the browser, so the site stays light. */
+async function shrink(file: File, size: number): Promise<Blob> {
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error('This image cannot be read. Try a PNG, JPEG or WebP file.');
+  });
+  const k = Math.min(1, size / Math.min(bitmap.width, bitmap.height));
+  const canvas = h('canvas', { width: Math.round(bitmap.width * k), height: Math.round(bitmap.height * k) });
+  const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('This image cannot be converted.'))), 'image/webp', 0.88));
+}
+
+/** What was chosen since the panel was opened. On GitHub Pages it is online only some time after the save. */
+const fresh: Record<string, string> = {};
+const upload: FormContext['upload'] = async (file, kind, key) => {
+  if (kind === 'file' && file.type !== 'application/pdf') throw new Error('Choose a PDF file.');
+  if (kind === 'file' && file.size > 8 * 1024 * 1024) throw new Error('This file is too big. The limit is 8 MB.');
+  const data = kind === 'image' ? await shrink(file, key === 'photo' ? 480 : 192) : file;
+  const { url } = await api<{ url: string }>('POST', `/api/media?name=${encodeURIComponent(file.name)}`, data);
+  fresh[url] ??= URL.createObjectURL(data);
+  return url;
+};
+
+// -------------------------------------------------------------------- editor
+
+let play: Playground;
+const state = h('p', { className: 'state', role: 'status' });
+const save = h('button', { type: 'button', className: 'button is-main', onclick: () => store() }, 'Save');
+const discard = h('button', { type: 'button', className: 'button discard', onclick: () => revert() }, 'Discard');
+const main = h('main', { className: 'editor', tabIndex: -1 });
+const nav = h('nav', { 'aria-label': 'Parts of your site' });
+const toggle = h('button', { type: 'button', className: 'button preview-toggle', onclick: () => previewing(!app.classList.contains('is-preview')) });
+/** On a small screen the preview takes the place of the form. */
+function previewing(on: boolean) {
+  app.classList.toggle('is-preview', on);
+  toggle.setAttribute('aria-pressed', String(on));
+  toggle.textContent = on ? 'Back to editing' : 'Preview';
+}
+
+let previewTimer = 0;
+const send = () => play.post({ type: 'draft', content: draft, place: current === 'look' ? play.place() : place, files: fresh });
+
+/** What GitHub is doing with the last save. */
+let progress: string | Node = '';
+function mark() {
+  const d = dirty();
+  state.replaceChildren(d ? 'Unsaved changes' : progress || 'Everything is saved');
+  save.disabled = !d;
+  discard.hidden = !d;
+}
+function touched(at?: string) {
+  if (at !== undefined) place = at;
+  mark();
+  clearTimeout(previewTimer);
+  previewTimer = window.setTimeout(send, 220);
+}
+
+const ctx: FormContext = { changed: (at) => touched(at), upload, seen: (url) => fresh[url] ?? url, notice };
+
+function paintNav() {
+  nav.replaceChildren(
+    ...[...GROUPS.map((g) => [g.key, g.label] as const), ['account', 'Account'] as const].map(([key, label]) =>
+      h('a', { href: `#${key}`, 'aria-current': key === current ? 'page' : undefined }, label),
+    ),
+  );
+  nav.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+let current = GROUPS[0].key;
+
+function show(key: string) {
+  const g = GROUPS.find((x) => x.key === key);
+  current = g ? g.key : 'account';
+  // The address always names the part on screen, so every link in the list works.
+  if (location.hash.slice(1) !== current) history.replaceState(null, '', `#${current}`);
+  paintNav();
+  main.scrollTop = 0;
+  // The playground has the settings in place of the form, and its preview is a large one.
+  const playing = current === 'look';
+  app.classList.toggle('is-look', playing);
+  play.tabs(playing);
+  if (playing) {
+    previewing(false);
+    main.replaceChildren(play.panel);
+    play.paint();
+    return touched();
+  }
+  if (!g) {
+    main.replaceChildren(...account());
+    return mark();
+  }
+  place = g.place;
+  const parts: (Node | null)[] = [h('h2', {}, g.label), g.intro ? h('p', { className: 'intro' }, g.intro) : null];
+  if (g.key === 'projects') parts.push(github());
+  if (g.list) parts.push(list(g.list, draft, '', ctx, () => g.place, (x) => `${g.place}/${slugs(draft[g.key])[draft[g.key].indexOf(x)]}`));
+  else parts.push(h('div', { className: 'fields' }, ...(g.fields ?? []).map((f) => control(f, draft[g.key], g.key, ctx, () => g.place))));
+  main.replaceChildren(...parts.filter((p): p is Node => p !== null));
+  touched();
+}
+
+/** Brings the field that the server refused into view. */
+function pointAt(path: string, message: string) {
+  const parts = path.split('.');
+  if (parts[0] !== current) show(parts[0]);
+  parts.forEach((part, i) => {
+    if (/^\d+$/.test(part)) main.querySelector<any>(`.list[data-path="${parts.slice(0, i).join('.')}"]`)?.reveal(Number(part));
+  });
+  const field = main.querySelector<HTMLElement>(`[data-path="${path}"]`);
+  if (!field) return notice(message);
+  field.querySelector(':scope > .error')?.remove();
+  field.append(h('p', { className: 'error', role: 'alert' }, message));
+  field.scrollIntoView({ block: 'center' });
+  field.querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true });
+}
+
+/** Takes over the checked values but keeps the objects, because open fields write into them. */
+function adopt(to: any, from: any) {
+  for (const [k, v] of Object.entries(from)) {
+    if (v && typeof v === 'object' && to[k] && typeof to[k] === 'object') adopt(to[k], v);
+    else to[k] = v;
+  }
+}
+
+async function store() {
+  if (!dirty() || save.disabled) return;
+  save.disabled = true;
+  state.textContent = 'Saving…';
+  const sent = JSON.stringify(draft);
+  try {
+    const out = await api('PUT', '/api/content', { content: draft, tag });
+    tag = out.tag;
+    // Edits made while it was saving stay in the draft and count as unsaved.
+    const more = JSON.stringify(draft) !== sent;
+    if (!more) adopt(draft, out.content);
+    isSaved(more ? out.content : draft);
+    play.paint();
+    main.querySelectorAll('.field > .error').forEach((e) => e.remove());
+    touched();
+    if (repo) publish('Saved. Your site updates in about a minute');
+    else if (!more) state.textContent = 'Saved. Your site is up to date';
+  } catch (err) {
+    const e = err as ApiError;
+    touched();
+    state.textContent = 'Not saved';
+    if (e.status === 401) {
+      notice('You were signed out. Sign in again; your changes are kept in this tab.');
+      signInAgain('Sign in and save').then(store, () => {});
+    } else if (e.path) pointAt(e.path, e.message);
+    else if (e.status === 409) {
+      notice(`${e.message} Your next save will replace it.`);
+      tag = (await api('GET', '/api/content')).tag;
+    } else notice(e.message);
+  }
+}
+
+/** The name of the content that the site shows now. */
+const online = () => fetch(`/version.txt?${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''), () => '');
+
+/** GitHub builds the site again after a save. This says so, and looks when the new content is there. */
+async function publish(text: string) {
+  const mine = tag;
+  const say = (now: string | Node) => {
+    progress = now;
+    mark();
+    // On a phone the playground has no room for this line.
+    if (!state.offsetParent && typeof now === 'string') notice(`${now}.`);
+  };
+  say(text);
+  for (const end = Date.now() + 5 * 60_000; Date.now() < end; await new Promise((ok) => setTimeout(ok, 4000))) {
+    const there = (await online()) === mine;
+    // A newer save looks for itself.
+    if (tag !== mine) return;
+    if (!there) continue;
+    // Browsers keep the start page for some minutes. This gets the new one, for "View site".
+    await fetch('/', { cache: 'reload' }).catch(() => {});
+    return say('Your site is up to date');
+  }
+  say(h('span', {}, 'Saved, but not online yet. ', outside(`https://github.com/${repo}/actions`, 'See why')));
+}
+
+/** Asks for the password without leaving the page. Fails when the question is closed. */
+function signInAgain(action: string): Promise<void> {
+  const dialog = h('dialog', { className: 'dialog' });
+  const pass = h('input', { type: 'password', id: 'again', autocomplete: 'current-password', required: true });
+  const error = h('p', { className: 'error', role: 'alert' });
+  return new Promise((done, stop) => {
+    dialog.append(
+      h(
+        'form',
+        {
+          onsubmit: async (e: SubmitEvent) => {
+            e.preventDefault();
+            try {
+              await api('POST', '/api/login', { password: pass.value });
+              done();
+              dialog.close();
+            } catch (err) {
+              error.textContent = (err as Error).message;
+            }
+          },
+        },
+        h('h2', {}, 'Sign in again'),
+        h('div', { className: 'field' }, h('label', { htmlFor: 'again' }, secret), pass, repo ? h('p', { className: 'hint' }, outside(tokenPage, 'Make a new token')) : null),
+        error,
+        h('button', { type: 'submit', className: 'button is-main' }, action),
+      ),
+    );
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      stop(new Error('Not kept, because you are signed out.'));
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
+
+/** The looks somebody kept are on the server, so every device has them. */
+async function kept(method: string, url = '/api/looks', data?: unknown): Promise<Kept[]> {
+  const ask = async () => (await api<{ kept: Kept[] }>(method, url, data)).kept;
+  try {
+    return await ask();
+  } catch (err) {
+    if ((err as ApiError).status !== 401) throw err;
+    await signInAgain('Sign in');
+    return ask();
+  }
+}
+
+function revert() {
+  const before = draft;
+  play.step();
+  draft = JSON.parse(saved);
+  show(current);
+  notice('Changes discarded.', () => {
+    draft = before;
+    show(current);
+  });
+}
+
+// -------------------------------------------------------------------- github
+
+function github() {
+  const owner = () => {
+    const from = (draft.contact.links ?? []).map((l: any) => /github\.com\/([\w-]+)/i.exec(l.url)?.[1]).find(Boolean);
+    return from ?? String(draft.projects[0]?.repo ?? '').split('/')[0];
+  };
+  const out = h('div', { className: 'github-list' });
+  const button = h('button', { type: 'button', className: 'button' }, 'Update from GitHub');
+  button.addEventListener('click', async () => {
+    const user = owner();
+    if (!user) return notice('Add your GitHub link under Contact first.');
+    button.disabled = true;
+    button.textContent = 'Asking GitHub…';
+    try {
+      const { repos } = await api<{ repos: Repo[] }>('GET', `/api/github?user=${encodeURIComponent(user)}`);
+      let changed = 0;
+      for (const p of draft.projects) {
+        const r = repos.find((x) => x.repo.toLowerCase() === String(p.repo ?? '').toLowerCase());
+        if (r && r.stars !== p.stars) {
+          p.stars = r.stars;
+          changed++;
+        }
+      }
+      const known = new Set(draft.projects.map((p: any) => String(p.repo ?? '').toLowerCase()));
+      const rest = repos.filter((r) => !known.has(r.repo.toLowerCase()));
+      out.replaceChildren(
+        ...(rest.length ? [h('p', { className: 'hint' }, 'On GitHub, but not on your site:')] : []),
+        ...rest.map((r) => {
+          const row = h(
+            'div',
+            { className: 'repo' },
+            h('span', {}, h('strong', {}, r.name), r.summary ? ` ${r.summary}` : ''),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'button',
+                'aria-label': `Add ${r.name}`,
+                onclick: () => {
+                  draft.projects.push({ icon: '', name: r.name, url: r.url, repo: r.repo, stars: r.stars, summary: r.summary, points: [], stack: r.stack });
+                  row.remove();
+                  main.querySelector<any>('.list')?.refresh();
+                  touched();
+                  notice(`${r.name} added at the end of the list.`);
+                },
+              },
+              'Add',
+            ),
+          );
+          return row;
+        }),
+      );
+      main.querySelector<any>('.list')?.refresh();
+      touched();
+      notice(changed ? `Stars updated for ${changed} ${changed === 1 ? 'project' : 'projects'}.` : 'Stars are up to date.');
+    } catch (err) {
+      notice((err as Error).message);
+    }
+    button.disabled = false;
+    button.textContent = 'Update from GitHub';
+  });
+  return h('div', { className: 'github' }, button, out);
+}
+
+// ------------------------------------------------------------------- account
+
+function account(): Node[] {
+  const now = h('input', { type: 'password', id: 'pw-now', autocomplete: 'current-password', required: true });
+  const next = h('input', { type: 'password', id: 'pw-next', autocomplete: 'new-password', required: true, minLength: 10 });
+  const error = h('p', { className: 'error', role: 'alert' });
+  const form = h(
+    'form',
+    {
+      className: 'fields',
+      onsubmit: async (e: SubmitEvent) => {
+        e.preventDefault();
+        error.textContent = '';
+        try {
+          await api('POST', '/api/password', { current: now.value, next: next.value });
+          form.reset();
+          notice('Password changed. Other devices were signed out.');
+        } catch (err) {
+          error.textContent = (err as Error).message;
+        }
+      },
+    },
+    h('div', { className: 'field is-half' }, h('label', { htmlFor: 'pw-now' }, 'Current password'), now),
+    h('div', { className: 'field is-half' }, h('label', { htmlFor: 'pw-next' }, 'New password'), next, h('p', { className: 'hint' }, 'At least 10 characters.')),
+    h('div', { className: 'field' }, error, h('button', { type: 'submit', className: 'button' }, 'Change password')),
+  );
+  const file = h('input', { type: 'file', className: 'sr', accept: 'application/json,.json', id: 'restore' });
+  file.addEventListener('change', async () => {
+    try {
+      const out = await api('POST', '/api/check', JSON.parse(await file.files![0].text()));
+      const before = draft;
+      play.step();
+      draft = out.content;
+      show(GROUPS[0].key);
+      notice('Backup loaded. Check it, then save.', () => {
+        draft = before;
+        show(current);
+      });
+    } catch (err) {
+      notice(err instanceof ApiError ? err.message : 'This file is not a backup of your site.');
+    }
+    file.value = '';
+  });
+  return [
+    h('h2', {}, 'Account'),
+    ...(repo ? [] : [h('h3', {}, 'Password'), form]),
+    h('h3', {}, 'Backup'),
+    h('p', { className: 'intro' }, `${repo ? 'GitHub keeps every version' : 'The server keeps your last 20 versions'}. You can also keep a copy yourself.`),
+    h(
+      'div',
+      { className: 'row' },
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'button',
+          onclick: () => {
+            const url = URL.createObjectURL(new Blob([JSON.stringify(draft, null, 2)], { type: 'application/json' }));
+            h('a', { href: url, download: `resume-${new Date().toISOString().slice(0, 10)}.json` }).click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          },
+        },
+        'Download a copy',
+      ),
+      h('button', { type: 'button', className: 'button', onclick: () => file.click() }, 'Load a copy'),
+      file,
+      repo ? h('a', { className: 'button', href: `https://github.com/${repo}/commits/${branch}/data/content.json`, target: '_blank', rel: 'noopener' }, 'All versions') : null,
+    ),
+    h('h3', {}, 'This device'),
+    ...(repo ? [h('p', { className: 'intro' }, 'Signing out forgets the token here. To switch it off everywhere, ', outside('https://github.com/settings/personal-access-tokens', 'delete it on GitHub'), '.')] : []),
+    h('div', { className: repo ? 'row' : '' }, h('button', { type: 'button', className: 'button', onclick: async () => (await api('POST', '/api/logout', {}), (draft = undefined), location.reload()) }, 'Sign out')),
+  ];
+}
+
+// --------------------------------------------------------------------- start
+
+async function open() {
+  const out = await api('GET', '/api/content');
+  draft = out.content;
+  tag = out.tag;
+  isSaved(draft);
+  play = playground({
+    saved: () => savedLook,
+    look: () => draft.look,
+    change: (look) => {
+      draft.look = look;
+      mark();
+    },
+    ready: send,
+    kept: () => kept('GET'),
+    keep: (look) => kept('POST', undefined, { look }),
+    drop: (name) => kept('DELETE', `/api/looks?name=${encodeURIComponent(name)}`),
+  });
+  app.className = 'panel';
+  app.replaceChildren(
+    h('header', { className: 'bar' }, h('h1', {}, 'Your site'), state, toggle, h('a', { className: 'button view', href: '/', target: '_blank', rel: 'noopener' }, 'View site'), discard, save),
+    nav,
+    main,
+    h('aside', { className: 'preview', 'aria-label': 'Preview' }, play.stage),
+  );
+  previewing(false);
+  play.frame.src = '/?preview';
+  show(location.hash.slice(1) || GROUPS[0].key);
+  if (repo && (await online()) !== tag) publish('Your site is being updated');
+}
+
+window.addEventListener('hashchange', () => draft && show(location.hash.slice(1)));
+window.addEventListener('beforeunload', (e) => dirty() && e.preventDefault());
+window.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's' && draft) {
+    e.preventDefault();
+    store();
+  }
+});
+
+async function start() {
+  const { signedIn, needsSetup } = await api<{ signedIn: boolean; needsSetup: boolean }>('GET', '/api/session');
+  if (needsSetup) setup();
+  else if (signedIn) await open();
+  else signIn();
+}
+start().catch((err: ApiError) => {
+  if (err.status === 401) return signIn();
+  app.replaceChildren(
+    h(
+      'div',
+      { className: 'gate' },
+      h('h1', {}, repo ? 'Your content did not load' : 'The admin panel needs the server'),
+      h('p', {}, err.message),
+      h('button', { type: 'button', className: 'button', onclick: () => location.reload() }, 'Try again'),
+    ),
+  );
+});

@@ -1,0 +1,97 @@
+import { createHash } from 'node:crypto';
+import { readFile, readdir } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { extname, join } from 'node:path';
+import { promisify } from 'node:util';
+import { brotliCompress, constants, gzip } from 'node:zlib';
+import { sceneOf } from '../src/shared/render.js';
+import { createApi } from './api.js';
+import { Auth } from './auth.js';
+import { fillPage, originOf, policy } from './page.js';
+import { rootDir, Store } from './store.js';
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
+/** Only as a header can a page also say who may show it in a frame. */
+const rules = (look) => `${policy({ look })}; frame-ancestors 'self'`;
+const SECURITY = {
+  'Content-Security-Policy': rules(),
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+};
+const brotli = promisify(brotliCompress);
+const zip = promisify(gzip);
+
+/** Loads a built file once, compressed ahead of time. */
+async function pack(body, type) {
+  const text = !/font|image\/(?!svg)/.test(type);
+  const [br, gz] = text ? await Promise.all([brotli(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } }), zip(body, { level: 9 })]) : [];
+  return { body, br, gz, type, etag: `"${createHash('sha1').update(body).digest('hex').slice(0, 16)}"` };
+}
+
+function send(req, res, file, cache, status = 200) {
+  const headers = { ...SECURITY, ...(file.policy ? { 'Content-Security-Policy': file.policy } : {}), 'Content-Type': file.type, 'Cache-Control': cache, ETag: file.etag, Vary: 'Accept-Encoding' };
+  if (req.headers['if-none-match'] === file.etag && status === 200) {
+    res.writeHead(304, headers);
+    return res.end();
+  }
+  const accepts = String(req.headers['accept-encoding'] ?? '');
+  const [body, encoding] = file.br && /\bbr\b/.test(accepts) ? [file.br, 'br'] : file.gz && /\bgzip\b/.test(accepts) ? [file.gz, 'gzip'] : [file.body, null];
+  res.writeHead(status, { ...headers, 'Content-Length': body.length, ...(encoding ? { 'Content-Encoding': encoding } : {}) });
+  res.end(req.method === 'HEAD' ? undefined : body);
+}
+
+export async function createSite({ store = new Store(), dist = join(rootDir, 'dist') } = {}) {
+  const auth = new Auth(store.dir);
+  const api = createApi({ store, auth });
+  const files = new Map();
+  const names = await readdir(dist, { recursive: true, withFileTypes: true }).catch(() => {
+    throw new Error('The site is not built yet. Run "npm run build" first.');
+  });
+  await Promise.all(
+    names
+      .filter((f) => f.isFile() && TYPES[extname(f.name)])
+      .map(async (f) => {
+        const full = join(f.parentPath ?? f.path, f.name);
+        const url = `/${full.slice(dist.length + 1).split(/[\\/]/).join('/')}`;
+        files.set(url, await pack(await readFile(full), TYPES[extname(f.name)]));
+      }),
+  );
+  const template = files.get('/index.html').body.toString('utf8');
+  const pages = new Map();
+
+  async function page(req, path) {
+    const { content, tag } = await store.read();
+    const origin = originOf(req);
+    const key = `${tag}|${origin}|${sceneOf(path)}`;
+    if (!pages.has(key)) {
+      if (pages.size > 60) pages.clear();
+      pages.set(key, { ...(await pack(Buffer.from(fillPage(template, content, origin, path)), TYPES['.html'])), policy: rules(content.look) });
+    }
+    return pages.get(key);
+  }
+
+  const server = createServer(async (req, res) => {
+    try {
+      if (await api(req, res)) return;
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        res.writeHead(405, { Allow: 'GET, HEAD' });
+        return res.end();
+      }
+      const path = decodeURIComponent(new URL(req.url, 'http://local').pathname);
+      if (path === '/admin' || path === '/admin/') return send(req, res, files.get('/admin.html'), 'no-cache');
+      const file = files.get(path);
+      if (file && extname(path) !== '.html') return send(req, res, file, path.startsWith('/assets/') || path.startsWith('/fonts/') ? 'public, max-age=31536000, immutable' : 'public, max-age=3600');
+      const known = path === '/' || path === '/index.html' || sceneOf(path) !== 'home';
+      return send(req, res, await page(req, known ? path : '/'), 'no-cache', known ? 200 : 404);
+    } catch (err) {
+      const bad = err instanceof URIError;
+      if (!bad) console.error(err);
+      if (!res.headersSent) res.writeHead(bad ? 400 : 500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end(bad ? 'Bad address' : 'Something went wrong.');
+    }
+  });
+  server.headersTimeout = 15_000;
+  server.requestTimeout = 60_000;
+  return { server, auth, store };
+}

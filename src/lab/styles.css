@@ -1,0 +1,55 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fff, #141416);
+  --back: light-dark(#e9e9eb, #050506);
+  --ink: light-dark(#111, #f4f4f4);
+  --ink-2: light-dark(#5a5a5c, #a9a9ad);
+  --line: light-dark(#dcdcde, #303034);
+  --fill: light-dark(#ededef, #26262a);
+  font: 480 1rem/1.5 'Lane Text', system-ui, 'Segoe UI', sans-serif;
+  background: var(--back);
+  color: var(--ink);
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+:focus-visible {
+  outline: 2.5px solid var(--ink);
+  outline-offset: 2px;
+}
+
+#lab {
+  display: grid;
+  grid-template: minmax(0, 1fr) / 348px minmax(0, 1fr);
+  height: 100dvh;
+}
+#lab > .play {
+  background: var(--bg);
+  border-right: 1px solid var(--line);
+}
+#lab .play-top {
+  background: var(--bg);
+}
+@media (max-width: 900px) {
+  #lab {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  #lab {
+    grid-template: minmax(0, 1fr) minmax(0, 1.1fr) / 100%;
+  }
+  #lab > .play {
+    grid-row: 2;
+    border-right: 0;
+    border-top: 1px solid var(--line);
+  }
+}
