@@ -348,6 +348,9 @@ function bindMenu() {
       if (performance.now() - skipClick < 500) return;
       open(MENU_LANES[i], e.detail === 0);
     });
+    a.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse') field?.point(MENU_LANES[i]);
+    });
     a.addEventListener('focus', () => a.matches(':focus-visible') && field?.point(MENU_LANES[i]));
     a.addEventListener('blur', () => field?.active === MENU_LANES[i] && field.point(null));
     a.addEventListener('keydown', (e) => {
@@ -418,6 +421,11 @@ const track = (e: PointerEvent) => {
   pointer.k.target = calm.matches ? 0 : 1;
   if (e.pointerType === 'mouse') {
     turned = e.clientX / innerWidth - 0.5;
+    if (scene === 'menu' && field) {
+      const lane = field.laneAt(e.clientX, e.clientY);
+      field.point(lane);
+      $('#menu').style.cursor = lane === null ? '' : 'pointer';
+    }
     if (!calm.matches) {
       const shown = boxes(scene);
       const hit = shown.find((b) => b.contains(e.clientX, e.clientY));
@@ -432,6 +440,7 @@ const letGo = (e: PointerEvent) => {
   if (e.pointerType !== 'mouse' || e.type === 'pointerleave') {
     pointer.k.target = 0;
     for (const b of bodies.values()) b.hoverLeave();
+    if (e.type === 'pointerleave') field?.point(null);
   }
 };
 window.addEventListener('pointermove', track, { passive: true });

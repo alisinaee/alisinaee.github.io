@@ -115,7 +115,7 @@ export const LOOK = [
     open: true,
     fields: [
       range('menuHeight', 'Menu row height', 50, 150, 2, '%', 100, 'Height of the four main menu rows.'),
-      range('grow', 'Hovered menu row', 100, 170, 1, '%', 130, 'How much a menu row grows under the pointer.'),
+      range('grow', 'Hovered menu row', 100, 200, 1, '%', 145, 'How much a menu row grows under the pointer.'),
       range('menuOuterHeight', 'Other rows height', 20, 120, 2, '%', 50, 'Height of the extra rows above and below the menu.'),
       range('menuOuterFade', 'Other rows opacity', 0, 100, 2, '%', 100, 'Fade the extra rows around the menu into the background.'),
       range('menuOuterShade', 'Other rows brightness', 0, 100, 2, '%', 100, 'Darken the extra rows around the menu.'),

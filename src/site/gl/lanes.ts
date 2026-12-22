@@ -195,15 +195,19 @@ export class LaneField {
   }
 
   /** Sends every lane towards its size for the current state. */
-  private aim(instant = false) {
+  private aim(instant = false, hover = false) {
     if (!this.scene) return;
     if (this.scene.menu) this.fitMenu(this.scene);
-    // Lanes [-2, 0, 2, 4] are centred between 0 and 2, so shift by half a menu lane.
-    this.middle.target = this.scene.menu ? this.menu.y * Math.cos(this.angle) - this.menu.size * 0.5 : 0;
-    if (instant) this.middle.snap(this.middle.target);
+    // Keep the 4-lane menu block pinned at its visual midpoint while any row expands.
+    const mid = this.scene.menu ? this.menu.y * Math.cos(this.angle) - this.menu.size * 2 + this.sizeOf(-2) + this.sizeOf(0) / 2 : 0;
+    if (instant) this.middle.snap(mid);
+    else if (hover) this.middle.to(mid, 2.6, 0.82);
+    else this.middle.to(mid, 1.2, 0.9);
     for (const lane of this.lanes) {
-      lane.height.target = this.sizeOf(lane.index);
-      if (instant) lane.height.snap(lane.height.target);
+      const target = this.sizeOf(lane.index);
+      if (instant) lane.height.snap(target);
+      else if (hover && (MENU_LANES as readonly number[]).includes(lane.index)) lane.height.to(target, 2.6, 0.78);
+      else lane.height.to(target, Math.max(0.5, 1.2 - Math.abs(lane.index) * 0.02), 0.86);
     }
   }
 
@@ -276,7 +280,7 @@ export class LaneField {
   point(index: number | null) {
     if (this.active === index) return;
     this.active = index;
-    this.aim();
+    this.aim(false, true);
   }
 
   /** Distance of a screen point from the middle lane. */
