@@ -153,7 +153,7 @@ export class LaneField {
   private sizeOf(i: number): number {
     const { big, style, menu } = this;
     if (!this.scene?.menu) return even(i) ? big : big * style.small;
-    if (i < -2 || i > 4) return even(i) ? menu.outer : menu.outer * style.small;
+    if (i < -2 || i > 5) return even(i) ? menu.outer : menu.outer * style.small;
     if (!even(i)) return 0;
     // The growing lane takes its extra height from the other three.
     return menu.size * (this.active === null ? 1 : this.active === i ? style.grow : 1 - (style.grow - 1) / 3);

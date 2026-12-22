@@ -122,13 +122,9 @@ export function buildScenes(c: any): Scenes {
           ? black
           : outerStyle === 'light'
             ? white
-            : i < -2
-              ? even(i)
-                ? black
-                : white
-              : even(i)
-                ? white
-                : black;
+            : even(i)
+              ? black
+              : white;
       const dimmed = dimText(base, even(i) ? rowDim : rowDim * smallDim);
       return fadePaint(shadePaint(dimmed, outerShade), outerBase, outerFade);
     },
