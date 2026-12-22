@@ -27,14 +27,15 @@ const GAP = 10;
 const REACH = 90;
 
 /**
- * The control bar at the bottom. Its buttons are drops of the same liquid: a new
+ * The control bar at the top. Its buttons are drops of the same liquid: a new
  * one swells out of its neighbour and pinches off, a leaving one is pulled back in.
  */
 export class Dock {
   private drops: Drop[];
   private height = 54;
-  /** where the bar starts, from the top of the screen */
+  /** where the bar starts and ends, from the top of the screen */
   top = 0;
+  bottom = 0;
   private width = 0;
   private radius = 27;
   private shown = new Spring(0, 1.8, 1);
@@ -113,6 +114,7 @@ export class Dock {
     const box = this.root.getBoundingClientRect();
     this.height = box.height;
     this.top = box.top;
+    this.bottom = box.bottom;
     this.width = box.width;
     this.radius = parseFloat(getComputedStyle(this.drops[0].el).borderTopLeftRadius) || 0;
     this.arrange(instant);
@@ -157,7 +159,7 @@ export class Dock {
 
   /**
    * @param give how far a button stretches when it is pulled, 1 is the usual setting
-   * @param push how far a box is pressed into the bar from above, in px
+   * @param push how far a box is pressed into the bar from below, in px
    * @param brightness how bright the glass looks around a screen point, 0 to 1
    */
   update(dt: number, calm: boolean, give: number, push: number, brightness: (x: number, y: number, reach: number) => number) {
@@ -172,8 +174,8 @@ export class Dock {
       for (const s of [d.on, d.x, d.w, d.press]) calm ? s.snap(s.target) : s.step(dt);
       for (const s of [d.dx, d.dy]) calm ? s.snap(0) : s.step(dt);
       for (const s of [d.sx, d.sy]) calm ? s.snap(1) : s.step(dt);
-      if (pushed && !calm && d.dy.value < push) {
-        d.dy.value = push;
+      if (pushed && !calm && d.dy.value > -push) {
+        d.dy.value = -push;
         d.dy.velocity = 0;
       }
       const s = 1 + d.press.value * 0.07;

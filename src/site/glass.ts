@@ -241,10 +241,10 @@ export class GlassBody implements Grip {
     }
   }
 
-  /** How far its lower edge is pressed into what lies below it, from this height on. */
-  into(top: number) {
+  /** How far its upper edge is pressed into what lies above it, up to this height. */
+  into(bottom: number) {
     const { y, h } = this.box;
-    return this.y.value + (h * (this.sy.value - 1)) / 2 - Math.max(0, top - y - h - 8);
+    return -this.y.value + (h * (this.sy.value - 1)) / 2 - Math.max(0, y - bottom - 8);
   }
 
   // ------------------------------------------------------------------- frame

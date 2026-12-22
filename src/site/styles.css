@@ -28,7 +28,7 @@
   --radius: var(--round);
   /* Text grows a little on big screens, so the boxes can use the room. */
   --size: clamp(16px, 9.9px + 0.42vw, 20.8px);
-  --dock-gap: max(18px, calc(env(safe-area-inset-bottom) + 6px));
+  --dock-gap: max(18px, calc(env(safe-area-inset-top) + 6px));
   --dock-h: 54px;
   --spring: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
   font: 460 calc(var(--size) * var(--text)) / 1.5 'Lane Text', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -159,7 +159,7 @@ html:not(.is-ready) :is(.dock, .menu) {
 .hero {
   --pad: clamp(16px, min(var(--box-pad, 36px), 5vw), 64px);
   position: fixed;
-  inset: 0 0 calc(var(--dock-h) + var(--dock-gap)) 0;
+  inset: calc(var(--dock-h) + var(--dock-gap)) 0 0 0;
   margin: auto;
   width: min(var(--card-w), 100vw - 24px);
   height: fit-content;
@@ -376,7 +376,7 @@ html:not(.is-ready) :is(.dock, .menu) {
   --pad: clamp(16px, min(var(--box-pad, 36px), 5vw), 64px);
   --edge: clamp(12px, 1.7vw, 28px);
   position: fixed;
-  inset: 0 0 calc(var(--dock-h) + var(--dock-gap)) 0;
+  inset: calc(var(--dock-h) + var(--dock-gap)) 0 0 0;
   margin: auto;
   width: calc((min(100vw, 1900px) - var(--edge) * 2) * var(--fill));
   height: calc((100% - var(--dock-h) - var(--dock-gap) - var(--edge) * 2) * var(--fill));
@@ -972,7 +972,7 @@ svg[class*='ic-'] {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: var(--dock-gap);
+  top: var(--dock-gap);
   height: var(--dock-h);
   pointer-events: none;
 }
@@ -1021,8 +1021,8 @@ svg[class*='ic-'] {
     --pad: 24px;
     --edge: 10px;
     width: calc(100vw - 20px);
-    height: calc(100% - var(--dock-h) - var(--dock-gap) - 20px - max(10px, env(safe-area-inset-top)));
-    inset: max(10px, env(safe-area-inset-top)) 0 auto 0;
+    height: calc(100% - var(--dock-h) - var(--dock-gap) - 12px - max(10px, env(safe-area-inset-bottom)));
+    inset: calc(var(--dock-h) + var(--dock-gap) + 12px) 0 auto 0;
     border-radius: var(--radius);
     overflow: hidden;
     grid-template-columns: 100%;
@@ -1145,7 +1145,7 @@ svg[class*='ic-'] {
   :root {
     --radius: calc(var(--round) * 0.7);
     --dock-h: 46px;
-    --dock-gap: max(8px, env(safe-area-inset-bottom));
+    --dock-gap: max(8px, env(safe-area-inset-top));
   }
   .hero {
     --pad: 20px;
@@ -1201,7 +1201,7 @@ html:not(.gl.is-ready) :is(.hero, .pane, .dock-item) {
   display: grid;
   align-content: center;
   grid-template-columns: 100%;
-  inset: calc(-60vmax - 2rem) -60vmax calc(-60vmax + 2rem);
+  inset: calc(-60vmax + 2rem) -60vmax calc(-60vmax - 2rem);
   transform: rotate(var(--angle));
 }
 .no-gl .menu a {

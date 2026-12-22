@@ -490,7 +490,7 @@ function layout() {
     field.speed = o.speed;
     field.calm = calm.matches;
     stage.resize(w, h, Math.min(devicePixelRatio || 1, 2, Math.sqrt(MOST / (w * h))) * pace.ratio);
-    field.resize(w, h, h - $('#dock').getBoundingClientRect().top + 12, {
+    field.resize(w, h, $('#dock').getBoundingClientRect().bottom + 12, {
       family: face.family,
       bold: face.weight,
       weight: o.weight,
@@ -510,10 +510,10 @@ function layout() {
   dock.measure(true);
 }
 
-/** Leaves out the least important parts of the first box until it fits above the buttons. */
+/** Leaves out the least important parts of the first box until it fits below the buttons. */
 function fitHero() {
   const { el } = hero;
-  const room = $('#dock').getBoundingClientRect().top - 20;
+  const room = innerHeight - $('#dock').getBoundingClientRect().bottom - 20;
   for (let step = 0; step <= 5; step++) {
     if (step) el.dataset.fit = String(step);
     else delete el.dataset.fit;
@@ -547,11 +547,11 @@ function frame(now: number) {
 
   const o = look();
   for (const b of bodies.values()) b.step(dt, calm.matches, o.flex / 100);
-  // What is pulled pushes the box next to it and the buttons below aside.
+  // What is pulled pushes the box next to it and the buttons above aside.
   const shown = boxes(scene);
   if (puller && shown.includes(puller)) for (const b of shown) if (b !== puller) puller.pushAside(b);
   for (const b of bodies.values()) b.paint();
-  dock.update(dt, calm.matches, o.flex / 100, Math.max(0, ...shown.map((b) => b.into(dock.top))), (x, y, reach) => (field ? through(o, field.brightness(x, y, reach)) : 0));
+  dock.update(dt, calm.matches, o.flex / 100, Math.max(0, ...shown.map((b) => b.into(dock.bottom))), (x, y, reach) => (field ? through(o, field.brightness(x, y, reach)) : 0));
   trackLinks();
   if (waiting) focusOn(waiting);
 

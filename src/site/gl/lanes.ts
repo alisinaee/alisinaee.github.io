@@ -101,11 +101,11 @@ export class LaneField {
   private extent = 1;
   private width = 1;
   private height = 1;
-  /** height at the bottom that belongs to the buttons */
-  private foot = 0;
+  /** height at the top that belongs to the buttons */
+  private head = 0;
   /** height of the menu lanes, of the lanes around them, and the line all titles are centred on */
   private menu = { size: 1, outer: 1, level: true, y: 0 };
-  /** where the middle lane is; the menu sits a little higher, clear of the buttons */
+  /** where the middle lane is; the menu sits a little lower, clear of the buttons */
   private middle = new Spring(0, 1.2, 0.9);
   /** counts up when texts have to be drawn again */
   private version = 1;
@@ -135,10 +135,10 @@ export class LaneField {
 
   // ---------------------------------------------------------------- geometry
 
-  resize(width: number, height: number, foot = 0, style = this.style) {
+  resize(width: number, height: number, head = 0, style = this.style) {
     this.width = width;
     this.height = height;
-    this.foot = foot;
+    this.head = head;
     this.style = style;
     this.version++;
     this.extent = width * Math.abs(Math.sin(this.angle)) + height * Math.abs(Math.cos(this.angle));
@@ -169,7 +169,7 @@ export class LaneField {
     const s = Math.abs(Math.sin(this.angle));
     const edge = Math.min(30, this.width * 0.045);
     const w = this.width / 2 - edge;
-    const h = (this.height - this.foot) / 2 - edge * 0.5;
+    const h = (this.height - this.head) / 2 - edge * 0.5;
     const { grow } = this.style;
     let level = s > 0.3 ? Infinity : 0;
     let upright = Infinity;
@@ -184,7 +184,7 @@ export class LaneField {
     });
     const size = Math.min(Math.max(level, upright), this.extent * 0.13) * this.style.menuHeight;
     // Around them, smaller lanes fill the rest of the screen.
-    this.menu = { size, outer: Math.max(8, size * this.style.menuOuterHeight), level: level >= upright, y: -this.foot / 2 };
+    this.menu = { size, outer: Math.max(8, size * this.style.menuOuterHeight), level: level >= upright, y: this.head / 2 };
   }
 
   /** Where on its lane a title is centred, for a lane at distance v from the middle. */
