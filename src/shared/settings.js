@@ -5,7 +5,8 @@ import { FACES } from './look.js';
 /**
  * @typedef {import('./look.js').Look} Look
  * @typedef {{ key: string, label: string, type: 'range' | 'choice', fallback: any, min?: number, max?: number, step?: number, unit?: string, hint?: string, options?: [string, string][], fonts?: boolean }} Setting
- * @typedef {{ area: string, title: string, open?: boolean, fields: Setting[] }} Part
+ * @typedef {{ area: string, title: string, open?: boolean, shows?: 'menu' | 'hover', fields: Setting[] }} Part
+ * `shows` is for settings that can only be seen in the menu, or only on the row under the pointer.
  */
 
 /** @returns {Setting} */
@@ -24,6 +25,9 @@ const range = (/** @type {string} */ key, /** @type {string} */ label, /** @type
 const choice = (/** @type {string} */ key, /** @type {string} */ label, /** @type {[string, string][]} */ options, /** @type {string} */ fallback, /** @type {string} */ hint = '') => ({ key, label, type: 'choice', options, fallback, ...(hint ? { hint } : {}) });
 /** @returns {Setting} */
 const font = (/** @type {string} */ key, /** @type {string} */ label, /** @type {string} */ fallback) => ({ ...choice(key, label, Object.entries(FACES).map(([k, f]) => [k, f.name]), fallback), fonts: true });
+
+/** The last choice for some motions: the site picks one by itself, and another one each time. What it picks from is in site/dynamic.ts. @type {[string, string]} */
+const DYNAMIC = ['dynamic', 'Dynamic'];
 
 /** Brightness and opacity of one kind of text. @returns {Setting[]} */
 const light = (/** @type {string} */ key, /** @type {number} */ bright, /** @type {number} */ solid) => [
@@ -213,7 +217,7 @@ export const LOOK = [
     fields: [
       range('rows', 'Number of big rows', 4, 16, 0.1, '', 10),
       range('angle', 'Angle', -75, 75, 1, '°', -28),
-      range('white', 'Brightness of white', 30, 100, 1, '%', 98),
+      range('white', 'Brightness of white', 30, 100, 1, '%', 98, 'The four rows of the menu have their own.'),
       range('black', 'Brightness of black', 0, 50, 1, '%', 0),
       range('rowIconSize', 'Size of the app icons', 0, 140, 5, '%', 94, '0 hides them.'),
       range('rowIcons', 'Contrast of the app icons', 50, 200, 5, '%', 100),
@@ -222,15 +226,29 @@ export const LOOK = [
   {
     area: 'Rows',
     title: 'Menu',
+    shows: 'menu',
     fields: [
       font('menuFont', 'Font', 'geist'),
       range('menuWeight', 'Boldness', 200, 900, 10, '', 800),
+      range('menuWhite', 'Brightness of white', 30, 100, 1, '%', 98, 'Of the four menu rows.'),
+      range('menuBlack', 'Brightness of black', 0, 50, 1, '%', 0),
       range('menuHeight', 'Height of the menu rows', 50, 150, 2, '%', 100),
-      range('grow', 'Row under the pointer', 100, 200, 1, '%', 145, 'How much it grows.'),
       range('menuOuterHeight', 'Height of the other rows', 20, 120, 2, '%', 50, 'Above and below the menu.'),
       range('menuOuterFade', 'Opacity of the other rows', 0, 100, 2, '%', 100),
       range('menuOuterShade', 'Brightness of the other rows', 0, 100, 2, '%', 100),
       choice('menuOuterStyle', 'Colour of the other rows', [['alt', 'Alternating'], ['dark', 'All dark'], ['light', 'All light']], 'alt'),
+    ],
+  },
+  {
+    area: 'Rows',
+    title: 'Menu: big row on hover',
+    open: true,
+    shows: 'hover',
+    fields: [
+      range('grow', 'Size of the big row', 100, 300, 1, '%', 145, 'The row under the pointer. It never gets bigger than the screen has room for.'),
+      range('growSpeed', 'Speed', 30, 250, 5, '%', 100),
+      range('growBounce', 'Bounce', 0, 80, 1, '%', 22),
+      range('growDim', 'Darken the other rows', 0, 90, 1, '%', 0),
     ],
   },
   {
@@ -241,7 +259,7 @@ export const LOOK = [
       choice(
         'boxIn',
         'How',
-        [['condense', 'Condense'], ['fade', 'Fade'], ['rise', 'Rise'], ['drop', 'Fall'], ['slide', 'Slide in'], ['zoom', 'Zoom out'], ['pop', 'Pop'], ['unfold', 'Unfold'], ['stretch', 'Stretch']],
+        [['condense', 'Condense'], ['fade', 'Fade'], ['rise', 'Rise'], ['drop', 'Fall'], ['slide', 'Slide in'], ['zoom', 'Zoom out'], ['pop', 'Pop'], ['unfold', 'Unfold'], ['stretch', 'Stretch'], DYNAMIC],
         'condense',
       ),
       range('boxSpeed', 'Speed', 30, 250, 5, '%', 100),
@@ -255,7 +273,7 @@ export const LOOK = [
     title: 'Text comes in',
     open: true,
     fields: [
-      choice('textIn', 'How', [['none', 'With its box'], ['fade', 'Fade'], ['rise', 'Rise'], ['slide', 'Slide'], ['blur', 'Sharpen'], ['grow', 'Grow']], 'none'),
+      choice('textIn', 'How', [['none', 'With its box'], ['fade', 'Fade'], ['rise', 'Rise'], ['slide', 'Slide'], ['blur', 'Sharpen'], ['grow', 'Grow'], DYNAMIC], 'none'),
       range('textStep', 'Time between two lines', 0, 160, 5, 'ms', 40),
       choice('countUp', 'Numbers', [['off', 'Stand still'], ['on', 'Count up']], 'off'),
     ],
@@ -265,8 +283,8 @@ export const LOOK = [
     title: 'Rows change',
     open: true,
     fields: [
-      choice('turn', 'How', [['flip', 'Flip'], ['spin', 'Spin'], ['roll', 'Roll'], ['fade', 'Fade']], 'flip'),
-      choice('turnFrom', 'First', [['near', 'The chosen row'], ['top', 'The top row'], ['bottom', 'The bottom row'], ['random', 'Any row']], 'near'),
+      choice('turn', 'How', [['flip', 'Flip'], ['spin', 'Spin'], ['roll', 'Roll'], ['fade', 'Fade'], DYNAMIC], 'flip'),
+      choice('turnFrom', 'First', [['near', 'The chosen row'], ['top', 'The top row'], ['bottom', 'The bottom row'], ['random', 'Any row'], DYNAMIC], 'near'),
       range('turnSpeed', 'Speed', 30, 250, 5, '%', 100),
       range('turnStep', 'Time between two rows', 0, 160, 2, 'ms', 34),
     ],
@@ -279,7 +297,7 @@ export const LOOK = [
       range('speed', 'Speed', 0, 4, 0.05, '×', 0.45),
       range('sectionSpeed', 'Speed behind the sections', 0, 200, 5, '%', 70),
       range('menuSpeed', 'Speed around the menu', 0, 200, 5, '%', 60),
-      choice('flow', 'Direction', [['mixed', 'Against each other'], ['left', 'All to the left'], ['right', 'All to the right']], 'mixed'),
+      choice('flow', 'Direction', [['mixed', 'Against each other'], ['left', 'All to the left'], ['right', 'All to the right'], DYNAMIC], 'mixed'),
       range('breathe', 'Breathing', 0, 100, 1, '%', 0, 'The rows swell and shrink in slow waves.'),
       range('lean', 'Tilt with the pointer', 0, 12, 0.5, '°', 0),
       range('away', 'Move away from the pointer', 0, 80, 1, 'px', 0),
@@ -339,11 +357,13 @@ export const DEFAULT_LOOK = /** @type {any} */ (Object.fromEntries(SETTINGS.map(
  */
 export const upgradeLook = (look) => {
   if (!look || typeof look !== 'object') return look;
-  const { cardWidth, fill, font: big } = look;
+  const { cardWidth, fill, font: big, white, black } = look;
   return {
     ...(cardWidth ? { heroWidth: Math.round(cardWidth / 14.4) } : {}),
     ...(fill ? { boxWidth: fill, boxHeight: fill } : {}),
     ...(big ? { headFont: big, menuFont: big } : {}),
+    ...(white === undefined ? {} : { menuWhite: white }),
+    ...(black === undefined ? {} : { menuBlack: black }),
     ...look,
   };
 };
@@ -372,7 +392,7 @@ const pair = (/** @type {string} */ head, /** @type {string} */ text, bold = 800
 /**
  * Places to start from, for each page of the playground. They only change that page:
  * everything they do not name gets its usual value, and all other pages stay.
- * @type {Record<string, { title: string, keys: string[], list: [string, Partial<Look>][] }>}
+ * @type {Record<string, { title: string, hint?: string, keys: string[], list: [string, Partial<Look>][] }>}
  */
 export const PRESETS = {
   Glass: {
@@ -424,6 +444,7 @@ export const PRESETS = {
   },
   Motion: {
     title: 'Start from',
+    hint: 'Dynamic picks a new motion each time. Random picks one now and keeps it.',
     keys: keysOf('Motion'),
     list: [
       ['Default', {}],
@@ -434,6 +455,7 @@ export const PRESETS = {
       ['Water', { boxIn: 'stretch', boxBounce: 62, boxSpeed: 85, textIn: 'fade', turn: 'roll', turnStep: 40, breathe: 60, float: 8, away: 24, speed: 0.55 }],
       ['Slides', { boxIn: 'slide', boxBounce: 20, boxDelay: 90, textIn: 'slide', turn: 'roll', turnFrom: 'top', flow: 'left' }],
       ['Still', { boxIn: 'fade', boxSpeed: 160, boxBounce: 0, turn: 'fade', turnStep: 0, turnSpeed: 160, speed: 0, sectionSpeed: 0, menuSpeed: 0, hoverShift: 0, hoverScale: 0, hoverLens: 0, wheel: 0 }],
+      ['Dynamic', { boxIn: 'dynamic', boxBounce: 44, boxDelay: 120, textIn: 'dynamic', turn: 'dynamic', turnFrom: 'dynamic', turnStep: 44, flow: 'dynamic', countUp: 'on' }],
     ],
   },
 };

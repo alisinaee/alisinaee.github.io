@@ -10,7 +10,7 @@ export const app = document.getElementById('app')!;
 export const preview = new URLSearchParams(location.search).has('preview') && window.parent !== window;
 
 /** `painted` runs after the first showing, and after every change of the text or the settings. */
-export function live(page: string, render: (content: any) => string, vars: (look: Look) => Record<string, string>, painted: (look: Look, fresh: boolean) => void) {
+export async function live(page: string, render: (content: any) => string, vars: (look: Look) => Record<string, string>, painted: (look: Look, fresh: boolean) => void) {
   let content = JSON.parse(document.getElementById('content')!.textContent!);
   let files: Record<string, string> = {};
   let shown = '';
@@ -21,7 +21,7 @@ export function live(page: string, render: (content: any) => string, vars: (look
     if (fresh) app.innerHTML = shown = html;
     painted(content.look, fresh);
   };
-  const own = preview ? null : ownEdits(content);
+  const own = preview ? null : await ownEdits(content);
   if (own) {
     content = own;
     files = ownFiles();

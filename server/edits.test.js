@@ -1,0 +1,89 @@
+// What the owner changed has to outlive every update of the site.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, test } from 'node:test';
+import { carry, onTop } from '../src/shared/edits.js';
+import { contentHash } from '../src/shared/look.js';
+import { cleanContent, cleanLook } from '../src/shared/schema.js';
+import { DEFAULT_LOOK, SETTINGS } from '../src/shared/settings.js';
+import { sample } from './sample.js';
+
+/** The sample with a change. */
+const but = (change, from = sample) => {
+  const copy = structuredClone(from);
+  change(copy);
+  return copy;
+};
+const names = (list) => list.map((x) => x.name);
+
+describe('edits and updates', () => {
+  test('each side keeps what only it changed, and where both did the edits win', () => {
+    const mine = but((c) => ((c.profile.role = 'Mine'), (c.profile.status = 'Mine'), (c.contact.links[0].note = '@mine')));
+    const now = but((c) => ((c.profile.role = 'Newer'), (c.profile.place = 'Newer'), (c.contact.links[0].url = 'https://example.com/newer'), (c.about.summary = 'Newer')));
+    const out = carry(sample, mine, now);
+    assert.deepEqual([out.profile.role, out.profile.status, out.profile.place, out.about.summary], ['Mine', 'Mine', 'Newer', 'Newer']);
+    assert.deepEqual(out.contact.links, [{ label: 'GitHub', note: '@mine', url: 'https://example.com/newer' }]);
+    assert.deepEqual(cleanContent(out), out);
+  });
+
+  test('without edits it is the version online, and without an update it is the edits', () => {
+    const other = but((c) => (c.projects.reverse(), (c.look.white = 60), (c.skills = [])));
+    assert.deepEqual(carry(sample, sample, other), other);
+    assert.deepEqual(carry(sample, other, sample), other);
+  });
+
+  test('a look that was changed stays as it is in all of its settings', () => {
+    const now = but((c) => ((c.look.white = 50), (c.look.blur = 30)));
+    assert.deepEqual(carry(sample, but((c) => (c.look.grow = 200)), now).look, { ...sample.look, grow: 200 });
+    assert.deepEqual(carry(sample, but((c) => (c.profile.role = 'Mine')), now).look, now.look);
+  });
+
+  test('lists: new entries come in at their place, and deleted ones stay deleted', () => {
+    const like = (name) => ({ ...sample.projects[0], name });
+    const from = but((c) => (c.projects = ['a', 'b', 'c', 'd'].map(like)));
+    const after = (mine, now) => names(carry(from, but((c) => (c.projects = mine.map(like)), from), but((c) => (c.projects = now.map(like)), from)).projects).join('');
+    assert.equal(after(['a', 'c', 'd'], ['new', 'a', 'b', 'c', 'd']), 'newacd');
+    assert.equal(after(['a', 'c', 'd'], ['a', 'b', 'new', 'c', 'd']), 'anewcd');
+    assert.equal(after(['a', 'b', 'mine', 'c', 'd'], ['a', 'b', 'c', 'd', 'new']), 'abminecdnew');
+    assert.equal(after(['a', 'b', 'c', 'd', 'mine'], ['a', 'b', 'c']), 'abcmine');
+    // The order is the one online, until something is moved here.
+    assert.equal(after(['a', 'b', 'c', 'd', 'mine'], ['d', 'a', 'b', 'c']), 'dmineabc');
+    assert.equal(after(['b', 'a', 'c', 'd'], ['d', 'a', 'new', 'b', 'c']), 'banewcd');
+    assert.equal(after(['same'], ['a', 'b', 'c', 'd', 'same']), 'same');
+    // An entry that the update takes out stays when it was edited here.
+    const edited = but((c) => (c.projects[1].summary = 'Mine'), from);
+    assert.deepEqual(names(carry(from, edited, but((c) => c.projects.splice(1, 2), from)).projects), ['a', 'b', 'd']);
+  });
+
+  test('lists: two entries with the same name are not mixed up', () => {
+    const from = but((c) => (c.experience[1].name = c.experience[0].name));
+    const out = carry(from, but((c) => (c.experience[1].role = 'Mine'), from), but((c) => ((c.experience[0].role = 'Newer'), (c.experience[1].summary = 'Newer')), from)).experience;
+    assert.deepEqual(out.map((x) => [x.role, x.start, x.summary]), [['Newer', '2024-10', from.experience[0].summary], ['Mine', '2021-06', 'Newer'], ['Developer', '2020-01', from.experience[2].summary]]);
+  });
+
+  test('of two panels, the one that saved last says what the edits started from', () => {
+    const [mine, newer] = [but((c) => (c.look.white = 72)), but((c) => (c.profile.role = 'Newer'))];
+    const role = (kept, online = newer) => onTop({ edits: mine, ...kept }, online)?.profile.role;
+    assert.equal(role({ from: sample }), 'Newer');
+    assert.equal(role({ from: newer }), sample.profile.role);
+    assert.equal(role({ from: sample, base: contentHash(sample) }), 'Newer');
+    assert.equal(role({ from: newer, base: contentHash(sample) }), undefined);
+    assert.equal(role({ base: contentHash(newer) }), sample.profile.role);
+    assert.equal(role({ base: contentHash(sample) }), undefined);
+    assert.equal(role({}), undefined);
+  });
+
+  // A new setting goes into the file. Nothing in it may ever be taken out, or a look that somebody
+  // saved would change with the next update.
+  test('every value that could ever be saved is still understood', () => {
+    const before = JSON.parse(readFileSync(new URL('./settings-before.json', import.meta.url), 'utf8'));
+    for (const [key, values] of Object.entries(before)) for (const v of values) assert.equal(cleanLook({ ...DEFAULT_LOOK, [key]: v })[key], v, `${key}: ${v}`);
+    for (const { key, type, min, max, options } of SETTINGS) assert.deepEqual((type === 'range' ? [min, max] : options.map(([k]) => k)).filter((v) => !before[key]?.includes(v)), [], `${key} is not in settings-before.json`);
+  });
+
+  test('a look from before a setting was there looks the same', () => {
+    const { menuWhite, menuBlack, growSpeed, growBounce, growDim, ...before } = { ...DEFAULT_LOOK, white: 72, black: 9 };
+    assert.deepEqual(cleanLook(before), { ...before, menuWhite: 72, menuBlack: 9, growSpeed: 100, growBounce: 22, growDim: 0 });
+    assert.deepEqual(cleanLook({ ...before, menuWhite: 100, menuBlack: 0 }).menuWhite, 100);
+  });
+});

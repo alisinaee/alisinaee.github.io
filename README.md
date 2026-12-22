@@ -28,7 +28,7 @@ Open **Playground** in the admin panel. It has the settings on the left and a la
 | **Glass** | warp, edge, light, blur and colour |
 | **Boxes** | width and height in % of the screen, for computers and phones |
 | **Text** | fonts, sizes, boldness and opacity, for headings, text and small text each |
-| **Rows** | big rows, small rows and menu rows, each with its own font |
+| **Rows** | big rows, small rows and menu rows, each with its own font. The menu has its own black and white, and you set how big the row under the pointer gets |
 | **Motion** | how boxes and text come in, how rows change and run |
 | **Simple** | colours, fonts, size and width of the simple page |
 | **PDF** | your data or your own file, fonts, size, margins and photo |
@@ -37,9 +37,12 @@ Open **Playground** in the admin panel. It has the settings on the left and a la
 | --- | --- |
 | **Saved** | brings back what your site uses now, for this part only |
 | the names next to it | ready looks, for this part only |
+| **Random** | makes up one look and keeps it |
+| **Dynamic**, under Motion | your site picks a new motion each time |
 | **Keep this one** | keeps all settings together as a look for later, on all your devices |
 | **Compare** | shows the saved look while you hold it |
-| **Play again** | plays the motion once more |
+| **Play again** | plays the motion once more. It is also what visitors see when they open the site |
+| **Show it**, under Rows | lets the rows of the menu get big, one after the other |
 | **Copy values** | copies all settings as text |
 
 ## The PDF
@@ -89,6 +92,8 @@ This repository includes `.github/workflows/deploy.yml`, so both the site and th
 3. Push to `main`. The workflow runs the tests, builds the site, exports it (including `/admin`) and deploys it automatically.
 
 To edit the site online, open `/admin` and sign in with your username and password. In browser mode, changes save in your browser so you can edit and preview everything right away. To publish changes live to everyone, open **Account** in the panel and connect a fine-grained GitHub personal access token for that one repository with **Contents: Read and write** (there is a prepared link there). Each **Save** then makes one commit to `main` and updates the live site in about a minute. Kept looks are saved to `data/looks.json` with `[skip ci]`, so they do not trigger a rebuild.
+
+What you save in your browser is safe when the site gets an update. Your changes stay on top of the new version, and changes in the playground that you did not save yet are there again when you come back.
 
 **As plain files**, for other static hosts:
 

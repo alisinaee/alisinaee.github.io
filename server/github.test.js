@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, test } from 'node:test';
 import { repository } from '../src/admin/github.ts';
 import { contentHash } from '../src/shared/look.js';
+import { cleanContent } from '../src/shared/schema.js';
 import { DEFAULT_LOOK } from '../src/shared/settings.js';
 import { fakeGitHub, nameOf } from './fake-github.js';
 import { PNG, sample } from './sample.js';
@@ -58,7 +59,7 @@ describe('the admin panel on GitHub', () => {
     assert.deepEqual(await panel('GET', '/api/session'), { signedIn: true, needsSetup: false, github: false });
 
     const loaded = await panel('GET', '/api/content');
-    assert.deepEqual(loaded, { content: sample, tag: 'published', local: false, base: contentHash(sample), old: null });
+    assert.deepEqual(loaded, { content: sample, tag: 'published', local: false, online: sample, base: contentHash(sample), old: null });
     assert.deepEqual(site.calls, ['/content.json']);
 
     loaded.content.profile.role = 'Edited here';
@@ -75,31 +76,84 @@ describe('the admin panel on GitHub', () => {
     assert.deepEqual([sessionStorage.all.size, localStorage.all.size], [0, 0]);
   });
 
-  test('an update of the site never deletes the edits of this browser', async () => {
+  test('an update of the site never touches the edits of this browser', async () => {
     const site = browser();
-    const panel = open();
-    const { content } = await panel('GET', '/api/content');
+    const { content } = await open()('GET', '/api/content');
     content.profile.role = 'Edited here';
-    await panel('PUT', '/api/content', { content });
-    await panel('POST', '/api/looks', { look: { ...DEFAULT_LOOK, bulge: 4 } });
+    content.look = { ...content.look, white: 72, grow: 200 };
+    await open()('PUT', '/api/content', { content });
+    await open()('POST', '/api/looks', { look: { ...DEFAULT_LOOK, bulge: 4 } });
+    const kept = new Map(localStorage.all);
 
-    site.online = { ...sample, profile: { ...sample.profile, role: 'Newer' } };
+    site.online = cleanContent({ ...sample, profile: { ...sample.profile, role: 'Newer', status: 'Newer' }, look: { ...sample.look, white: 50, blur: 40 } });
     for (const turn of ['first', 'second']) {
-      const now = await panel('GET', '/api/content');
-      assert.deepEqual([now.content.profile.role, now.local, now.old.profile.role], ['Newer', false, 'Edited here'], turn);
+      const now = await open()('GET', '/api/content');
+      assert.deepEqual([now.content.profile.role, now.content.profile.status, now.local, now.old], ['Edited here', 'Newer', true, null], turn);
+      assert.deepEqual([now.content.look, now.online], [content.look, site.online], turn);
+      assert.deepEqual(localStorage.all, kept, turn);
     }
-    assert.equal((await panel('GET', '/api/looks')).kept.length, 1);
-    // New edits do not touch the ones that wait.
-    const fresh = structuredClone(site.online);
-    fresh.profile.role = 'Edited again';
-    await panel('PUT', '/api/content', { content: fresh });
-    const now = await panel('GET', '/api/content');
-    assert.deepEqual([now.content.profile.role, now.old.profile.role], ['Edited again', 'Edited here']);
-    await panel('DELETE', '/api/old');
-    assert.deepEqual([(await panel('GET', '/api/content')).old, (await panel('GET', '/api/content')).content.profile.role], [null, 'Edited again']);
+    // The next save starts from the version that was online then, and the next update comes on top of that.
+    const next = await open()('GET', '/api/content');
+    next.content.look.white = 90;
+    await open()('PUT', '/api/content', { content: next.content });
+    site.online = cleanContent({ ...site.online, profile: { ...site.online.profile, status: 'Newest' } });
+    const now = await open()('GET', '/api/content');
+    assert.deepEqual([now.content.profile.role, now.content.profile.status, now.content.look.white, now.content.look.grow], ['Edited here', 'Newest', 90, 200]);
     // Edits that cannot be read are no reason not to open.
     localStorage.setItem('demo-content', '{"profile":');
-    assert.equal((await panel('GET', '/api/content')).content.profile.role, 'Newer');
+    assert.equal((await open()('GET', '/api/content')).content.profile.role, 'Newer');
+  });
+
+  /** What a panel from before the menu had its own settings would have kept. */
+  const before = (content) => ({ ...content, look: Object.fromEntries(Object.entries(content.look).filter(([k]) => !/^(menuWhite|menuBlack|grow[A-Z])/.test(k))) });
+
+  test('an update that only brings new settings leaves the edits of an older panel in use', async () => {
+    browser();
+    localStorage.setItem('demo-content', JSON.stringify(before({ ...sample, look: { ...sample.look, white: 72 } })));
+    localStorage.setItem('demo-base', contentHash(before(sample)));
+    const now = await open()('GET', '/api/content');
+    assert.deepEqual([now.local, now.old, now.content], [true, null, { ...sample, look: { ...sample.look, white: 72, menuWhite: 72 } }]);
+    await open()('PUT', '/api/content', { content: now.content });
+    assert.deepEqual([...localStorage.all.keys()].sort(), ['demo-content', 'demo-from']);
+  });
+
+  test('edits of an older panel that started from something unknown wait until they are loaded', async () => {
+    browser();
+    const from = (white) => {
+      localStorage.setItem('demo-content', JSON.stringify(before({ ...sample, look: { ...sample.look, white } })));
+      localStorage.setItem('demo-base', 'unknown');
+    };
+    from(72);
+    for (const turn of ['first', 'second']) {
+      const now = await open()('GET', '/api/content');
+      assert.deepEqual([now.local, now.content, now.old.look.white], [false, sample, 72], turn);
+    }
+    // New edits do not touch the ones that wait.
+    await open()('PUT', '/api/content', { content: { ...sample, look: { ...sample.look, white: 90 } } });
+    const now = await open()('GET', '/api/content');
+    assert.deepEqual([now.content.look.white, now.old.look.white], [90, 72]);
+    // When others have to wait, the look of the first ones is among the kept looks.
+    from(60);
+    assert.equal((await open()('GET', '/api/content')).old.look.white, 60);
+    assert.deepEqual((await open()('GET', '/api/looks')).kept.map((k) => [k.name, k.look.white]), [['Mine 1', 72]]);
+    await open()('DELETE', '/api/old');
+    assert.equal((await open()('GET', '/api/content')).old, null);
+  });
+
+  test('a save that this browser has no room for leaves the last one as it was', async () => {
+    browser();
+    const { content } = await open()('GET', '/api/content');
+    await open()('PUT', '/api/content', { content: { ...content, look: { ...content.look, white: 72 } } });
+    const kept = new Map(localStorage.all);
+    const { setItem } = localStorage;
+    localStorage.setItem = (k, v) => {
+      if (k === 'demo-from' && v !== kept.get(k)) throw new Error('QuotaExceededError');
+      setItem(k, v);
+    };
+    const panel = open();
+    globalThis.fetch = async () => new Response(text({ ...sample, profile: { ...sample.profile, role: 'Newer' } }));
+    await assert.rejects(panel('PUT', '/api/content', { content }), refused(413, /storage is full/));
+    assert.deepEqual(localStorage.all, kept);
   });
 
   test('edits, pictures and looks of this browser go online with the first save after GitHub is connected', async () => {
@@ -110,14 +164,15 @@ describe('the admin panel on GitHub', () => {
     await open()('PUT', '/api/content', { content });
     await open()('POST', '/api/looks', { look: { ...DEFAULT_LOOK, bulge: 4 } });
 
-    // Another visit, so nothing is left in memory.
+    // Another visit, so nothing is left in memory. GitHub already has something newer.
+    git.push({ 'data/content.json': text({ ...sample, profile: { ...sample.profile, role: 'Newer' } }) });
     site.github = true;
     const panel = open();
     await panel('POST', '/api/github-token', { token: 'may-write' });
     const remote = await panel('GET', '/api/content');
-    assert.deepEqual([remote.content.profile.photo, remote.base, remote.old.profile.photo], [sample.profile.photo, contentHash(sample), url]);
+    assert.deepEqual([remote.content.profile.photo, remote.content.profile.role, remote.old.profile.photo, remote.old.profile.role], [sample.profile.photo, 'Newer', url, 'Newer']);
     await panel('PUT', '/api/content', { content: remote.old, tag: remote.tag });
-    assert.equal(git.history().length, 2);
+    assert.equal(git.history().length, 3);
     assert.deepEqual(git.file(`data${url}`), PNG);
     assert.equal(JSON.parse(git.file('data/content.json')).profile.photo, url);
     assert.deepEqual(JSON.parse(git.file('data/looks.json')).map((k) => [k.name, k.look.bulge]), [['Mine 1', 4]]);
@@ -179,6 +234,15 @@ describe('the admin panel on GitHub', () => {
     assert.equal(git.paths().includes(`data${unused.url}`), false);
     assert.equal(saved.tag, nameOf(text(content)));
     assert.deepEqual(await api('GET', '/api/content'), { ...saved, base: contentHash(content), old: null });
+  });
+
+  test('settings that came with an update are not named as a change', async () => {
+    git.push({ 'data/content.json': text(before(sample)) });
+    const { content, tag } = await api('GET', '/api/content');
+    content.profile.role = 'Something new';
+    await api('PUT', '/api/content', { content, tag });
+    assert.equal(git.history()[0].message, 'Update profile');
+    assert.equal(JSON.parse(git.file('data/content.json')).look.menuWhite, content.look.white);
   });
 
   test('the private address of the account never gets into a commit', async () => {

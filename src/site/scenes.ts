@@ -19,6 +19,16 @@ const dimText = (p: Paint, k: number): Paint => ({ bg: p.bg, fg: mixRgb(p.bg, p.
 const fadePaint = (p: Paint, to: RGB, k: number): Paint => ({ bg: mixRgb(to, p.bg, k), fg: mixRgb(to, p.fg, k) });
 const shadePaint = (p: Paint, k: number): Paint => ({ bg: scaleRgb(p.bg, k), fg: scaleRgb(p.fg, k) });
 
+/** The same rows before their text is there. */
+export const empty = (s: LaneScene): LaneScene => ({ ...s, color: (i) => ({ bg: s.color(i).bg, fg: s.color(i).bg, tone: [0, 1] }) });
+
+/** A black row with white letters, and the other way round. Both are set from 0 to 100. */
+const pair = (light: number, dark: number): { black: Paint; white: Paint } => {
+  const bg = grey(dark / 100, 0.004);
+  const fg = grey(light / 100);
+  return { black: { bg, fg }, white: { bg: fg, fg: bg } };
+};
+
 const mod = (i: number, n: number) => ((i % n) + n) % n;
 const even = (i: number) => i % 2 === 0;
 const unique = (list: unknown[]) => [...new Set(list.map((v) => String(v ?? '').trim()).filter(Boolean))];
@@ -83,8 +93,6 @@ export function buildScenes(c: any): Scenes {
   const { homeCycle, section: topic } = buildTopics(c);
   const note = notes(c);
   const small = (i: number) => (note.length ? note[mod((i - 1) / 2, note.length)] : [' ']);
-  const light = c.look.white / 100;
-  const dark = c.look.black / 100;
   const rowDim = (c.look.rowDim ?? 100) / 100;
   const smallDim = (c.look.smallDim ?? 100) / 100;
   const outerFade = (c.look.menuOuterFade ?? 100) / 100;
@@ -93,8 +101,8 @@ export function buildScenes(c: any): Scenes {
   const menuSpeed = (c.look.menuSpeed ?? 60) / 100;
   const sectionSpeed = (c.look.sectionSpeed ?? 70) / 100;
 
-  const black: Paint = { bg: grey(dark, 0.004), fg: grey(light) };
-  const white: Paint = { bg: black.fg, fg: black.bg };
+  const { black, white } = pair(c.look.white, c.look.black);
+  const title = pair(c.look.menuWhite, c.look.menuBlack);
   const outerBase = outerStyle === 'light' ? white.bg : black.bg;
   const color = (i: number) => {
     const base = even(i) ? black : white;
@@ -114,9 +122,9 @@ export function buildScenes(c: any): Scenes {
       if (idx >= 0) return [String(c.menu[SECTIONS[idx]] ?? SECTIONS[idx])];
       return home.text(i);
     },
-    // The four titles stay crisp black/white alternating. Outer rows respect the Playground controls.
+    // The four titles take turns in the black and white of the menu. The rows around them have their own controls.
     color: (i) => {
-      if (i >= -2 && i <= 4) return mod(i + 2, 4) === 0 ? black : white;
+      if (i >= -2 && i <= 4) return mod(i + 2, 4) === 0 ? title.black : title.white;
       const base =
         outerStyle === 'dark'
           ? black

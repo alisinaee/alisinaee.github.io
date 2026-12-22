@@ -3,15 +3,16 @@ import './styles.css';
 import { familyOf, lookVars, weightOf, type Look } from '../shared/look.js';
 import { lend, ownEdits, ownFiles } from '../shared/own';
 import { renderApp, SECTIONS } from '../shared/render.js';
-import { MENU_LANES, LaneField, type Change, type LaneStyle, type Letters } from './gl/lanes';
+import { MENU_LANES, LaneField, type Change, type LaneMoves, type Letters } from './gl/lanes';
 import { clamp, Spring } from './gl/spring';
 import { Stage, type GlassDraw } from './gl/stage';
 import { Bar } from './dock';
+import { thisTime } from './dynamic';
 import { fitText, lines, NumberRun, textIn } from './text';
 import { GlassBody, through, type View } from './glass';
 import { Pace } from './pace';
 import { bindPulls } from './pull';
-import { buildScenes, type SceneId, type Scenes, type SectionId } from './scenes';
+import { buildScenes, empty, type SceneId, type Scenes, type SectionId } from './scenes';
 
 const root = document.documentElement;
 const app = document.getElementById('app')!;
@@ -20,7 +21,7 @@ const $$ = <T extends Element = HTMLElement>(sel: string, from: ParentNode = doc
 
 const preview = new URLSearchParams(location.search).has('preview') && window.parent !== window;
 let content = JSON.parse(document.getElementById('content')!.textContent!);
-const own = preview ? null : ownEdits(content);
+const own = preview ? null : await ownEdits(content);
 if (own) {
   content = own;
   app.innerHTML = lend(renderApp(content), ownFiles());
@@ -74,6 +75,8 @@ function slabs(id: SectionId): GlassBody[] {
 
 /** The glass that belongs to a place. The menu has none. */
 const boxes = (id: SceneId): GlassBody[] => (id === 'home' ? [hero] : isSection(id) ? slabs(id) : []);
+/** The rows that belong to a place. */
+const rowsOf = (id: SceneId) => (isSection(id) ? scenes.section[id] : scenes[id]);
 
 /** Finds the elements again after the markup was replaced. */
 function bind() {
@@ -147,8 +150,9 @@ function enter(next: Route, o: { how?: Change; from?: number; focus?: boolean; a
     for (const b of leaving) if (!arriving.includes(b)) cut ? b.snap(false) : b.hide();
     if (cut) for (const b of arriving) b.snap(true);
     else arrive(arriving, how === 'place' ? 0.4 : 0.16, o.again);
-    const lanes = scene === 'home' ? scenes.home : scene === 'menu' ? scenes.menu : scenes.section[scene];
-    field?.show(lanes, how, o.from ?? laneOf(isSection(scene) ? scene : prev));
+    // The menu always grows out of the lanes in the same way.
+    if (how === 'place') moveLanes();
+    field?.show(rowsOf(scene), how, o.from ?? laneOf(isSection(scene) ? scene : prev), o.again);
   }
 
   const button = bar.button('menu');
@@ -170,9 +174,16 @@ function enter(next: Route, o: { how?: Change; from?: number; focus?: boolean; a
   }
 }
 
+/** How the lanes turn and run from now on. */
+function moveLanes() {
+  const o = thisTime(look(), 'turn', 'turnFrom', 'flow');
+  if (field) field.moves = { turn: o.turn, from: o.turnFrom, flow: o.flow } as LaneMoves;
+}
+
 /** Lets boxes come in one after the other, and their text with them. */
 function arrive(list: GlassBody[], wait: number, again = false) {
-  const o = look();
+  if (!list.length) return;
+  const o = thisTime(look(), 'boxIn', 'textIn');
   list.forEach((b, i) => {
     const after = calm.matches ? 0 : wait + (i * o.boxDelay) / 1000;
     if (again) b.snap(false);
@@ -234,7 +245,7 @@ function pick(el: HTMLElement, id: string | null, quiet = false) {
     const fresh = on && !d.classList.contains('is-on');
     if (fresh && !quiet) $('.pane-detail .scroll', el).scrollTop = 0;
     d.classList.toggle('is-on', on);
-    if (fresh && !quiet && wide.matches && !calm.matches) textIn(lines(d), look());
+    if (fresh && !quiet && wide.matches && !calm.matches) textIn(lines(d), thisTime(look(), 'textIn'));
   }
   fitSection(el);
   const thumb = $('.thumb', el);
@@ -369,6 +380,20 @@ function bindMenu() {
   });
 }
 
+let guide = 0;
+/** For the settings in the panel: the rows of the menu get big one after the other, as if a pointer went over them. */
+function showHover(left: number = MENU_LANES.length) {
+  clearTimeout(guide);
+  if (scene !== 'menu' || !field) return;
+  const f = field;
+  if (f.active === null) f.point(MENU_LANES[1]);
+  guide = window.setTimeout(() => {
+    if (left === 1) return f.point(null);
+    f.point(MENU_LANES[(MENU_LANES.findIndex((lane) => lane === f.active) + 1) % MENU_LANES.length]);
+    showHover(left - 1);
+  }, 420 + 30_000 / look().growSpeed);
+}
+
 /** Keeps the real links exactly on top of the drawn lanes. */
 function trackLinks() {
   if (!field || scene !== 'menu') return;
@@ -428,6 +453,7 @@ const aimLight = () => {
 /** A soft lens that swims after the pointer. */
 const pointer = { x: new Spring(0, 3.2, 0.8), y: new Spring(0, 3.2, 0.8), k: new Spring(0, 1.6, 1) };
 const track = (e: PointerEvent) => {
+  clearTimeout(guide);
   const fresh = pointer.k.value < 0.02;
   for (const [s, v] of [[pointer.x, e.clientX], [pointer.y, e.clientY]] as const) fresh ? s.snap(v) : (s.target = v);
   pointer.k.target = calm.matches ? 0 : 1;
@@ -502,15 +528,15 @@ function layout() {
       rows: o.rows,
       small: o.small / 100,
       grow: o.grow / 100,
+      growPace: o.growSpeed / 100,
+      growSwing: o.growBounce / 100,
+      growDim: o.growDim / 100,
       menuHeight: o.menuHeight / 100,
       menuOuterHeight: o.menuOuterHeight / 100,
       icon: o.rowIconSize / 100,
       punch: o.rowIcons / 100,
-      turn: o.turn as LaneStyle['turn'],
-      from: o.turnFrom as LaneStyle['from'],
       pace: o.turnSpeed / 100,
       step: o.turnStep / 1000,
-      flow: o.flow as LaneStyle['flow'],
       breathe: o.breathe / 100,
       away: o.away,
     });
@@ -571,10 +597,11 @@ function restyle(next: Look) {
   content.look = next;
   for (const [key, value] of Object.entries(lookVars(next))) root.style.setProperty(key, value);
   $('.bar').classList.toggle('is-short', next.barWords === 'icons');
-  const sceneKeys = ['white', 'black', 'rowDim', 'smallDim', 'menuOuterFade', 'menuOuterShade', 'menuOuterStyle', 'menuSpeed', 'sectionSpeed'] as const;
+  if ((['turn', 'turnFrom', 'flow'] as const).some((k) => before[k] !== next[k])) moveLanes();
+  const sceneKeys = ['white', 'black', 'rowDim', 'smallDim', 'menuWhite', 'menuBlack', 'menuOuterFade', 'menuOuterShade', 'menuOuterStyle', 'menuSpeed', 'sectionSpeed'] as const;
   if (sceneKeys.some((k) => before[k] !== next[k])) {
     scenes = buildScenes(content);
-    field?.recolor(scene === 'home' ? scenes.home : scene === 'menu' ? scenes.menu : scenes.section[scene]);
+    field?.recolor(rowsOf(scene));
   }
   layout();
   const fonts = ['font', 'smallFont', 'menuFont', 'headFont', 'textFont'] as const;
@@ -639,6 +666,7 @@ window.addEventListener('message', (e) => {
   if (type === 'look' && settings) return restyle(settings);
   if (type === 'go' && place) return jump(toRoute(place));
   if (type === 'replay') return enter({ scene, item }, { how: 'place', again: true });
+  if (type === 'hover') return showHover();
   if (type !== 'draft' || !draft) return;
   const to = toRoute(place ?? pathOf({ scene, item }));
   // Every edit draws the page again; the reader stays where they are, and nothing slides in again.
@@ -689,15 +717,30 @@ async function start() {
   }
   const route = parse(location.pathname);
   if (history.state?.menu) history.replaceState({}, '', location.href);
+  moveLanes();
   layout();
   enter(route, { how: 'cut' });
   layout();
-  // First look: the lanes are there, then the glass comes in on top of them.
-  if (stage && !calm.matches && !preview) arrive(boxes(route.scene), 0.25, true);
-  $('.is-first')?.classList.remove('is-first');
+  // The first box, until now without the script. It is not there when this browser has its own edits.
+  const first = document.querySelector('.is-first');
+  const intro = field !== null && !calm.matches && !preview;
+  // Somebody may be reading it already, because the script took long. Then it stays.
+  const late = first !== null && Number(getComputedStyle(first).opacity) > 0;
+  if (intro) {
+    field!.show(empty(rowsOf(scene)), 'cut');
+    if (!late) for (const b of boxes(scene)) b.snap(false);
+  }
+  first?.classList.remove('is-first');
   root.classList.add('is-ready');
   last = performance.now();
   requestAnimationFrame(frame);
+  // The rows start as empty as they were until now. They turn and the glass comes in like at any other
+  // place, but only after the first two pictures, because those take longer.
+  if (intro) requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (scene !== route.scene) return;
+    field!.show(rowsOf(scene), 'place', laneOf(scene), true);
+    if (!late) arrive(boxes(scene), 0.4);
+  }));
   setTimeout(preheat, 700);
   document.fonts.ready.then(layout);
   if (preview) window.parent.postMessage({ type: 'ready', page: '/' }, location.origin);

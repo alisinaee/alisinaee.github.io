@@ -1,3 +1,4 @@
+import { onTop } from '../shared/edits.js';
 import { dropLook, joinLooks, keepLook, readKept } from '../shared/kept.js';
 import { contentHash } from '../shared/look.js';
 import { mediaName } from '../shared/media.js';
@@ -15,12 +16,18 @@ import { ApiError, type Api } from './api.ts';
 
 const SESSION_KEY = 'admin-session';
 const KEY = 'github-token';
+/** the edits of this browser, and the version that was online when they were saved */
 const DEMO_CONTENT = 'demo-content';
+const DEMO_FROM = 'demo-from';
+/** the fingerprint of that version, from older panels that kept nothing else */
 const DEMO_BASE = 'demo-base';
+/** what the site made of them, see shared/own.ts */
+const DEMO_SHOWN = 'demo-shown';
 const DEMO_LOOKS = 'demo-looks';
 const DEMO_MEDIA = 'demo-media';
-/** edits that were made before the site got a newer version */
+/** edits that are not in use now, and what they started from */
 const DEMO_OLD = 'demo-old';
+const DEMO_OLD_FROM = 'demo-old-from';
 /** "name:password", hashed */
 const ACCOUNT = '36c8ee0270a91d0d2dea3893c9ec3c1e538ea85675974e5af520294f369d77e1';
 const CONTENT = 'data/content.json';
@@ -60,7 +67,7 @@ function fromData(url: string) {
 }
 
 /** Content that this browser keeps, or nothing when it does not fit the site any more. */
-function readable(key: string) {
+function readable(key: string): any {
   try {
     const found = readJsonStorage<unknown>(key);
     return found && cleanContent(found);
@@ -69,13 +76,41 @@ function readable(key: string) {
   }
 }
 
-/** Edits that do not belong to the version that is online wait here until they are loaded or deleted. */
+/** Edits that this browser keeps, on top of the version that is online. Nothing when it is not known what they started from. */
+function edited(online: any, key: string, from: string, base: string | null = null): any {
+  try {
+    const edits = readJsonStorage<any>(key);
+    return edits && onTop({ edits, from: readJsonStorage(from), base }, online);
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps all of these in this browser, or none of them. */
+function keepAll(values: Record<string, string>) {
+  const before = Object.keys(values).map((key) => [key, localStorage.getItem(key)] as const);
+  try {
+    for (const [key, value] of Object.entries(values)) localStorage.setItem(key, value);
+  } catch {
+    for (const [key, value] of before) value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value);
+    throw new ApiError('Browser storage is full. Try smaller images or connect GitHub.', 413);
+  }
+}
+
+/** Edits that are not in use wait until they are loaded or deleted. Of the ones that waited before, the look goes to the kept looks. */
 function setAside() {
-  const edits = localStorage.getItem(DEMO_CONTENT);
-  if (!edits) return;
-  localStorage.removeItem(DEMO_CONTENT);
-  localStorage.removeItem(DEMO_BASE);
+  const [edits, from] = [DEMO_CONTENT, DEMO_FROM].map((key) => localStorage.getItem(key));
+  if (!edits || !readable(DEMO_CONTENT)) return;
+  const before = readable(DEMO_OLD);
+  for (const key of [DEMO_CONTENT, DEMO_FROM, DEMO_BASE, DEMO_SHOWN, DEMO_OLD_FROM]) localStorage.removeItem(key);
   localStorage.setItem(DEMO_OLD, edits);
+  if (from) localStorage.setItem(DEMO_OLD_FROM, from);
+  if (!before) return;
+  try {
+    localStorage.setItem(DEMO_LOOKS, JSON.stringify(joinLooks(readKept(readJsonStorage(DEMO_LOOKS)), [{ name: '', look: before.look }])));
+  } catch {
+    // No room for one more look. That is no reason not to open.
+  }
 }
 
 /** Answers the same addresses as the server, but from a repository. @param repo "owner/name" */
@@ -83,7 +118,8 @@ export function repository(repo: string, branch: string, account = ACCOUNT): Api
   const at = `/repos/${repo}`;
   let token = sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY) ?? '';
   let signedIn = sessionStorage.getItem(SESSION_KEY) !== null || localStorage.getItem(SESSION_KEY) !== null || token !== '';
-  let publishedHash = '';
+  /** The content that is online, as text, so nothing can change it by accident. */
+  let published = '';
   /** Files that were chosen but not saved yet, by their address on the site. */
   const waiting = new Map<string, Blob>();
 
@@ -176,8 +212,11 @@ export function repository(repo: string, branch: string, account = ACCOUNT): Api
 
   /** Deletes the edits of this browser. Looks that were kept stay, they have their own buttons. */
   function clearLocal() {
-    for (const key of [DEMO_CONTENT, DEMO_BASE, DEMO_OLD, DEMO_MEDIA]) localStorage.removeItem(key);
+    for (const key of [DEMO_CONTENT, DEMO_FROM, DEMO_BASE, DEMO_SHOWN, DEMO_OLD, DEMO_OLD_FROM, DEMO_MEDIA]) localStorage.removeItem(key);
   }
+
+  /** Edits that are not in use, as they would look on the version that is online. */
+  const waitingEdits = (online: any) => edited(online, DEMO_OLD, DEMO_OLD_FROM) ?? readable(DEMO_OLD);
 
   async function readPublishedContent() {
     const res = await fetch('/content.json', { cache: 'no-store' }).catch(() => {
@@ -189,7 +228,7 @@ export function repository(repo: string, branch: string, account = ACCOUNT): Api
     });
   }
 
-  const localLooks = () => readKept(readJsonStorage<unknown>(DEMO_LOOKS) ?? []);
+  const localLooks = () => readKept(readJsonStorage(DEMO_LOOKS));
   const saveLocalLooks = (kept: Awaited<ReturnType<typeof looks>>) => {
     try {
       localStorage.setItem(DEMO_LOOKS, JSON.stringify(kept));
@@ -229,33 +268,30 @@ export function repository(repo: string, branch: string, account = ACCOUNT): Api
     'POST /api/logout': async () => (forgetAll(), { ok: true }),
     'DELETE /api/local': async () => (clearLocal(), { ok: true }),
     'DELETE /api/old': async () => {
-      localStorage.removeItem(DEMO_OLD);
+      for (const key of [DEMO_OLD, DEMO_OLD_FROM]) localStorage.removeItem(key);
       if (!localStorage.getItem(DEMO_CONTENT)) localStorage.removeItem(DEMO_MEDIA);
       return { ok: true };
     },
 
-    // `base` names the version of the site, `old` are edits from before that version.
+    // `online` is the version of the site, `base` its name. `old` are edits that are not in use.
     'GET /api/content': async () => {
       if (token !== '') {
         const { data, sha } = await read(CONTENT);
         const content = cleanContent(data);
-        return { content, tag: sha, base: contentHash(content), old: readable(DEMO_OLD) };
+        return { content, tag: sha, base: contentHash(content), old: waitingEdits(content) };
       }
       const online = cleanContent(await readPublishedContent());
-      publishedHash = contentHash(online);
-      if (localStorage.getItem(DEMO_BASE) !== publishedHash) setAside();
-      const mine = readable(DEMO_CONTENT);
-      return { content: mine ?? online, tag: mine ? 'local' : 'published', local: mine !== null, base: publishedHash, old: readable(DEMO_OLD) };
+      published = JSON.stringify(online);
+      const mine = edited(online, DEMO_CONTENT, DEMO_FROM, localStorage.getItem(DEMO_BASE));
+      if (!mine) setAside();
+      return { content: structuredClone(mine ?? online), tag: mine ? 'local' : 'published', local: mine !== null, online, base: contentHash(online), old: waitingEdits(online) };
     },
     'PUT /api/content': async ({ content, tag }) => {
       const clean = cleanContent(content);
       if (token === '') {
-        try {
-          localStorage.setItem(DEMO_CONTENT, JSON.stringify(clean));
-          if (publishedHash) localStorage.setItem(DEMO_BASE, publishedHash);
-        } catch {
-          throw new ApiError('Browser storage is full. Try smaller images or connect GitHub.', 413);
-        }
+        published ||= JSON.stringify(cleanContent(await readPublishedContent()));
+        keepAll({ [DEMO_CONTENT]: JSON.stringify(clean), [DEMO_FROM]: published });
+        for (const key of [DEMO_BASE, DEMO_SHOWN]) localStorage.removeItem(key);
         return { content: clean, tag: 'local', local: true };
       }
       // Files and looks that this browser kept while there was no token go along.
@@ -266,7 +302,9 @@ export function repository(repo: string, branch: string, account = ACCOUNT): Api
       const names = await commit(async (head) => {
         const now = await read(CONTENT, head);
         if (tag && now.sha !== tag) throw new ApiError('The content was changed somewhere else since you opened it.', 409);
-        const parts = GROUPS.filter((g) => JSON.stringify(now.data[g.key]) !== JSON.stringify(clean[g.key])).map((g) => g.label.toLowerCase());
+        // Settings that came with an update are not something the owner changed.
+        const before = cleanContent(now.data);
+        const parts = GROUPS.filter((g) => JSON.stringify(before[g.key]) !== JSON.stringify(clean[g.key])).map((g) => g.label.toLowerCase());
         return { message: `Update ${parts.join(', ') || 'the content'}`, files: [[CONTENT, asFile(clean)], ...used.map(([url, file]): Files[number] => [`data${url}`, file]), ...(mine.length ? [[LOOKS, asFile(joinLooks(await looks(head), mine))] as Files[number]] : [])] };
       });
       for (const [url] of used) waiting.delete(url);

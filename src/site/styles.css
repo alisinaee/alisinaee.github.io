@@ -222,7 +222,7 @@ svg[class*='ic-'] {
   width: 100%;
   height: 100%;
   opacity: 0;
-  transition: opacity 0.5s ease;
+  transition: opacity 0.12s ease;
 }
 .gl.is-ready #stage {
   opacity: 1;
@@ -231,14 +231,24 @@ svg[class*='ic-'] {
   display: none;
 }
 
-/* Glass bodies stay hidden until the script shows them. The first one is already
-   there while it loads, as plain frosted glass. */
+/* Glass bodies stay hidden until the script lets them come in. When that takes long,
+   the first one is simply there, as plain frosted glass. */
 .hero,
 .section {
   visibility: hidden;
 }
 .is-first {
   visibility: visible;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.no-gl) .is-first {
+    animation: late 0.4s 3s backwards;
+  }
+}
+@keyframes late {
+  from {
+    opacity: 0;
+  }
 }
 html:not(.is-ready) .menu {
   visibility: hidden;

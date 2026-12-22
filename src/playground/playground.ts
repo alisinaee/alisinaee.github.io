@@ -73,7 +73,8 @@ const RANDOM: [Key, number, number][] = [
 ];
 const any = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 const between = (key: string, a: number, b: number) => tidy(SETTINGS.find((s) => s.key === key)!, a + Math.random() * (b - a));
-const anyOf = (key: string) => any(SETTINGS.find((s) => s.key === key)!.options!)[0];
+/** One of the choices, but not the one that changes by itself. */
+const anyOf = (key: string) => any(SETTINGS.find((s) => s.key === key)!.options!.filter(([value]) => value !== 'dynamic'))[0];
 const DICE: Partial<Record<Area, () => Partial<Look>>> = {
   Glass: () => Object.fromEntries(RANDOM.map(([key, a, b]) => [key, between(key, a, b)])),
   Text: () => {
@@ -92,6 +93,10 @@ const DICE: Partial<Record<Area, () => Partial<Look>>> = {
 };
 /** These only show when something comes in, so the preview plays it again. */
 const ENTRANCE = new Set(['boxIn', 'boxSpeed', 'boxBounce', 'boxDelay', 'textIn', 'textStep', 'countUp', 'turn', 'turnFrom', 'turnSpeed', 'turnStep']);
+/** These only show in the menu, and some of them only on the row under the pointer. */
+const shownBy = (what: string) => new Set(LOOK.filter((p) => p.shows === what).flatMap((p) => p.fields.map((f) => f.key)));
+const MENU = shownBy('menu');
+const HOVER = shownBy('hover');
 
 export function playground(host: Host): Playground {
   /** What is open, kept in this browser tab so a reload changes nothing. */
@@ -223,7 +228,13 @@ export function playground(host: Host): Playground {
     future = [];
     take({ ...host.look(), [key]: value });
     if (ENTRANCE.has(key)) replay(320);
+    if (MENU.has(key) || HOVER.has(key)) showMenu(HOVER.has(key));
   };
+  /** Opens the menu in the preview, and lets its rows get big as if a pointer went over them. */
+  function showMenu(hover: boolean) {
+    if (at.page !== 'menu') open('menu');
+    if (hover) post({ type: 'hover' });
+  }
   let playing = 0;
   /** Lets everything in the preview come in once more. */
   function replay(wait = 0) {
@@ -395,7 +406,7 @@ export function playground(host: Host): Playground {
     return button;
   };
   /** Places to start from, for one part of the settings. The others stay as they are. */
-  const starts = Object.entries(PRESETS).map(([area, { title, keys, list }]) => {
+  const starts = Object.entries(PRESETS).map(([area, { title, hint, keys, list }]) => {
     const again = area === 'Motion' ? () => replay(60) : undefined;
     const dice = DICE[area as Area];
     const back = () => ({ ...host.look(), ...Object.fromEntries(keys.map((k) => [k, host.saved()[k as Key]])) });
@@ -410,6 +421,7 @@ export function playground(host: Host): Playground {
         ...list.map(([name, values]) => chip(name, () => withPreset(host.look(), area, values), paints, again)),
         dice ? h('button', { type: 'button', onclick: () => (set({ ...host.look(), ...dice() }), again?.()) }, 'Random') : null,
       ),
+      hint ? h('p', { className: 'play-hint' }, hint) : null,
       area === 'Motion' ? h('button', { type: 'button', className: 'play-again', onclick: () => replay() }, 'Play again') : null,
     );
     return { area, el };
@@ -459,7 +471,7 @@ export function playground(host: Host): Playground {
       text: `${part.area} ${part.title} ${f.label} ${f.hint ?? ''} ${f.key} ${(f.options ?? []).map((o) => o[1]).join(' ')}`.toLowerCase(),
     }));
     const name = `${part.area}: ${part.title}`;
-    const box = h('details', { className: 'play-group', open: at.groups[name] ?? part.open ?? false }, h('summary', {}, part.title), ...items.map((x) => x.el));
+    const box = h('details', { className: 'play-group', open: at.groups[name] ?? part.open ?? false }, h('summary', {}, part.title), ...items.map((x) => x.el), part.shows === 'hover' ? h('button', { type: 'button', className: 'play-again', onclick: () => showMenu(true) }, 'Show it') : null);
     box.addEventListener('toggle', () => {
       if (search.value.trim()) return;
       at.groups[name] = box.open;

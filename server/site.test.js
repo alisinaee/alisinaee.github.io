@@ -11,6 +11,7 @@ import { FACES, familyOf, fontFile } from '../src/shared/look.js';
 import { paperHead, renderPaper } from '../src/shared/paper.js';
 import { formatDownloads, json, parseDownloads, pdfPath, renderApp, renderHead, safeUrl, slug, slugs } from '../src/shared/render.js';
 import { AREAS, DEFAULT_LOOK, LOOK, PRESETS, SETTINGS, withPreset } from '../src/shared/settings.js';
+import { thisTime, WAYS } from '../src/site/dynamic.ts';
 import { cleanContent, cleanLook, ContentError } from '../src/shared/schema.js';
 import { exportSite } from './export.js';
 import { createLab } from './lab.js';
@@ -156,6 +157,25 @@ describe('the look', () => {
         for (const { key } of SETTINGS) assert.equal(look[key], keys.includes(key) ? (values[key] ?? DEFAULT_LOOK[key]) : mine[key], `${name}, ${key}`);
       }
     }
+  });
+
+  test('a dynamic motion is another one each time, and always one that can be chosen', () => {
+    const keys = SETTINGS.filter((f) => f.options?.some(([value]) => value === 'dynamic')).map((f) => f.key);
+    assert.deepEqual(Object.keys(WAYS).sort(), keys.sort());
+    const [, dynamic] = PRESETS.Motion.list.find(([name]) => name === 'Dynamic');
+    const mine = withPreset(DEFAULT_LOOK, 'Motion', dynamic);
+    assert.deepEqual(keys.filter((key) => mine[key] !== 'dynamic'), []);
+    for (const key of keys) {
+      const options = SETTINGS.find((f) => f.key === key).options.map(([value]) => value);
+      const shown = Array.from({ length: 60 }, () => {
+        const look = thisTime(mine, key);
+        assert.deepEqual({ ...look, [key]: 'dynamic' }, mine, 'everything else stays');
+        return look[key];
+      });
+      assert.deepEqual([...new Set(shown)].sort(), [...WAYS[key]].sort(), key);
+      assert.ok(shown.every((way, i) => options.includes(way) && way !== 'dynamic' && way !== shown[i - 1]), key);
+    }
+    assert.deepEqual(thisTime(DEFAULT_LOOK, ...keys), DEFAULT_LOOK, 'what is chosen stays');
   });
 
   test('a look from before the settings were split up stays as it was', () => {

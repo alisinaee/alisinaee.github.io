@@ -2,8 +2,10 @@ import '../shared/fonts.css';
 import './styles.css';
 import { playground, type Kept, type Playground } from '../playground/playground';
 import { h } from '../shared/dom';
+import { carry } from '../shared/edits.js';
 import type { Look } from '../shared/look.js';
 import { slugs, workItems } from '../shared/render.js';
+import { cleanLook } from '../shared/schema.js';
 import { ApiError, server } from './api';
 import { control, list, type FormContext } from './form';
 import { repository } from './github';
@@ -30,9 +32,14 @@ let savedLook: Look;
 let place = '/';
 let githubConnected = false;
 let hasLocalChanges = false;
-/** The version of the site that this panel started from. */
+/** The version of the site that this panel started from, and its name. */
+let online: any = null;
 let base = '';
-/** Edits this browser saved before the site got a newer version, and if they are in the draft now. */
+const startFrom = (out: any) => {
+  online = structuredClone(out.online ?? out.content);
+  base = out.base ?? '';
+};
+/** Edits this browser saved earlier that are not in use, and if they are in the draft now. */
 let older: any = null;
 let olderUsed = false;
 const dirty = () => draft !== undefined && JSON.stringify(draft) !== saved;
@@ -41,6 +48,27 @@ const isSaved = (content: any) => {
   saved = JSON.stringify(content);
   savedLook = { ...content.look };
 };
+
+/** Settings of the playground that are not saved yet stay in this browser, so a reload does not lose them. */
+const UNSAVED = 'admin-look';
+const newLook = (look: Look) => JSON.stringify(look) !== JSON.stringify(savedLook);
+function rememberLook() {
+  try {
+    if (draft && newLook(draft.look)) localStorage.setItem(UNSAVED, JSON.stringify(draft.look));
+    else localStorage.removeItem(UNSAVED);
+  } catch {
+    // No room for them. The browser asks before the tab is closed.
+  }
+}
+function unsavedLook(): Look | null {
+  try {
+    const kept = JSON.parse(localStorage.getItem(UNSAVED) ?? 'null');
+    const look = kept && (cleanLook(kept) as Look);
+    return look && newLook(look) ? look : null;
+  } catch {
+    return null;
+  }
+}
 
 // --------------------------------------------------------------- signing in
 
@@ -214,6 +242,7 @@ function mark() {
   state.replaceChildren(d ? 'Unsaved changes' : progress || 'Everything is saved');
   save.disabled = !d;
   discard.hidden = !d;
+  rememberLook();
 }
 function touched(at?: string) {
   if (at !== undefined) place = at;
@@ -346,7 +375,7 @@ async function store() {
 const onlyHere = () => h('span', {}, 'Saved in this browser only. ', h('a', { href: '#account' }, 'Put it online'));
 
 /** The name of the content that the site shows now. */
-const online = () => fetch(`/version.txt?${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''), () => '');
+const nameOnline = () => fetch(`/version.txt?${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''), () => '');
 
 /** GitHub builds the site again after a save. This says so, and looks when the new content is there. */
 async function publish(text: string) {
@@ -359,7 +388,7 @@ async function publish(text: string) {
   };
   say(text);
   for (const end = Date.now() + 5 * 60_000; Date.now() < end; await new Promise((ok) => setTimeout(ok, 4000))) {
-    const there = (await online()) === mine;
+    const there = (await nameOnline()) === mine;
     // A newer save looks for itself.
     if (tag !== mine) return;
     if (!there) continue;
@@ -585,16 +614,17 @@ function account(): Node[] {
             githubConnected = true;
             hasLocalChanges = false;
             tag = remote.tag;
-            base = remote.base;
             older = remote.old;
             // What this browser saved is still in the draft. Without edits the draft is what GitHub has.
             olderUsed = edited && older !== null;
             if (!edited) draft = remote.content;
+            else if (newer) draft = carry(online, draft, remote.content);
+            startFrom(remote);
             isSaved(remote.content);
             progress = '';
             play.paint();
             show('account');
-            notice(!edited ? 'Connected. From now on Save puts your changes online.' : newer ? 'Connected. Your site has changed since you started, and Save will replace that. Look at your edits first.' : 'Connected. Press Save to put your edits online.');
+            notice(!edited ? 'Connected. From now on Save puts your changes online.' : newer ? 'Connected. Your site has changed since you started, and your edits are on top of that now. Press Save to put them online.' : 'Connected. Press Save to put your edits online.');
           } catch (err) {
             tokenError.textContent = (err as Error).message;
             connectBtn.disabled = false;
@@ -612,33 +642,37 @@ function account(): Node[] {
       connectForm,
     ];
   };
-  /** Edits that an update of the site has overtaken. */
+  /** Loads something from the earlier edits. Only when it was all of them, the next save lets go of them. */
+  const loader = (label: string, all: boolean, take: () => any) =>
+    h(
+      'button',
+      {
+        type: 'button',
+        className: 'button',
+        onclick: () => {
+          const before = draft;
+          play.step();
+          draft = take();
+          olderUsed = all;
+          show(all ? GROUPS[0].key : 'look');
+          notice(all ? 'Your earlier edits are loaded. Check them, then save.' : 'Your earlier look is loaded. Check it, then save.', () => {
+            draft = before;
+            olderUsed = false;
+            show(current);
+          });
+        },
+      },
+      label,
+    );
+  /** Edits of this browser that are not in use. */
   const earlier = (): Node[] => [
     h('h3', {}, 'Your earlier edits'),
-    h('p', { className: 'intro' }, 'You saved these in this browser before your site got a newer version. They are not online.'),
+    h('p', { className: 'intro' }, 'You saved these in this browser some time ago. They are not in use. "The look" is everything in the Playground, and "everything" also brings the texts of that time back.'),
     h(
       'div',
       { className: 'row' },
-      h(
-        'button',
-        {
-          type: 'button',
-          className: 'button',
-          onclick: () => {
-            const before = draft;
-            play.step();
-            draft = structuredClone(older);
-            olderUsed = true;
-            show(GROUPS[0].key);
-            notice('Your earlier edits are loaded. Check them, then save.', () => {
-              draft = before;
-              olderUsed = false;
-              show(current);
-            });
-          },
-        },
-        'Load them',
-      ),
+      loader('Load the look', false, () => ({ ...draft, look: { ...older.look } })),
+      loader('Load everything', true, () => structuredClone(older)),
       h(
         'button',
         {
@@ -692,7 +726,7 @@ function account(): Node[] {
                 const out = await api('GET', '/api/content');
                 draft = out.content;
                 tag = out.tag;
-                base = out.base;
+                startFrom(out);
                 older = null;
                 olderUsed = false;
                 hasLocalChanges = false;
@@ -728,7 +762,7 @@ async function open() {
   });
   draft = out.content;
   tag = out.tag;
-  base = out.base ?? '';
+  startFrom(out);
   older = out.old ?? null;
   olderUsed = false;
   hasLocalChanges = Boolean(out.local);
@@ -741,6 +775,8 @@ async function open() {
     }
   }
   isSaved(draft);
+  const left = unsavedLook();
+  if (left) draft.look = left;
   progress = hasLocalChanges ? onlyHere() : '';
   play = playground({
     saved: () => savedLook,
@@ -764,8 +800,13 @@ async function open() {
   previewing(false);
   show(expired ? 'account' : location.hash.slice(1) || GROUPS[0].key);
   if (expired) notice('GitHub does not accept the saved token any more. Paste a new one here to publish again.');
-  else if (older) notice('Your site is newer than your last edits in this browser. They are kept under Account.');
-  if (repo && githubConnected && (await online()) !== tag) publish('Your site is being updated');
+  else if (left)
+    notice('Your last changes in the Playground were not saved. They are here again.', () => {
+      draft.look = { ...savedLook };
+      show(current);
+    });
+  else if (older) notice('This browser has earlier edits that are not in use. They are kept under Account.');
+  if (repo && githubConnected && (await nameOnline()) !== tag) publish('Your site is being updated');
 }
 
 window.addEventListener('hashchange', () => draft && show(location.hash.slice(1)));

@@ -41,8 +41,11 @@ export interface LaneStyle {
   rows: number;
   /** a small lane next to a big one */
   small: number;
-  /** a menu lane under the pointer next to the others */
+  /** a menu lane under the pointer next to the others, how fast it grows, how far it swings and how dark the others get, the last two from 0 to 1 */
   grow: number;
+  growPace: number;
+  growSwing: number;
+  growDim: number;
   /** scale of the four menu row heights */
   menuHeight: number;
   /** height of outer rows around the menu relative to a menu row */
@@ -51,17 +54,21 @@ export interface LaneStyle {
   icon: number;
   /** their contrast, 1 is as they are */
   punch: number;
-  /** how lanes turn to another place, where it begins, how fast, and the seconds from lane to lane */
-  turn: Exclude<Turn, 'cut'>;
-  from: 'near' | 'top' | 'bottom' | 'random';
+  /** how fast lanes turn to another place, and the seconds from lane to lane */
   pace: number;
   step: number;
-  /** which way they run */
-  flow: 'mixed' | 'left' | 'right';
   /** how much they swell and shrink, 0 to 1 */
   breathe: number;
   /** how far they move away from the pointer, in px */
   away: number;
+}
+
+export interface LaneMoves {
+  /** how lanes turn to another place, and where it begins */
+  turn: Exclude<Turn, 'cut'>;
+  from: 'near' | 'top' | 'bottom' | 'random';
+  /** which way they run */
+  flow: 'mixed' | 'left' | 'right';
 }
 
 /** One face of a lane: its text, its colours and where the text is. */
@@ -88,8 +95,9 @@ interface Lane {
   mode: Turn;
   a: Side;
   b: Side | null;
-  /** lane heights per second, with its direction */
+  /** lane heights per second, with its direction, and how it runs in this frame: it slows down before it runs back */
   pace: number;
+  run: number;
   /** distance of its middle from the middle of the screen */
   v: number;
 }
@@ -100,6 +108,10 @@ const OUTER = 34;
 const INK = 0.33;
 /** Half the height of a title, relative to its lane, with room for p and j. */
 const TITLE = 0.4;
+/** All menu lanes are a little smaller when one can get bigger, up to this size. A larger one takes the room there is. */
+const ROOMY = 2;
+/** The space that titles keep to the edge of the screen, in px. */
+const EDGE = 12;
 /** The big lanes that turn into the menu. */
 export const MENU_LANES = [-2, 0, 2, 4] as const;
 /** seen behind turning lanes */
@@ -138,18 +150,19 @@ export class LaneField {
     rows: 10,
     small: 0.25,
     grow: 1.45,
+    growPace: 1,
+    growSwing: 0.22,
+    growDim: 0,
     menuHeight: 1,
     menuOuterHeight: 0.5,
     icon: 0.94,
     punch: 1,
-    turn: 'flip',
-    from: 'near',
     pace: 1,
     step: 0.034,
-    flow: 'mixed',
     breathe: 0,
     away: 0,
   };
+  moves: LaneMoves = { turn: 'flip', from: 'near', flow: 'mixed' };
   /** menu lane pointed at, or null */
   active: number | null = null;
   private extent = 1;
@@ -157,8 +170,8 @@ export class LaneField {
   private height = 1;
   /** height at the top that belongs to the buttons */
   private head = 0;
-  /** height of the menu lanes, of the lanes around them, and the line all titles are centred on */
-  private menu = { size: 1, outer: 1, level: true, y: 0 };
+  /** height of the menu lanes, of the lanes around them, and the line all titles are centred on; for each title half its length on a lane of height 1, and how much its lane grows */
+  private menu = { size: 1, outer: 1, level: true, y: 0, titles: MENU_LANES.map(() => ({ half: 1, grow: 1 })) };
   /** where the middle lane is; the menu sits a little lower, clear of the buttons */
   private middle = new Spring(0, 1.2, 0.9);
   /** counts up when texts have to be drawn again */
@@ -188,6 +201,7 @@ export class LaneField {
         a: { items: [], once: false, shift: 0, anchor: 0, strip: null, version: 0, bg: [0, 0, 0], fg: [0, 0, 0], tone: [1, 1], to: BLANK },
         b: null,
         pace: way * (even(i) ? 0.36 + 0.06 * cycle(pair, 3) : -0.8 - 0.12 * cycle(pair, 3)),
+        run: 0,
         v: 0,
       });
     }
@@ -204,7 +218,7 @@ export class LaneField {
     this.version++;
     this.angle = this.base + this.lean.value;
     this.extent = this.spanAt(this.base);
-    this.aim(this.lanes.every((l) => l.height.value === 0));
+    this.aim(this.lanes.every((l) => l.height.value === 0), this.active !== null);
   }
 
   /** The way across all lanes from one corner of the screen to the other. */
@@ -222,8 +236,10 @@ export class LaneField {
     if (!this.scene?.menu) return even(i) ? big : big * style.small;
     if (i < -2 || i > 5) return even(i) ? menu.outer : menu.outer * style.small;
     if (!even(i)) return 0;
+    if (this.active === null) return menu.size;
     // The growing lane takes its extra height from the other three.
-    return menu.size * (this.active === null ? 1 : this.active === i ? style.grow : 1 - (style.grow - 1) / 3);
+    const { grow } = this.title(this.active);
+    return menu.size * (this.active === i ? grow : 1 - (grow - 1) / 3);
   }
 
   /**
@@ -237,28 +253,57 @@ export class LaneField {
     const edge = Math.min(30, this.width * 0.045);
     const w = this.width / 2 - edge;
     const h = (this.height - this.head) / 2 - edge * 0.5;
-    const { grow } = this.style;
+    const usual = Math.min(this.style.grow, ROOMY);
     let level = s > 0.3 ? Infinity : 0;
     let upright = Infinity;
-    MENU_LANES.forEach((i, idx) => {
+    const titles = MENU_LANES.map((i) => ({ half: this.strips.measure(itemText(scene.text(i)[0] ?? ''), this.type('title')) / 2, grow: this.style.grow }));
+    titles.forEach(({ half }, idx) => {
       const steps = Math.abs(idx - (MENU_LANES.length - 1) / 2);
       // Checked at the size a title has while it is pointed at.
-      const half = (this.strips.measure(itemText(scene.text(i)[0] ?? ''), this.type('title')) / 2) * grow;
-      const x = half * c + TITLE * grow * s;
-      const y = half * s + TITLE * grow * c;
+      const x = (half * c + TITLE * s) * usual;
+      const y = (half * s + TITLE * c) * usual;
       if (level) level = Math.min(level, h / y, w / (steps / s + x));
       upright = Math.min(upright, w / x, h / (steps / c + y));
     });
     const size = Math.min(Math.max(level, upright), this.extent * 0.13) * this.style.menuHeight;
     // Around them, smaller lanes fill the rest of the screen.
-    this.menu = { size, outer: Math.max(8, size * this.style.menuOuterHeight), level: level >= upright, y: this.head / 2 };
+    this.menu = { size, outer: Math.max(8, size * this.style.menuOuterHeight), level: level >= upright, y: this.head / 2, titles };
+    // A title that is whole at rest stays whole while it is big, so a long word grows less than a short one.
+    titles.forEach((title, idx) => {
+      const whole = (grow: number) => {
+        // The lane also moves, because the others make room for it.
+        const off = idx * (1 - (grow - 1) / 3) + grow / 2 - 2;
+        const [from, to] = this.room(this.menu.y * c + off * size, size * grow, title.half, this.base);
+        return from <= to;
+      };
+      if (whole(1)) while (title.grow > 1 && !whole(title.grow)) title.grow = Math.max(1, title.grow - 0.02);
+    });
   }
 
-  /** Where on its lane a title is centred, for a lane at distance v from the middle. */
-  private anchor(v: number): number {
+  private title(lane: number) {
+    return this.menu.titles[(MENU_LANES as readonly number[]).indexOf(lane)];
+  }
+
+  /** From where to where along its lane the middle of a title can be, so that it is whole on the screen. The first is larger when there is no such place. */
+  private room(v: number, height: number, half: number, angle: number): [number, number] {
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    const side = Math.abs(s);
+    const x = this.width / 2 - EDGE - (half * c + TITLE * side) * height;
+    const y = (this.height - this.head) / 2 - EDGE / 2 - (half * side + TITLE * c) * height;
+    const across: [number, number] = [(v * s - x) / c, (v * s + x) / c];
+    if (side < 0.05) return across;
+    const middle = (this.menu.y - v * c) / s;
+    return [Math.max(across[0], middle - y / side), Math.min(across[1], middle + y / side)];
+  }
+
+  /** Where on its lane a title is centred: on the line of all titles, or a little further in when it would be cut there. */
+  private anchor({ index, v, h }: Lane): number {
     const c = Math.cos(this.angle);
     const s = Math.sin(this.angle);
-    return this.menu.level ? (this.menu.y - v * c) / s : (v * s) / c;
+    const at = this.menu.level ? (this.menu.y - v * c) / s : (v * s) / c;
+    const [from, to] = this.room(v, h, this.title(index).half, this.angle);
+    return from > to ? (from + to) / 2 : clamp(at, from, to);
   }
 
   /** Sends every lane towards its size for the current state. */
@@ -267,13 +312,16 @@ export class LaneField {
     if (this.scene.menu) this.fitMenu(this.scene);
     // Keep the 4-lane menu block pinned at its visual midpoint while any row expands.
     const mid = this.scene.menu ? this.menu.y * Math.cos(this.base) - this.menu.size * 2 + this.sizeOf(-2) + this.sizeOf(0) / 2 : 0;
+    // The lanes and their middle move alike, so the edge of the block stands still.
+    const pace = 2.6 * this.style.growPace;
+    const ratio = this.calm ? 1 : clamp(1 - this.style.growSwing, 0.15, 1);
     if (instant) this.middle.snap(mid);
-    else if (hover) this.middle.to(mid, 2.6, 0.82);
+    else if (hover) this.middle.to(mid, pace, ratio);
     else this.middle.to(mid, 1.2, 0.9);
     for (const lane of this.lanes) {
       const target = this.sizeOf(lane.index);
       if (instant) lane.height.snap(target);
-      else if (hover && (MENU_LANES as readonly number[]).includes(lane.index)) lane.height.to(target, 2.6, 0.78);
+      else if (hover && (MENU_LANES as readonly number[]).includes(lane.index)) lane.height.to(target, pace, ratio);
       else lane.height.to(target, Math.max(0.5, 1.2 - Math.abs(lane.index) * 0.02), 0.86);
     }
   }
@@ -283,16 +331,17 @@ export class LaneField {
   /**
    * Shows another set of texts, starting at lane `from` and running outwards. The menu
    * grows out of the lanes, so there the new texts only push the old ones aside.
+   * @param again lets the lanes turn even when their texts stay the same
    */
-  show(scene: LaneScene, what: Change, from = 0) {
+  show(scene: LaneScene, what: Change, from = 0, again = false) {
     this.scene = scene;
     this.active = null;
     this.aim(what === 'cut');
-    const { turn, pace, step } = this.style;
+    const { pace, step } = this.style;
+    const { turn, from: start } = this.moves;
     const how: Turn = what === 'cut' ? 'cut' : this.calm ? 'fade' : what === 'menu' && turn !== 'fade' ? 'roll' : turn;
     const flips = how === 'flip' || how === 'spin';
     const seen = this.lanes.filter((l) => this.inView(l)).map((l) => l.index);
-    const start = this.style.from;
     const later = (i: number) => {
       if (what === 'menu' || start === 'near') return Math.abs(i - from);
       if (start === 'top') return Math.max(0, i - seen[0]);
@@ -306,6 +355,7 @@ export class LaneField {
         lane.b = null;
         lane.turn.snap(0);
         lane.wait = 0;
+        lane.run = this.way(lane);
         continue;
       }
       if (lane.b && lane.turn.value >= (lane.mode === 'spin' ? 0.5 / SPIN : 0.5)) {
@@ -314,7 +364,7 @@ export class LaneField {
         lane.turn.value = lane.mode === how && flips ? lane.turn.value - 1 : 0;
         lane.turn.velocity = 0;
       } else if (!lane.b || lane.mode !== how) lane.turn.snap(0);
-      if (!flips && lane.a.once === next.once && same(lane.a.items, next.items)) {
+      if (!again && !flips && lane.a.once === next.once && same(lane.a.items, next.items)) {
         // Same text: it runs on, and only its colour changes.
         lane.a.to = next.to;
         lane.b = null;
@@ -388,6 +438,12 @@ export class LaneField {
     return this.lanes[index + OUTER];
   }
 
+  /** How fast it runs, and which way. */
+  private way({ pace }: Lane): number {
+    const { flow } = this.moves;
+    return flow === 'mixed' ? pace : Math.abs(pace) * (flow === 'left' ? -1 : 1);
+  }
+
   get busy(): boolean {
     return this.lanes.some((l) => l.b !== null);
   }
@@ -419,10 +475,10 @@ export class LaneField {
   /** The texture a side needs: sharp at the size it is shown at, in steps, so small changes reuse it. */
   private wish(side: Side, lane: Lane): StripWish {
     const { big, style } = this;
-    const css = side.once ? this.menu.size * style.grow : even(lane.index) ? big : big * style.small;
+    const css = side.once ? this.menu.size * this.title(lane.index).grow : even(lane.index) ? big : big * style.small;
     return {
       items: side.items,
-      px: Math.max(16, Math.ceil(Math.min(css * this.stage.scale, side.once ? 480 : 288) / 16) * 16),
+      px: Math.max(16, Math.ceil(Math.min(css * this.stage.scale, side.once ? 1024 : 288) / 16) * 16),
       angle: this.base,
       once: side.once,
       type: this.type(side.once ? 'title' : even(lane.index) ? 'bold' : 'little'),
@@ -459,11 +515,13 @@ export class LaneField {
     this.angle = this.base + this.lean.step(dt);
     const span = this.spanAt(this.angle);
     const drift = this.calm ? 0 : this.speed * scene.drift + this.boost.value;
-    const { flow } = this.style;
     const fade = 1 - Math.exp(-dt * 7);
+    const swing = 1 - Math.exp(-dt * 3.5);
+    const dark = scene.menu && this.active !== null ? 1 - this.style.growDim : 1;
 
     for (const lane of this.lanes) {
       lane.height.step(dt);
+      lane.run = lerp(lane.run, this.way(lane), swing);
       if (lane.b) {
         if (lane.wait > 0) lane.wait -= dt;
         else {
@@ -479,13 +537,15 @@ export class LaneField {
         if (!side) continue;
         // Titles glide to their place and stay there; everything else keeps running.
         if (side.once) side.shift *= Math.exp(-dt * 5.5);
-        else side.shift -= drift * (flow === 'mixed' ? lane.pace : Math.abs(lane.pace) * (flow === 'left' ? -1 : 1)) * dt;
+        else side.shift -= drift * lane.run * dt;
+        const light = lane.index === this.active ? 1 : dark;
         for (let k = 0; k < 3; k++) {
-          side.bg[k] = lerp(side.bg[k], side.to.bg[k], fade);
-          side.fg[k] = lerp(side.fg[k], side.to.fg[k], fade);
+          side.bg[k] = lerp(side.bg[k], side.to.bg[k] * light, fade);
+          side.fg[k] = lerp(side.fg[k], side.to.fg[k] * light, fade);
         }
-        const tone = side.to.tone ?? FULL;
-        for (let k = 0; k < 2; k++) side.tone[k] = lerp(side.tone[k], tone[k], fade);
+        const [strength, bright] = side.to.tone ?? FULL;
+        side.tone[0] = lerp(side.tone[0], strength, fade);
+        side.tone[1] = lerp(side.tone[1], bright * light, fade);
       }
     }
     this.place(dt);
@@ -495,7 +555,7 @@ export class LaneField {
     for (const lane of this.lanes) {
       const { h } = lane;
       if (!this.inView(lane, span)) continue;
-      for (const side of [lane.a, lane.b]) if (side?.once) side.anchor = this.anchor(lane.v);
+      for (const side of [lane.a, lane.b]) if (side?.once) side.anchor = this.anchor(lane);
       const a = this.face(lane.a, lane);
       const b = lane.b && lane.wait <= 0 ? this.face(lane.b, lane) : null;
       used.push(a.strip);
@@ -523,7 +583,7 @@ export class LaneField {
 
   /** Stacks the lanes outwards from the middle one. */
   private place(dt: number) {
-    const { value } = this.middle;
+    let { value } = this.middle;
     const { breathe, away } = this.style;
     const { x, y, k } = this.near;
     this.loose.target = this.scene?.menu || this.calm ? 0 : 1;
@@ -535,6 +595,7 @@ export class LaneField {
       const swell = breathe && free ? breathe * free * (0.2 * Math.sin(this.time * 0.62 + lane.index * 0.8) + 0.12 * Math.sin(this.time * 0.37 - lane.index * 1.9)) : 0;
       lane.h = h * (1 + swell);
     }
+    if (this.scene?.menu) value += this.steady();
     this.lanes[OUTER].v = value;
     for (const side of [-1, 1]) {
       let v = value + (this.lanes[OUTER].h / 2) * side;
@@ -559,6 +620,19 @@ export class LaneField {
       lane.v = (top + end) / 2;
       lane.h = Math.max(end - top, 0);
     }
+  }
+
+  /**
+   * A menu lane that swings a lot would get smaller than nothing. The other three give that
+   * back, so the edges of the menu stand still. Returns how far the middle lane moves for it.
+   */
+  private steady(): number {
+    const four = MENU_LANES.map((i) => this.lane(i));
+    if (four.every((l) => l.height.value >= 0)) return 0;
+    const sum = (of: (l: Lane) => number) => four.reduce((all, l) => all + of(l), 0);
+    const share = sum((l) => l.height.value) / sum((l) => l.h);
+    for (const l of four) l.h *= share;
+    return four[0].h - four[0].height.value + (four[1].h - four[1].height.value) / 2;
   }
 
   /** Moves the point around which running texts grow, without moving the texts themselves. */
