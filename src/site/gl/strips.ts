@@ -16,6 +16,10 @@ export interface Type {
   size: number;
   /** space between phrases, 1 is the usual one */
   gap: number;
+  /** icon size relative to cap height (0 hides icons) */
+  iconSize?: number;
+  /** monochrome icon contrast multiplier */
+  iconContrast?: number;
 }
 
 /** One phrase on a moving row, with an optional icon URL. */
@@ -43,6 +47,8 @@ export const keyOf = (w: StripWish) =>
     w.type.weight,
     w.type.size.toFixed(2),
     w.type.gap.toFixed(2),
+    (w.type.iconSize ?? 0.94).toFixed(2),
+    (w.type.iconContrast ?? 1.15).toFixed(2),
     ...w.items.map((x) => `${itemText(x)}\u0002${itemIcon(x)}`),
   ].join('\u0001');
 const fontOf = (t: Type, em: number) => `${t.weight} ${em}px "${t.family}", "Lane Text", system-ui, sans-serif`;
@@ -90,7 +96,7 @@ export class StripCache {
   }
 
   /** Converts a loaded logo/icon into a monochrome RG bitmap (R = luminance, G = icon mask). */
-  private monoIcon(img: HTMLImageElement, size: number) {
+  private monoIcon(img: HTMLImageElement, size: number, contrast = 1.15) {
     const px = Math.max(8, Math.round(size));
     const c = this.iconCanvas;
     const g = this.iconCtx;
@@ -108,8 +114,8 @@ export class StripCache {
     const d = image.data;
     for (let i = 0; i < d.length; i += 4) {
       const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-      const contrast = Math.min(255, Math.max(0, (l - 128) * 1.15 + 128));
-      d[i] = contrast;
+      const out = Math.min(255, Math.max(0, (l - 128) * contrast + 128));
+      d[i] = out;
       d[i + 1] = 255;
       d[i + 2] = 0;
       d[i + 3] = 255;
@@ -179,11 +185,14 @@ export class StripCache {
     let cap = px * CAPS * type.size;
     ctx.font = fontOf(type, em);
     let widths = items.map((t) => ctx.measureText(itemText(t)).width);
+    const iconScale = type.iconSize ?? 0.94;
+    const iconContrast = type.iconContrast ?? 1.15;
     const loaded = items.map((t) => {
+      if (iconScale <= 0) return null;
       const url = itemIcon(t);
       return url ? this.loadIcon(url) : null;
     });
-    const iconUnit = loaded.map((img) => (img ? 0.94 + 0.28 : 0));
+    const iconUnit = loaded.map((img) => (img ? iconScale + 0.28 : 0));
     const gap = GAP * type.gap;
     const extra = once ? GAP * 2 : gap * 2 + DOT;
     let total = widths.reduce((a, w, i) => a + w + cap * (extra + iconUnit[i]), 0);
@@ -213,14 +222,14 @@ export class StripCache {
     items.forEach((item, i) => {
       const img = loaded[i];
       if (img) {
-        const size = cap * 0.94;
+        const size = cap * iconScale;
         const y = middle - size / 2;
         const r = size * 0.24;
         ctx.save();
         ctx.beginPath();
         ctx.roundRect(x, y, size, size, r);
         ctx.clip();
-        ctx.drawImage(this.monoIcon(img, size), x, y, size, size);
+        ctx.drawImage(this.monoIcon(img, size, iconContrast), x, y, size, size);
         ctx.restore();
         ctx.save();
         ctx.strokeStyle = '#f00';

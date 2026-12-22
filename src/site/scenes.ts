@@ -13,6 +13,11 @@ export interface Scenes {
 }
 
 const grey = (v: number, blue = 0): RGB => [v, v, v + blue];
+const mixRgb = (a: RGB, b: RGB, k: number): RGB => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+const scaleRgb = (a: RGB, k: number): RGB => [a[0] * k, a[1] * k, a[2] * k];
+const dimText = (p: Paint, k: number): Paint => ({ bg: p.bg, fg: mixRgb(p.bg, p.fg, k) });
+const fadePaint = (p: Paint, to: RGB, k: number): Paint => ({ bg: mixRgb(to, p.bg, k), fg: mixRgb(to, p.fg, k) });
+const shadePaint = (p: Paint, k: number): Paint => ({ bg: scaleRgb(p.bg, k), fg: scaleRgb(p.fg, k) });
 
 const mod = (i: number, n: number) => ((i % n) + n) % n;
 const even = (i: number) => i % 2 === 0;
@@ -80,9 +85,21 @@ export function buildScenes(c: any): Scenes {
   const small = (i: number) => (note.length ? note[mod((i - 1) / 2, note.length)] : [' ']);
   const light = c.look.white / 100;
   const dark = c.look.black / 100;
+  const rowDim = (c.look.rowDim ?? 100) / 100;
+  const smallDim = (c.look.smallDim ?? 100) / 100;
+  const outerFade = (c.look.menuOuterFade ?? 100) / 100;
+  const outerShade = (c.look.menuOuterShade ?? 100) / 100;
+  const outerStyle = c.look.menuOuterStyle ?? 'alt';
+  const menuSpeed = (c.look.menuSpeed ?? 60) / 100;
+  const sectionSpeed = (c.look.sectionSpeed ?? 70) / 100;
+
   const black: Paint = { bg: grey(dark, 0.004), fg: grey(light) };
   const white: Paint = { bg: black.fg, fg: black.bg };
-  const color = (i: number) => (even(i) ? black : white);
+  const outerBase = outerStyle === 'light' ? white.bg : black.bg;
+  const color = (i: number) => {
+    const base = even(i) ? black : white;
+    return dimText(base, even(i) ? rowDim : rowDim * smallDim);
+  };
 
   const home: LaneScene = {
     text: (i) => (even(i) ? handful(homeCycle[mod(i / 2 + 2, homeCycle.length)], Math.floor((i / 2 + 2) / homeCycle.length)) : small(i)),
@@ -97,19 +114,30 @@ export function buildScenes(c: any): Scenes {
       if (idx >= 0) return [String(c.menu[SECTIONS[idx]] ?? SECTIONS[idx])];
       return home.text(i);
     },
-    // The four titles are neighbours now, so they alternate strictly: black, white, black, white.
-    // The lanes above and below keep alternating without touching the same colour.
+    // The four titles stay crisp black/white alternating. Outer rows respect the Playground controls.
     color: (i) => {
-      if (i < -2) return even(i) ? black : white;
-      if (i > 4) return even(i) ? white : black;
-      return mod(i + 2, 4) === 0 ? black : white;
+      if (i >= -2 && i <= 4) return mod(i + 2, 4) === 0 ? black : white;
+      const base =
+        outerStyle === 'dark'
+          ? black
+          : outerStyle === 'light'
+            ? white
+            : i < -2
+              ? even(i)
+                ? black
+                : white
+              : even(i)
+                ? white
+                : black;
+      const dimmed = dimText(base, even(i) ? rowDim : rowDim * smallDim);
+      return fadePaint(shadePaint(dimmed, outerShade), outerBase, outerFade);
     },
-    drift: 0.6,
+    drift: menuSpeed,
   };
 
   // Behind a section every big lane carries that section's topic.
   const section = Object.fromEntries(
-    SECTIONS.map((id) => [id, { text: (i: number) => (even(i) ? handful(topic[id], i / 2) : small(i)), color, drift: 0.7 }]),
+    SECTIONS.map((id) => [id, { text: (i: number) => (even(i) ? handful(topic[id], i / 2) : small(i)), color, drift: sectionSpeed }]),
   ) as Record<SectionId, LaneScene>;
 
   return { home, menu, section };

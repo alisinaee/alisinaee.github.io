@@ -1,7 +1,7 @@
 import './styles.css';
 import { h } from '../shared/dom';
 import { FACES, type Look } from '../shared/look.js';
-import { LOOK, PRESETS, SETTINGS, withPreset, type Setting } from '../shared/settings.js';
+import { DEFAULT_LOOK, LOOK, PRESETS, SETTINGS, withPreset, type Setting } from '../shared/settings.js';
 
 // The playground: a slider for everything about the glass, the rows and the text, next to
 // the real site. The admin panel and the test page both show it. They only differ in where
@@ -265,6 +265,18 @@ export function playground(host: Host): Playground {
 
   const undoButton = h('button', { type: 'button', onclick: () => undo(past, future) }, 'Undo');
   const redoButton = h('button', { type: 'button', onclick: () => undo(future, past) }, 'Redo');
+  const resetButton = h(
+    'button',
+    {
+      type: 'button',
+      title: 'Reset all settings to their defaults',
+      onclick: () => {
+        set(DEFAULT_LOOK);
+        say('Reset to defaults.');
+      },
+    },
+    'Reset',
+  );
   const compare = h('button', { type: 'button', title: 'Shows the saved look while you hold it' }, 'Hold to compare');
   const hold = (on: boolean) => {
     if (comparing === on) return;
@@ -339,14 +351,36 @@ export function playground(host: Host): Playground {
   paintMine([]);
   keeping(host.kept());
 
-  const groups = LOOK.map((part) => {
-    const box = h('details', { className: 'play-group', open: at.groups[part.title] ?? part.open ?? false }, h('summary', {}, part.title), ...part.fields.map((f) => (f.type === 'choice' ? choice(f) : slider(f))));
+  const entries = LOOK.map((part) => {
+    const items = part.fields.map((f) => ({
+      el: f.type === 'choice' ? choice(f) : slider(f),
+      text: `${part.title} ${f.label} ${f.hint ?? ''} ${f.key}`.toLowerCase(),
+    }));
+    const box = h('details', { className: 'play-group', open: at.groups[part.title] ?? part.open ?? false }, h('summary', {}, part.title), ...items.map((x) => x.el));
     box.addEventListener('toggle', () => {
+      if (search.value.trim()) return;
       at.groups[part.title] = box.open;
       remember();
     });
-    return box;
+    return { part, box, items };
   });
+  const search = h('input', { type: 'search', className: 'play-search', placeholder: 'Filter settings…', 'aria-label': 'Filter settings' });
+  const applyFilter = () => {
+    const q = search.value.trim().toLowerCase();
+    for (const { part, box, items } of entries) {
+      let shown = 0;
+      for (const item of items) {
+        const match = !q || item.text.includes(q);
+        item.el.hidden = !match;
+        if (match) shown++;
+      }
+      box.hidden = Boolean(q) && shown === 0;
+      if (q && shown > 0) box.open = true;
+      else if (!q) box.open = at.groups[part.title] ?? part.open ?? false;
+    }
+  };
+  search.addEventListener('input', applyFilter);
+  const groups = entries.map((e) => e.box);
 
   const save = host.save ? h('button', { type: 'button', className: 'is-main' }, 'Save to my site') : null;
   save?.addEventListener('click', async () => {
@@ -362,6 +396,7 @@ export function playground(host: Host): Playground {
   paints.push(() => {
     undoButton.disabled = !past.some((p) => !same(p, host.look()));
     redoButton.disabled = !future.length;
+    resetButton.disabled = same(host.look(), DEFAULT_LOOK);
     if (save) save.disabled = same(host.look(), host.saved());
     paintState();
   });
@@ -369,7 +404,7 @@ export function playground(host: Host): Playground {
   const panel = h(
     'section',
     { className: 'play', 'aria-label': 'Settings' },
-    h('header', { className: 'play-head' }, h('h2', {}, 'Playground'), state, h('div', { className: 'play-tools' }, undoButton, redoButton, compare)),
+    h('header', { className: 'play-head' }, h('h2', {}, 'Playground'), state, h('div', { className: 'play-tools' }, undoButton, redoButton, resetButton, compare), search),
     h('div', { className: 'play-settings' }, h('div', { className: 'play-group is-plain' }, h('h3', {}, 'Start from'), starts), h('div', { className: 'play-group is-plain' }, h('h3', {}, 'My looks'), mine), ...groups),
     save ? h('footer', { className: 'play-foot' }, save) : null,
   );

@@ -422,7 +422,7 @@ const track = (e: PointerEvent) => {
       const shown = boxes(scene);
       const hit = shown.find((b) => b.contains(e.clientX, e.clientY));
       for (const b of bodies.values()) {
-        if (b === hit) b.hoverAt(e.clientX, e.clientY);
+        if (b === hit) b.hoverAt(e.clientX, e.clientY, look());
         else b.hoverLeave();
       }
     }
@@ -481,6 +481,10 @@ function layout() {
       rows: o.rows,
       small: o.small / 100,
       grow: o.grow / 100,
+      menuHeight: (o.menuHeight ?? 100) / 100,
+      menuOuterHeight: (o.menuOuterHeight ?? 50) / 100,
+      iconSize: (o.rowIconSize ?? 94) / 100,
+      iconContrast: (o.rowIcons ?? 115) / 100,
     });
   }
   fitHero();
@@ -504,7 +508,8 @@ function restyle(next: Look) {
   const before = look();
   content.look = next;
   for (const [key, value] of Object.entries(lookVars(next))) root.style.setProperty(key, value);
-  if (before.white !== next.white || before.black !== next.black) {
+  const sceneKeys = ['white', 'black', 'rowDim', 'smallDim', 'menuOuterFade', 'menuOuterShade', 'menuOuterStyle', 'menuSpeed', 'sectionSpeed'] as const;
+  if (sceneKeys.some((k) => before[k] !== next[k])) {
     scenes = buildScenes(content);
     field?.recolor(scene === 'home' ? scenes.home : scene === 'menu' ? scenes.menu : scenes.section[scene]);
   }

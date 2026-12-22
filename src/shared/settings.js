@@ -85,9 +85,21 @@ export const LOOK = [
     fields: [
       range('cardWidth', 'Width of the first box', 320, 1280, 10, 'px', 780, 'On a laptop. It grows on larger screens.'),
       range('fill', 'Size of the section boxes', 60, 100, 1, '%', 100),
+      range('boxGap', 'Space between boxes', 6, 48, 2, 'px', 16, 'Gap between the two glass panels in sections.'),
+      range('cardPad', 'Inner padding', 16, 64, 2, 'px', 36, 'Space inside the glass boxes around the text.'),
       range('radius', 'Round corners', 0, 140, 1, 'px', 38),
       range('corner', 'Corner smoothness', 2, 5, 0.1, '', 5, '2 is a circle. Higher is the longer iOS curve.'),
       range('flex', 'Stretch when pulled', 0, 300, 5, '%', 300, 'Grab any box or button and pull it.'),
+    ],
+  },
+  {
+    title: 'Hover & motion',
+    fields: [
+      range('hoverShift', 'Glass hover drift', 0, 12, 0.5, 'px', 3.5, 'How far a glass box gently follows the pointer on hover.'),
+      range('hoverScale', 'Glass hover swell', 0, 3, 0.1, '%', 0.6, 'How much a glass box breathes up on hover.'),
+      range('hoverGlow', 'Glass hover light', 0, 40, 1, '%', 10, 'Soft light inside the glass under the pointer.'),
+      range('hoverLens', 'Glass hover bend', 0, 60, 1, '%', 14, 'Gentle liquid refraction under the pointer while hovering.'),
+      range('sectionSpeed', 'Section row speed', 0, 200, 5, '%', 70, 'How fast the rows move behind open sections.'),
     ],
   },
   {
@@ -96,6 +108,29 @@ export const LOOK = [
       range('text', 'Text size', 80, 140, 1, '%', 100),
       range('halo', 'Soft shadow', 0, 200, 5, '%', 100),
       range('outline', 'Dark outline', 0, 4, 0.1, 'px', 0),
+    ],
+  },
+  {
+    title: 'Menu',
+    open: true,
+    fields: [
+      range('menuHeight', 'Menu row height', 50, 150, 2, '%', 100, 'Height of the four main menu rows.'),
+      range('grow', 'Hovered menu row', 100, 170, 1, '%', 130, 'How much a menu row grows under the pointer.'),
+      range('menuOuterHeight', 'Other rows height', 20, 120, 2, '%', 50, 'Height of the extra rows above and below the menu.'),
+      range('menuOuterFade', 'Other rows opacity', 0, 100, 2, '%', 100, 'Fade the extra rows around the menu into the background.'),
+      range('menuOuterShade', 'Other rows brightness', 0, 100, 2, '%', 100, 'Darken the extra rows around the menu.'),
+      {
+        key: 'menuOuterStyle',
+        label: 'Other rows colour',
+        type: 'choice',
+        options: [
+          ['alt', 'Alternating'],
+          ['dark', 'All dark'],
+          ['light', 'All light'],
+        ],
+        fallback: 'alt',
+      },
+      range('menuSpeed', 'Other rows speed', 0, 200, 5, '%', 60, 'How fast the extra rows move while the menu is open.'),
     ],
   },
   {
@@ -111,7 +146,10 @@ export const LOOK = [
       range('angle', 'Angle', -75, 75, 1, '°', -28),
       range('white', 'Brightness of the white rows', 30, 100, 1, '%', 98),
       range('black', 'Brightness of the black rows', 0, 50, 1, '%', 0),
-      range('grow', 'Menu row under the pointer', 100, 170, 1, '%', 130),
+      range('rowDim', 'Row text opacity', 15, 100, 5, '%', 100, 'Fade the moving letters into their row background.'),
+      range('smallDim', 'Small rows opacity', 15, 100, 5, '%', 100, 'Fade only the small secondary rows.'),
+      range('rowIconSize', 'Row icon size', 0, 140, 5, '%', 94, 'Size of project and experience icons in the rows. 0 hides them.'),
+      range('rowIcons', 'Row icon contrast', 50, 200, 5, '%', 115, 'Contrast of the icons in the moving rows.'),
     ],
   },
 ];
@@ -137,7 +175,7 @@ export const PRESETS = [
   ['Frosted', { ...PLAIN, bulge: 12, zoom: 1, edge: 24, bend: 30, blur: 36, rimBlur: 18, clear: 30, gloss: 8 }],
 ];
 
-const STAY = LOOK.filter((p) => ['Rows', 'Boxes'].includes(p.title)).flatMap((p) => p.fields.map((f) => f.key));
+const STAY = LOOK.filter((p) => ['Rows', 'Menu', 'Boxes', 'Hover & motion'].includes(p.title)).flatMap((p) => p.fields.map((f) => f.key));
 
 /**
  * The glass of a preset on somebody's own rows and boxes, which stay as they are.

@@ -158,7 +158,7 @@ export class GlassBody implements Grip {
   }
 
   /** Subtle magnetic drift, breath and soft sheen when the mouse glides over the glass. */
-  hoverAt(x: number, y: number) {
+  hoverAt(x: number, y: number, look: Look) {
     if (this.dragging || !this.visible) return;
     if (this.hover.value < 0.02) {
       this.hx.snap(x);
@@ -170,9 +170,9 @@ export class GlassBody implements Grip {
     this.hover.target = 1;
     const nx = clamp((x - (this.box.x + this.box.w / 2)) / Math.max(this.box.w / 2, 1), -1, 1);
     const ny = clamp((y - (this.box.y + this.box.h / 2)) / Math.max(this.box.h / 2, 1), -1, 1);
-    this.mx.target = nx * 3.5;
-    this.my.target = ny * 3.5;
-    this.ms.target = 1.006;
+    this.mx.target = nx * (look.hoverShift ?? 3.5);
+    this.my.target = ny * (look.hoverShift ?? 3.5);
+    this.ms.target = 1 + (look.hoverScale ?? 0.6) / 100;
   }
 
   hoverLeave() {
@@ -303,10 +303,10 @@ export class GlassBody implements Grip {
     const k = clamp(this.on.value, 0, 1);
     const draw = lens(view, view.box, this.side, k, flex);
     const pressGlow = this.glow.value * 0.2;
-    const hoverGlow = this.hover.value * 0.095;
+    const hoverGlow = this.hover.value * ((view.look.hoverGlow ?? 10) / 100);
     const useHover = hoverGlow > pressGlow;
     const s = clamp((view.box / BOX) ** 0.6, 0.3, 1.2);
-    const hoverLens = this.hover.value * k * 0.14;
+    const hoverLens = this.hover.value * k * ((view.look.hoverLens ?? 14) / 100);
     if (hoverLens > draw.touch[3]) draw.touch = [this.hx.value, this.hy.value, 170 * s, hoverLens];
     return {
       ...draw,

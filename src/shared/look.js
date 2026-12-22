@@ -7,9 +7,12 @@
  *   blur: number, rimBlur: number, clear: number,
  *   rim: number, rimWidth: number, gloss: number, lightAngle: number, spread: number, far: number, follow: number,
  *   shadow: number, shadowSize: number, shadowY: number, inner: number, tint: number, contrast: number,
- *   cardWidth: number, fill: number, radius: number, corner: number, flex: number,
+ *   cardWidth: number, fill: number, radius: number, corner: number, flex: number, boxGap: number, cardPad: number,
+ *   hoverShift: number, hoverScale: number, hoverGlow: number, hoverLens: number, sectionSpeed: number,
  *   text: number, halo: number, outline: number,
- *   font: string, angle: number, speed: number, rows: number, small: number, weight: number, letters: number, gap: number, white: number, black: number, grow: number
+ *   menuHeight: number, menuOuterHeight: number, menuOuterFade: number, menuOuterShade: number, menuOuterStyle: string, menuSpeed: number,
+ *   font: string, angle: number, speed: number, rows: number, small: number, weight: number, letters: number, gap: number, white: number, black: number, grow: number,
+ *   rowDim: number, smallDim: number, rowIconSize: number, rowIcons: number
  * }} Look
  */
 
@@ -53,6 +56,8 @@ export const lookVars = (look) => {
     // In rem, so the box grows with its text on large screens.
     '--card-w': `${look.cardWidth / 16}rem`,
     '--fill': String(look.fill / 100),
+    '--pane-gap': `${look.boxGap}px`,
+    '--box-pad': `${look.cardPad}px`,
     '--round': `${look.radius}px`,
     '--text': String(look.text / 100),
     '--halo-k': String(look.halo / 100),

@@ -33,6 +33,14 @@ export interface LaneStyle {
   small: number;
   /** a menu lane under the pointer next to the others */
   grow: number;
+  /** scale of the four menu row heights */
+  menuHeight: number;
+  /** height of outer rows around the menu relative to a menu row */
+  menuOuterHeight: number;
+  /** icon size relative to cap height (0 hides icons) */
+  iconSize: number;
+  /** contrast multiplier for row icons */
+  iconContrast: number;
 }
 
 /** One face of a lane: its text, its colours and where the text is. */
@@ -62,8 +70,8 @@ interface Lane {
   v: number;
 }
 
-/** Lanes on each side of the middle one: enough to fill the screen around the menu, where they are small. */
-const OUTER = 24;
+/** Lanes on each side of the middle one: enough to fill the screen around the menu, even when outer rows are small. */
+const OUTER = 34;
 /** The part of a lane that its letters cover. */
 const INK = 0.33;
 /** Half the height of a title, relative to its lane, with room for p and j. */
@@ -87,7 +95,7 @@ export class LaneField {
   speed = 1;
   calm = false;
   scene: LaneScene | null = null;
-  style: LaneStyle = { family: 'Lane Black', bold: 900, weight: 480, letters: 1, gap: 1, rows: 8.2, small: 0.36, grow: 1.3 };
+  style: LaneStyle = { family: 'Lane Black', bold: 900, weight: 480, letters: 1, gap: 1, rows: 8.2, small: 0.36, grow: 1.3, menuHeight: 1, menuOuterHeight: 0.5, iconSize: 0.94, iconContrast: 1.15 };
   /** menu lane pointed at, or null */
   active: number | null = null;
   private extent = 1;
@@ -162,7 +170,7 @@ export class LaneField {
     const edge = Math.min(30, this.width * 0.045);
     const w = this.width / 2 - edge;
     const h = (this.height - this.foot) / 2 - edge * 0.5;
-    const { grow, small } = this.style;
+    const { grow } = this.style;
     let level = s > 0.3 ? Infinity : 0;
     let upright = Infinity;
     MENU_LANES.forEach((i, idx) => {
@@ -174,11 +182,9 @@ export class LaneField {
       if (level) level = Math.min(level, h / y, w / (steps / s + x));
       upright = Math.min(upright, w / x, h / (steps / c + y));
     });
-    const size = Math.min(Math.max(level, upright), this.extent * 0.13);
+    const size = Math.min(Math.max(level, upright), this.extent * 0.13) * this.style.menuHeight;
     // Around them, smaller lanes fill the rest of the screen.
-    const pairs = (OUTER - 3) / 2;
-    const rest = (this.extent / 2 + this.foot) * 1.05 - size * 2;
-    this.menu = { size, outer: Math.max(size * 0.5, rest / pairs / (1 + small)), level: level >= upright, y: -this.foot / 2 };
+    this.menu = { size, outer: Math.max(8, size * this.style.menuOuterHeight), level: level >= upright, y: -this.foot / 2 };
   }
 
   /** Where on its lane a title is centred, for a lane at distance v from the middle. */
@@ -328,8 +334,10 @@ export class LaneField {
   }
 
   private type(bold: boolean) {
-    const { family, bold: heavy, weight, letters, gap } = this.style;
-    return bold ? { family, weight: heavy, size: letters, gap } : { family: 'Lane Text', weight, size: letters, gap };
+    const { family, bold: heavy, weight, letters, gap, iconSize, iconContrast } = this.style;
+    return bold
+      ? { family, weight: heavy, size: letters, gap, iconSize, iconContrast }
+      : { family: 'Lane Text', weight, size: letters, gap, iconSize, iconContrast };
   }
 
   /** The texture a side needs: sharp at the size it is shown at, in steps, so small changes reuse it. */

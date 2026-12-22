@@ -11,6 +11,8 @@
   --display-k: 1;
   --card-w: 48.75rem;
   --fill: 1;
+  --pane-gap: 16px;
+  --box-pad: 36px;
   --round: 58px;
   --text: 1;
   --halo-k: 1;
@@ -155,7 +157,7 @@ html:not(.is-ready) :is(.dock, .menu) {
 /* ----------------------------------------------------------------- first box */
 
 .hero {
-  --pad: clamp(24px, 2.6vw, 48px);
+  --pad: clamp(16px, min(var(--box-pad), 5vw), 64px);
   position: fixed;
   inset: 0 0 calc(var(--dock-h) + var(--dock-gap)) 0;
   margin: auto;
@@ -371,7 +373,7 @@ html:not(.is-ready) :is(.dock, .menu) {
 /* ----------------------------------------------------------------- sections */
 
 .section {
-  --pad: clamp(24px, 2.7vw, 52px);
+  --pad: clamp(16px, min(var(--box-pad), 5vw), 64px);
   --edge: clamp(12px, 1.7vw, 28px);
   position: fixed;
   inset: 0 0 calc(var(--dock-h) + var(--dock-gap)) 0;
@@ -380,7 +382,7 @@ html:not(.is-ready) :is(.dock, .menu) {
   height: calc((100% - var(--dock-h) - var(--dock-gap) - var(--edge) * 2) * var(--fill));
   display: grid;
   grid-template-columns: minmax(320px, 0.52fr) minmax(0, 1fr);
-  gap: clamp(12px, 1.1vw, 20px);
+  gap: var(--pane-gap);
   pointer-events: none;
 }
 .section:not(.is-list) {
