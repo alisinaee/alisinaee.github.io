@@ -19,6 +19,13 @@ const link = [
   { key: 'url', label: 'Address', type: 'url', half: true, placeholder: 'https://' },
 ];
 
+/** @type {Field[]} */
+const market = [
+  { key: 'store', label: 'Store', type: 'text', max: 40, half: true, placeholder: 'Café Bazaar, Myket, Google Play…' },
+  { key: 'downloads', label: 'Downloads', type: 'text', max: 30, half: true, placeholder: '1.1M+, 500K+, Live…' },
+  { key: 'url', label: 'Store address', type: 'url', placeholder: 'https://' },
+];
+
 /** @type {Group[]} */
 export const GROUPS = [
   {
@@ -108,6 +115,7 @@ export const GROUPS = [
         { key: 'summary', label: 'Summary', type: 'long', max: 900 },
         { key: 'points', label: 'Highlights', type: 'lines', hint: 'One per line.' },
         { key: 'stack', label: 'Stack', type: 'tags', hint: 'Separate with commas.' },
+        { key: 'markets', label: 'App markets', type: 'list', noun: 'market', title: 'store', fields: market },
         { key: 'links', label: 'Links', type: 'list', noun: 'link', title: 'label', fields: link },
       ],
     },

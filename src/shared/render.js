@@ -114,6 +114,14 @@ const icon = {
   instagram: svg('<rect x="3.8" y="3.8" width="16.4" height="16.4" rx="4.4"/><circle cx="12" cy="12" r="3.6"/><path d="M16.8 7.2v.1"/>', 'ic-instagram'),
   grid: svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>', 'i-inline ic-sky'),
   tel: svg('<path d="M6.4 4.5h3.2l1.4 3.8-2 1.4a11.5 11.5 0 0 0 5.3 5.3l1.4-2 3.8 1.4v3.2a1.8 1.8 0 0 1-2 1.8A15.4 15.4 0 0 1 4.6 6.5a1.8 1.8 0 0 1 1.8-2Z"/>', 'ic-phone'),
+  download: svg('<path d="M12 4.2v10.2m0 0-3.8-3.8M12 14.4l3.8-3.8M5 18.8h14"/>', 'i-inline ic-green'),
+  bazaar: svg('<path d="M5.5 8.5h13l-1 11h-11l-1-11Z"/><path d="M9 8.5V6.8a3 3 0 0 1 6 0v1.7"/>', 'ic-bazaar'),
+  myket: svg('<rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="m10 8.5 5.5 3.5-5.5 3.5Z"/>', 'ic-myket'),
+  play: svg('<path d="M6.2 4.5 18.8 12 6.2 19.5Z"/><path d="m6.2 4.5 8.4 7.5-8.4 7.5"/>', 'ic-play'),
+  apple: svg('<path d="M15.4 12.6c0-2 1.6-3 1.7-3.1-1-1.4-2.4-1.6-2.9-1.6-1.2-.1-2.4.7-3 .7-.6 0-1.6-.7-2.6-.7-1.3 0-2.5.8-3.2 2-1.4 2.4-.3 6 1 7.9.6.9 1.4 2 2.4 1.9 1 0 1.3-.6 2.5-.6 1.2 0 1.5.6 2.5.6 1 0 1.7-1 2.3-1.9.7-1 1-2.1 1-2.1 0-.1-1.7-.7-1.7-3.1Z"/><path d="M13.6 6.4c.5-.6.9-1.5.8-2.4-.8 0-1.7.5-2.2 1.2-.5.5-.9 1.4-.8 2.3.9.1 1.7-.4 2.2-1.1Z"/>', 'ic-apple'),
+  sibapp: svg('<path d="M12 4.5c2.2 0 4 1.8 4 4s-1.8 4-4 4-4-1.8-4-4 1.8-4 4-4Z"/><path d="M5.5 19.5c1.5-2.8 3.9-4.2 6.5-4.2s5 1.4 6.5 4.2"/>', 'ic-sibapp'),
+  sibche: svg('<circle cx="12" cy="13" r="6.2"/><path d="M12 6.8c0-1.8 1.2-3 2.8-3.3-.2 1.7-1.2 2.9-2.8 3.3Z"/>', 'ic-sibche'),
+  store: svg('<path d="M4.5 9.5 6 4.5h12l1.5 5"/><path d="M4.5 9.5a2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0"/><path d="M6 12v7.5h12V12"/>', 'ic-sky'),
 };
 
 const factIcon = (/** @type {string} */ label) => {
@@ -148,10 +156,90 @@ const skillIcon = (/** @type {string} */ name) => {
   if (/pack|lib|pub/.test(s)) return icon.pkg;
   return icon.layers;
 };
+const storeIcon = (/** @type {string} */ name) => {
+  const s = String(name ?? '').toLowerCase();
+  if (/bazaar|bazar/.test(s)) return icon.bazaar;
+  if (/myket/.test(s)) return icon.myket;
+  if (/google\s*play|play\.google/.test(s)) return icon.play;
+  if (/app\s*store|apps\.apple|apple/.test(s)) return icon.apple;
+  if (/sibapp/.test(s)) return icon.sibapp;
+  if (/sibche/.test(s)) return icon.sibche;
+  return icon.store;
+};
+const storeTone = (/** @type {string} */ name) => {
+  const s = String(name ?? '').toLowerCase();
+  if (/bazaar|bazar/.test(s)) return 'ic-bazaar';
+  if (/myket/.test(s)) return 'ic-myket';
+  if (/google\s*play|play\.google/.test(s)) return 'ic-play';
+  if (/app\s*store|apps\.apple|apple/.test(s)) return 'ic-apple';
+  if (/sibapp/.test(s)) return 'ic-sibapp';
+  if (/sibche/.test(s)) return 'ic-sibche';
+  return 'ic-sky';
+};
+/** Parses strings like "1.1M+", "500K+", "5K+" into numeric floor values. @param {unknown} v */
+export const parseDownloads = (v) => {
+  const m = String(v ?? '').replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*([kmb])?\+?/i);
+  if (!m) return 0;
+  const suffix = (m[2] ?? '').toLowerCase();
+  if (suffix === 'b') return Math.round(Number(m[1]) * 1_000_000_000);
+  if (suffix === 'm') return Math.round(Number(m[1]) * 1_000_000);
+  if (suffix === 'k') return Math.round(Number(m[1]) * 1_000);
+  return 0;
+};
+/** Formats a download total conservatively without overstating. @param {number} n */
+export const formatDownloads = (n) => {
+  if (n >= 1_000_000) return `${(Math.floor(n / 100_000) / 10).toFixed(1).replace(/\.0$/, '')}M+`;
+  if (n >= 1_000) return `${Math.floor(n / 1_000)}K+`;
+  return n > 0 ? `${n}+` : '';
+};
+/** Total installs across all market entries of one app. @param {any} x */
+const itemDownloads = (x) => (x?.markets ?? []).reduce((sum, /** @type {any} */ m) => sum + parseDownloads(m.downloads), 0);
+/** Aggregated download totals per store across all experience entries. @param {any} c */
+export const marketTotals = (c) => {
+  /** @type {Map<string, { store: string, total: number, apps: number }>} */
+  const byStore = new Map();
+  let total = 0;
+  for (const x of c.experience ?? []) {
+    for (const m of x.markets ?? []) {
+      const store = String(m?.store ?? '').trim();
+      if (!store) continue;
+      const key = store.toLowerCase();
+      const count = parseDownloads(m.downloads);
+      total += count;
+      const cur = byStore.get(key) ?? { store, total: 0, apps: 0 };
+      cur.total += count;
+      cur.apps += 1;
+      byStore.set(key, cur);
+    }
+  }
+  const stores = [...byStore.values()].sort((a, b) => b.total - a.total || b.apps - a.apps);
+  return { total, stores };
+};
+const normUrl = (/** @type {unknown} */ u) => String(u ?? '').trim().replace(/\/+$/, '').toLowerCase();
+/** Store-by-store cards for Work detail or About summary. @param {any[]} items @param {number} total @param {string} [heading] @param {boolean} [summary] */
+const marketCards = (items, total, heading = 'App markets', summary = false) => {
+  if (!items?.length) return '';
+  return `<div class="markets${summary ? ' is-summary' : ''}">
+    <div class="markets-head"><h4>${icon.download}<span>${esc(heading)}</span></h4>${total > 0 ? `<span class="markets-total">${esc(formatDownloads(total))} installs</span>` : ''}</div>
+    <ul class="market-grid">${items
+      .map((m) => {
+        const href = safeUrl(m.url);
+        const body = `<span class="market-icon ${storeTone(m.store)}" aria-hidden="true">${storeIcon(m.store)}</span><span class="market-info"><span class="market-val">${esc(m.downloads || 'Live')}</span><span class="market-store">${esc(m.store)}${m.note ? ` <span class="market-note">· ${esc(m.note)}</span>` : ''}</span></span>${href ? icon.out : ''}`;
+        return `<li>${href ? `<a class="market-card ${storeTone(m.store)}" href="${esc(href)}" target="_blank" rel="noopener">${body}</a>` : `<div class="market-card ${storeTone(m.store)}">${body}</div>`}</li>`;
+      })
+      .join('')}</ul>
+  </div>`;
+};
 const wayIcon = (/** @type {string} */ label, /** @type {string} */ url) => {
   const s = `${label ?? ''} ${url ?? ''}`.toLowerCase();
   if (/mailto:|email/.test(s)) return icon.contact;
   if (/tel:|phone/.test(s)) return icon.tel;
+  if (/cafebazaar|bazaar|bazar/.test(s)) return icon.bazaar;
+  if (/myket/.test(s)) return icon.myket;
+  if (/play\.google|google\s*play/.test(s)) return icon.play;
+  if (/apps\.apple|app\s*store/.test(s)) return icon.apple;
+  if (/sibapp/.test(s)) return icon.sibapp;
+  if (/sibche/.test(s)) return icon.sibche;
   if (/github/.test(s)) return icon.github;
   if (/linkedin/.test(s)) return icon.linkedin;
   if (/instagram/.test(s)) return icon.instagram;
@@ -210,6 +298,14 @@ const hero = (c, first) => {
     ...(c.contact.links ?? []).slice(0, 2),
     ...(safeUrl(p.resume) ? [{ label: 'Résumé', url: p.resume }] : []),
   ];
+  const mt = marketTotals(c);
+  const storePills = mt.stores.filter((s) => s.total > 0);
+  const heroMarkets =
+    mt.total > 0
+      ? `<div class="hero-markets" aria-label="App market downloads"><span class="hero-markets-total">${icon.download}<strong>${esc(formatDownloads(mt.total))}</strong><span>installs</span></span>${storePills
+          .map((s) => `<span class="hero-store ${storeTone(s.store)}">${inlineIcon(storeIcon(s.store))}<span>${esc(s.store)}</span><strong>${esc(formatDownloads(s.total))}</strong></span>`)
+          .join('')}</div>`
+      : '';
   return `<section class="hero${first ? ' is-first' : ''}" id="home" data-scene="home" aria-labelledby="hero-name">
   <div class="hero-in">
     <div class="who">
@@ -221,6 +317,7 @@ const hero = (c, first) => {
     </div>
     ${p.intro ? `<p class="intro">${whole(p.intro)}</p>` : ''}
     <dl class="brief">${rows.map((f) => `<div><dt>${factIcon(f.label)}<span>${esc(f.label)}</span></dt><dd>${esc(f.value)}</dd></div>`).join('')}</dl>
+    ${heroMarkets}
     <ul class="hero-skills" aria-label="Main skills">${(p.skills ?? []).map((/** @type {string} */ s) => `<li>${esc(s)}</li>`).join('')}</ul>
     <div class="reach">${p.status ? `<p class="status">${esc(p.status)}</p>` : ''}<p class="links">${ways.map((w) => link(w.url, w.label, 'link', inlineIcon(wayIcon(w.label, w.url)))).join('')}</p></div>
   </div>
@@ -249,22 +346,43 @@ const section = (id, title, main, detail, o = {}) => `<section class="section${o
 /** @param {any} c */
 const about = (c) => {
   const a = c.about;
+  const mt = marketTotals(c);
+  const storeSummary = mt.stores.length
+    ? marketCards(
+        mt.stores.map((s) => ({
+          store: s.store,
+          downloads: s.total > 0 ? formatDownloads(s.total) : 'iOS',
+          note: `${s.apps} ${s.apps === 1 ? 'app' : 'apps'}`,
+          url: '',
+        })),
+        mt.total,
+        'App markets',
+        true,
+      )
+    : '';
   const main = `<div class="prose">${paragraphs(a.summary)}</div>
+      ${storeSummary}
       ${facts((a.facts ?? []).map((/** @type {any} */ f) => [f.label, f.value]))}`;
   const detail = `<h3 class="lead">${esc(a.servicesTitle)}</h3>
       <ul class="services">${(a.services ?? []).map((/** @type {any} */ s) => `<li><h4>${inlineIcon(serviceIcon(s.title))}<span>${esc(s.title)}</span></h4><p>${esc(s.text)}</p></li>`).join('')}</ul>`;
   return section('about', c.menu.about, main, detail, { glyph: icon.about });
 };
 
-/** @param {string} id @param {any[]} items @param {(x: any) => string} sub @param {(x: any) => string} meta @param {(x: any) => string} pic */
-const list = (id, items, sub, meta, pic) => `<ul class="list" data-list="${id}">
+/** @param {string} id @param {any[]} items @param {(x: any) => string} sub @param {(x: any) => string} meta @param {(x: any) => string} pic @param {(x: any) => string} [badge] */
+const list = (id, items, sub, meta, pic, badge) => `<ul class="list" data-list="${id}">
         ${slugs(items)
           .map((key, i) => ({ key: esc(key), x: items[i], i }))
-          .map(
-            ({ key, x, i }) => `<li${x.kind ? ` data-kind="${esc(x.kind)}"` : ''}><button type="button" class="row" data-item="${key}" aria-controls="${id}-${key}"${i === 0 ? ' aria-current="true"' : ''}>
-          ${pic(x)}<span class="row-text"><span class="row-title">${esc(x.name)}</span>${sub(x) ? `<span class="row-sub">${esc(sub(x))}</span>` : ''}</span>${meta(x) ? `<span class="row-meta">${meta(x)}</span>` : ''}${icon.next}
-        </button></li>`,
-          )
+          .map(({ key, x, i }) => {
+            const subText = sub(x);
+            const b = badge ? badge(x) : '';
+            const subHtml =
+              subText || b
+                ? `<span class="row-sub">${subText ? `<span>${esc(subText)}</span>` : ''}${b ? `<span class="row-dl">${b.startsWith('<') ? b : `${icon.download}${esc(b)}`}</span>` : ''}</span>`
+                : '';
+            return `<li${x.kind ? ` data-kind="${esc(x.kind)}"` : ''}><button type="button" class="row" data-item="${key}" aria-controls="${id}-${key}"${i === 0 ? ' aria-current="true"' : ''}>
+          ${pic(x)}<span class="row-text"><span class="row-title">${esc(x.name)}</span>${subHtml}</span>${meta(x) ? `<span class="row-meta">${meta(x)}</span>` : ''}${icon.next}
+        </button></li>`;
+          })
           .join('\n        ')}
       </ul>`;
 
@@ -288,24 +406,31 @@ const experience = (c) => {
   const exp = c.experience ?? [];
   const proj = c.projects ?? [];
   const items = workItems(c);
+  const mt = marketTotals(c);
   const stars = (/** @type {any} */ x) => (Number(x.stars) > 0 ? `${icon.star}<span class="sr">Stars: </span>${esc(x.stars)}` : `${icon.code}<span>OSS</span>`);
   const detail = articles(
     'experience',
     items,
-    (x) =>
-      x.kind === 'project'
-        ? `<header class="detail-head">${picture(x.icon, x.name, 'detail-icon', 64)}<div><h3 tabindex="-1">${esc(x.name)}</h3><p>${esc((x.stack ?? []).slice(0, 2).join(', '))}</p></div></header>
+    (x) => {
+      if (x.kind === 'project') {
+        return `<header class="detail-head">${picture(x.icon, x.name, 'detail-icon', 64)}<div><h3 tabindex="-1">${esc(x.name)}</h3><p>${esc((x.stack ?? []).slice(0, 2).join(', '))}</p></div></header>
         ${spread(
           `<div class="prose">${paragraphs(x.summary)}</div>${points(x.points)}`,
           `${facts([['Type', 'Open source'], ['Stack', (x.stack ?? []).join(', ')], ['Stars on GitHub', Number(x.stars) > 0 ? String(x.stars) : '']])}
           <p class="links">${link(x.url, /github\.com/i.test(x.url) ? 'View on GitHub' : /pub\.dev/i.test(x.url) ? 'View on pub.dev' : 'Open project', 'link', inlineIcon(wayIcon('', x.url)))}</p>`,
-        )}`
-        : `<header class="detail-head">${picture(x.icon, x.name, 'detail-icon', 64)}<div><h3 tabindex="-1">${esc(x.name)}</h3><p>${esc(x.role)}</p></div></header>
+        )}`;
+      }
+      const marketUrls = new Set((x.markets ?? []).map((/** @type {any} */ m) => normUrl(m.url)).filter(Boolean));
+      const extraLinks = (x.links ?? []).filter((/** @type {any} */ l) => !marketUrls.has(normUrl(l.url)));
+      const dl = itemDownloads(x);
+      return `<header class="detail-head">${picture(x.icon, x.name, 'detail-icon', 64)}<div><h3 tabindex="-1">${esc(x.name)}</h3><p>${esc(x.role)}</p></div></header>
+        ${x.markets?.length ? marketCards(x.markets, dl, 'App markets', false) : ''}
         ${spread(
           `<div class="prose">${paragraphs(x.summary)}</div>${points(x.points)}`,
           `${facts([['Company', x.company], ['Dates', span(x)], ['Location', x.place], ['Stack', (x.stack ?? []).join(', ')]])}
-          ${x.links?.length ? `<p class="links">${x.links.map((/** @type {any} */ l) => link(l.url, l.label, 'link', inlineIcon(wayIcon(l.label, l.url)))).join('')}</p>` : ''}`,
-        )}`,
+          ${extraLinks.length ? `<p class="links">${extraLinks.map((/** @type {any} */ l) => link(l.url, l.label, 'link', inlineIcon(wayIcon(l.label, l.url)))).join('')}</p>` : ''}`,
+        )}`;
+    },
   );
   const filters =
     exp.length && proj.length
@@ -321,10 +446,17 @@ const experience = (c) => {
     (x) => (x.kind === 'project' ? (x.stack ?? []).slice(0, 2).join(', ') : brief(x.company)),
     (x) => (x.kind === 'project' ? stars(x) : esc(years(x))),
     (x) => picture(x.icon, x.name, 'row-icon', 40),
+    (x) => {
+      if (x.kind === 'project') return '';
+      const dl = itemDownloads(x);
+      if (dl > 0) return formatDownloads(dl);
+      return x.markets?.length ? `${inlineIcon(storeIcon(x.markets[0].store))}${esc(x.markets[0].store)}` : '';
+    },
   )}`;
   const parts = [];
   if (exp.length) parts.push(`${exp.length} ${exp.length === 1 ? 'product' : 'products'}`);
   if (proj.length) parts.push(`${proj.length} open-source ${proj.length === 1 ? 'project' : 'projects'}`);
+  if (mt.total > 0) parts.push(`${formatDownloads(mt.total)} store downloads`);
   return section('experience', c.menu.experience, main, detail, {
     list: true,
     note: parts.join(' · '),

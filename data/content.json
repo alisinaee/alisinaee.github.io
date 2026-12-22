@@ -20,7 +20,7 @@
     "resume": "/media/AliSinaee.pdf"
   },
   "about": {
-    "summary": "I build production Flutter apps, and the AI-agent tooling that ships them faster. Since 2017 (9+ years) I have shipped apps for iOS, Android and the web: ToBank, the neobank of Tourism Bank with 1.1M+ installs on Café Bazaar, a school super-app with 260K+ installs, and an AI interior-design app I built on my own.\n\nRight now I build ToBank SDUI, the server-driven next version of ToBank. Most of my engineering runs through AI coding agents, and I build what keeps them reliable on real codebases: MCP servers, agent skills, validators and evals.",
+    "summary": "I build production Flutter apps, and the AI-agent tooling that ships them faster. Since 2017 (9+ years) I have shipped apps with 2.3M+ installs across app markets — including ToBank (1.6M+ on Café Bazaar and Myket), Hamkelasi (360K+ on Café Bazaar and Google Play), Aban VPN (205K+ on App Store and Google Play), Tanin Vahy (122K+ on Café Bazaar and Myket), and Home Palette on the App Store.\n\nRight now I build ToBank SDUI, the server-driven next version of ToBank. Most of my engineering runs through AI coding agents, and I build what keeps them reliable on real codebases: MCP servers, agent skills, validators and evals.",
     "facts": [
       {
         "label": "Location",
@@ -213,6 +213,7 @@
         "Claude Code",
         "Codex"
       ],
+      "markets": [],
       "links": []
     },
     {
@@ -223,7 +224,7 @@
       "place": "Tehran",
       "start": "2024-10",
       "end": "",
-      "summary": "The neobank of Tourism Bank (Bank Gardeshgari) for Android, iOS and web: account opening, Shetab card transfers, bill payment, top-up, wallet, insurance and loans. 1.1M+ installs on Café Bazaar.",
+      "summary": "The neobank of Tourism Bank (Bank Gardeshgari) for Android, iOS and web: account opening, Shetab card transfers, bill payment, top-up, wallet, insurance and loans. 1.6M+ installs across Café Bazaar (1.1M+) and Myket (500K+), plus iOS and web.",
       "points": [
         "Led Flutter development of financial and security-critical modules: wallet, Shetab transfers and bill payment",
         "Built authentication and device security: OTP, biometric login, session and device binding, encrypted storage",
@@ -242,6 +243,23 @@
         "Firebase",
         "Sentry",
         "Fastlane"
+      ],
+      "markets": [
+        {
+          "store": "Café Bazaar",
+          "downloads": "1.1M+",
+          "url": "https://cafebazaar.ir/app/com.gardeshpay.app"
+        },
+        {
+          "store": "Myket",
+          "downloads": "500K+",
+          "url": "https://myket.ir/app/com.gardeshpay.app"
+        },
+        {
+          "store": "Sibche",
+          "downloads": "iOS",
+          "url": "https://sibche.com/applications/349383"
+        }
       ],
       "links": [
         {
@@ -279,6 +297,13 @@
         "Clean Architecture",
         "In-app purchases"
       ],
+      "markets": [
+        {
+          "store": "App Store",
+          "downloads": "5.0★ · Live",
+          "url": "https://apps.apple.com/app/home-palette-ai-decor-design/id6756274814"
+        }
+      ],
       "links": [
         {
           "label": "App Store",
@@ -308,6 +333,7 @@
         "Firebase",
         "Google Cloud"
       ],
+      "markets": [],
       "links": [
         {
           "label": "GitHub",
@@ -335,6 +361,7 @@
         "Clean Architecture",
         "BLE"
       ],
+      "markets": [],
       "links": [
         {
           "label": "2lphin.com",
@@ -364,6 +391,23 @@
         "WebSocket",
         "STOMP"
       ],
+      "markets": [
+        {
+          "store": "Café Bazaar",
+          "downloads": "260K+",
+          "url": "https://cafebazaar.ir/app/com.hamkelasisoftware.app"
+        },
+        {
+          "store": "Google Play",
+          "downloads": "100K+",
+          "url": ""
+        },
+        {
+          "store": "App Store",
+          "downloads": "iOS · PWA",
+          "url": ""
+        }
+      ],
       "links": [
         {
           "label": "hamkelasi.co",
@@ -385,7 +429,7 @@
       "end": "2021-09",
       "summary": "Global VPN app (V2Ray, Shadowsocks, Trojan) with no sign-up and a strict no-logging policy.",
       "points": [
-        "200K+ downloads on the App Store and 1K+ on Google Play",
+        "200K+ downloads on the App Store and 5K+ on Google Play",
         "Smart server selection on Wi-Fi, 5G, LTE and every mobile carrier"
       ],
       "stack": [
@@ -394,6 +438,18 @@
         "Clean Architecture",
         "Go",
         "PHP"
+      ],
+      "markets": [
+        {
+          "store": "App Store",
+          "downloads": "200K+",
+          "url": ""
+        },
+        {
+          "store": "Google Play",
+          "downloads": "5K+",
+          "url": "https://play.google.com/store/apps/details?id=com.sail_tunnel.sail3"
+        }
       ],
       "links": [
         {
@@ -416,7 +472,7 @@
       "end": "2021-06",
       "summary": "The first dramatized audio translation of the Holy Quran, recorded with 160+ voice actors, with verse-by-verse Persian translation, search, sharing and an audio player.",
       "points": [
-        "100K+ installs on Café Bazaar",
+        "100K+ installs on Café Bazaar and 22K+ on Myket; also on SibApp for iOS",
         "Named \"Servant of the Quran\" in 2023"
       ],
       "stack": [
@@ -424,6 +480,23 @@
         "GetX",
         "Clean Architecture",
         "Audio playback"
+      ],
+      "markets": [
+        {
+          "store": "Café Bazaar",
+          "downloads": "100K+",
+          "url": "https://cafebazaar.ir/app/com.taninevahy.android"
+        },
+        {
+          "store": "Myket",
+          "downloads": "22K+",
+          "url": "https://myket.ir/app/com.taninevahy.android"
+        },
+        {
+          "store": "SibApp",
+          "downloads": "iOS",
+          "url": "https://sibapp.com/applications/TanineVahy"
+        }
       ],
       "links": [
         {
@@ -447,6 +520,7 @@
         "Desktop",
         "Web"
       ],
+      "markets": [],
       "links": [
         {
           "label": "Web app",
@@ -464,12 +538,34 @@
       "end": "2021-02",
       "summary": "Vehicle tracker app: live location, remote engine cut-off and door lock, statistics, reports and alerts.",
       "points": [
-        "15K+ installs on Café Bazaar and 1K+ on Sibapp"
+        "15K+ installs on Café Bazaar, 7K+ on Myket, and 1K+ on SibApp; also on Sibche for iOS"
       ],
       "stack": [
         "Flutter",
         "BLoC",
         "Clean Architecture"
+      ],
+      "markets": [
+        {
+          "store": "Café Bazaar",
+          "downloads": "15K+",
+          "url": "https://cafebazaar.ir/app/org.radargps.cargps"
+        },
+        {
+          "store": "Myket",
+          "downloads": "7K+",
+          "url": "https://myket.ir/app/org.radargps.cargps"
+        },
+        {
+          "store": "SibApp",
+          "downloads": "1K+",
+          "url": ""
+        },
+        {
+          "store": "Sibche",
+          "downloads": "iOS",
+          "url": "https://sibche.com/applications/347802"
+        }
       ],
       "links": [
         {
@@ -686,7 +782,7 @@
   },
   "site": {
     "title": "Ali Sinaee, Senior Flutter Developer and AI-Agent Engineer",
-    "description": "Senior Flutter developer since 2017 (9+ years) with production apps for iOS, Android and the web, and the AI-agent tooling that ships them faster. Open to remote freelance and contract projects.",
+    "description": "Senior Flutter developer since 2017 (9+ years) with 2.3M+ store installs across production apps for iOS, Android and the web, and the AI-agent tooling that ships them faster. Open to remote freelance and contract projects.",
     "url": ""
   }
 }

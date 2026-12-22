@@ -219,9 +219,9 @@ html:not(.is-ready) :is(.dock, .menu) {
 .brief {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 14px 28px;
-  margin-top: 22px;
-  padding-top: 20px;
+  gap: 10px 24px;
+  margin-top: 16px;
+  padding-top: 14px;
   border-top: 1.5px solid var(--line);
 }
 .brief dt {
@@ -264,8 +264,49 @@ html:not(.is-ready) :is(.dock, .menu) {
   border-radius: 32%;
   background: currentColor;
 }
+.hero-markets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.hero-markets-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  margin-right: 2px;
+}
+.hero-markets-total strong {
+  color: var(--ink);
+  font-weight: 740;
+}
+.hero-store {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  background: color-mix(in srgb, var(--ic, #fff) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ic, #fff) 36%, transparent);
+  white-space: nowrap;
+}
+.hero-store strong {
+  font-weight: 720;
+}
+.hero-store svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
 .hero-skills {
-  margin-top: 20px;
+  margin-top: 14px;
   row-gap: 2px;
   font-weight: 640;
 }
@@ -274,9 +315,9 @@ html:not(.is-ready) :is(.dock, .menu) {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px 28px;
-  margin-top: 20px;
-  padding-top: 20px;
+  gap: 12px 24px;
+  margin-top: 14px;
+  padding-top: 14px;
   border-top: 1.5px solid var(--line);
 }
 .status {
@@ -333,10 +374,10 @@ html:not(.is-ready) :is(.dock, .menu) {
 }
 /* On a low screen the box leaves out what matters least, one part after the other. */
 .hero[data-fit='1'] .brief > div:nth-child(n + 5),
-.hero[data-fit='2'] :is(.brief > div:nth-child(n + 4), .status),
-.hero[data-fit='3'] :is(.brief > div:nth-child(n + 3), .status, .intro),
-.hero[data-fit='4'] :is(.brief, .status, .intro),
-.hero[data-fit='5'] :is(.brief, .reach, .intro) {
+.hero[data-fit='2'] :is(.brief > div:nth-child(n + 4), .hero-markets, .status),
+.hero[data-fit='3'] :is(.brief > div:nth-child(n + 3), .hero-markets, .status, .intro),
+.hero[data-fit='4'] :is(.brief, .hero-markets, .status, .intro),
+.hero[data-fit='5'] :is(.brief, .hero-markets, .reach, .intro) {
   display: none;
 }
 
@@ -709,12 +750,47 @@ html:not(.is-ready) :is(.dock, .menu) {
   text-wrap: balance;
 }
 .row-sub {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   font-size: 0.875rem;
   line-height: 1.35;
   color: var(--ink-2);
+}
+.row-sub > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row-dl {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 660;
+  line-height: 1.35;
+  color: #34d399;
+  background: rgb(16 185 129 / 0.16);
+  box-shadow: inset 0 0 0 1px rgb(52 211 153 / 0.34);
+  white-space: nowrap;
+}
+.row-dl svg {
+  width: 0.78rem;
+  height: 0.78rem;
+}
+@media (min-width: 820px) {
+  .row[aria-current] .row-dl {
+    color: #047857;
+    background: rgb(16 185 129 / 0.14);
+    box-shadow: inset 0 0 0 1px rgb(4 120 87 / 0.3);
+  }
+  .row[aria-current] .row-dl svg {
+    color: #047857;
+  }
 }
 .row-meta {
   display: inline-flex;
@@ -752,8 +828,124 @@ html:not(.is-ready) :is(.dock, .menu) {
 .ic-github { --ic: #e2e8f0; }
 .ic-pdf { --ic: #ef4444; --ic-fg: #f87171; }
 .ic-bluetooth { --ic: #3b82f6; --ic-fg: #60a5fa; }
+.ic-bazaar { --ic: #10b981; --ic-fg: #34d399; }
+.ic-myket { --ic: #0ea5e9; --ic-fg: #38bdf8; }
+.ic-play { --ic: #22c55e; --ic-fg: #4ade80; }
+.ic-apple { --ic: #3b82f6; --ic-fg: #60a5fa; }
+.ic-sibapp { --ic: #8b5cf6; --ic-fg: #a78bfa; }
+.ic-sibche { --ic: #f97316; --ic-fg: #fb923c; }
 svg[class*='ic-'] {
   color: var(--ic-fg, var(--ic));
+}
+/* App market download cards */
+.markets {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.detail .markets {
+  margin-top: 20px;
+  padding-top: 0;
+  border-top: 0;
+}
+.markets-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.markets-head h4 {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.9375rem;
+  font-weight: 660;
+  color: var(--ink-2);
+}
+.markets-total {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #34d399;
+  background: rgb(16 185 129 / 0.16);
+  box-shadow: inset 0 0 0 1px rgb(52 211 153 / 0.34);
+}
+.market-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.market-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--ic, #fff) 13%, rgb(255 255 255 / 0.05));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ic, #fff) 34%, rgb(255 255 255 / 0.16));
+  text-decoration: none;
+  color: var(--ink);
+  transition:
+    background 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+}
+a.market-card:hover {
+  background: color-mix(in srgb, var(--ic, #fff) 22%, rgb(255 255 255 / 0.08));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ic, #fff) 54%, rgb(255 255 255 / 0.24));
+  transform: translateY(-1px);
+}
+.market-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ic, #fff) 22%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ic, #fff) 44%, transparent);
+  color: var(--ic-fg, var(--ic));
+}
+.market-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.market-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.market-val {
+  font-size: 1.05rem;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.market-store {
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+  font-weight: 560;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.market-note {
+  font-size: 0.75rem;
+  opacity: 0.78;
+}
+.market-card .i-out {
+  flex: none;
+  width: 0.95rem;
+  height: 0.95rem;
+  opacity: 0.7;
 }
 .i-star {
   color: #fbbf24;
@@ -1156,9 +1348,13 @@ svg[class*='ic-'] {
   .hero h1 {
     font-size: calc(clamp(2rem, 7cqi, 3rem) * var(--display-k));
   }
+  .hero-markets,
   .hero-skills,
   .reach {
     margin-top: 12px;
+  }
+  .hero-markets {
+    display: none;
   }
   .brief,
   .reach {

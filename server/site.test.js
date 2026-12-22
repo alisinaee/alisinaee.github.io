@@ -95,6 +95,7 @@ describe('content', () => {
     wrong((c) => (c.contact.email = 'nobody'), 'contact.email');
     wrong((c) => (c.experience[2].start = '2024-13'), 'experience.2.start');
     wrong((c) => (c.experience[0].links = [{ label: 'x', url: 'javascript:alert(1)' }]), 'experience.0.links.0.url');
+    wrong((c) => (c.experience[0].markets = [{ store: 'Myket', downloads: '500K+', url: 'javascript:alert(1)' }]), 'experience.0.markets.0.url');
     wrong((c) => (c.projects[1].icon = 'https://example.com/a.png'), 'projects.1.icon');
     wrong((c) => (c.profile.photo = '/media/../.auth.json'), 'profile.photo');
   });
@@ -251,6 +252,24 @@ describe('templates', () => {
     assert.match(html, /data-filter="project"/);
     assert.match(html, /First Job/);
     assert.match(html, /data-item="two"/);
+  });
+
+  test('app market download cards appear in Home, About summary, and Work', () => {
+    const withMarkets = {
+      ...sample,
+      experience: [
+        { ...sample.experience[0], markets: [{ store: 'Café Bazaar', downloads: '1.1M+', url: 'https://cafebazaar.ir/app/a' }, { store: 'Myket', downloads: '500K+', url: 'https://myket.ir/app/a' }] },
+        { ...sample.experience[1], markets: [{ store: 'Café Bazaar', downloads: '260K+', url: '' }] },
+      ],
+    };
+    const html = renderApp(withMarkets, 'about');
+    assert.match(html, /hero-markets/);
+    assert.match(html, /1\.8M\+/);
+    assert.match(html, /markets is-summary/);
+    assert.match(html, /1\.3M\+/);
+    assert.match(html, /500K\+/);
+    assert.match(html, /row-dl/);
+    assert.match(html, /1\.6M\+/);
   });
 });
 
