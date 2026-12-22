@@ -20,7 +20,7 @@
     "resume": "/media/AliSinaee.pdf"
   },
   "about": {
-    "summary": "I build production Flutter apps, and the AI-agent tooling that ships them faster. Since 2017 (9+ years) I have shipped apps with 2.3M+ installs across app markets — including ToBank (1.6M+ on Café Bazaar and Myket), Hamkelasi (360K+ on Café Bazaar and Google Play), Aban VPN (205K+ on App Store and Google Play), Tanin Vahy (122K+ on Café Bazaar and Myket), and Home Palette on the App Store.\n\nRight now I build ToBank SDUI, the server-driven next version of ToBank. Most of my engineering runs through AI coding agents, and I build what keeps them reliable on real codebases: MCP servers, agent skills, validators and evals.",
+    "summary": "I build production Flutter apps, and the AI-agent tooling that ships them faster. Since 2017 I have shipped apps for iOS, Android and the web with 2.3M+ installs in total: ToBank, the neobank of Tourism Bank (1.6M+), the school super-app Hamkelasi (360K+), Aban VPN (205K+), Tanin Vahy (122K+), and Home Palette, an AI interior-design app I built on my own.\n\nRight now I build ToBank SDUI, the server-driven next version of ToBank. Most of my engineering runs through AI coding agents, and I build what keeps them reliable on real codebases: MCP servers, agent skills, validators and evals. I also publish LogSpy, a remote debugging package for Flutter, on pub.dev.",
     "facts": [
       {
         "label": "Location",
@@ -165,6 +165,7 @@
       "name": "Flutter packages",
       "note": "In production",
       "items": [
+        "LogSpy (my own)",
         "flutter_bloc",
         "riverpod",
         "get_it",
@@ -581,6 +582,37 @@
   ],
   "projects": [
     {
+      "icon": "/media/oss-logspy.webp",
+      "name": "LogSpy",
+      "url": "https://pub.dev/packages/logspy",
+      "repo": "alisinaee/logspy",
+      "stars": 0,
+      "summary": "My Flutter package on pub.dev for remote debugging: console, errors, network calls, screens and storage from any device, live in your browser.",
+      "points": [
+        "Open a link on your laptop and watch what a tester's phone logs while it happens, with no cable",
+        "Runs on Android, iOS, web, macOS, Windows and Linux, and works with Dio, Talker and Sentry",
+        "Record a bug and replay it later, copy any request as cURL, or read the same logs on the phone itself",
+        "A command line and an MCP server, so Claude Code, Codex and Cursor can find a bug and write the report",
+        "Off unless you turn it on, and full marks on pub.dev (160 of 160 points)"
+      ],
+      "stack": [
+        "Dart",
+        "Flutter",
+        "DevTools",
+        "MCP"
+      ],
+      "links": [
+        {
+          "label": "Live demo",
+          "url": "https://alisinaee.github.io/logspy/"
+        },
+        {
+          "label": "GitHub",
+          "url": "https://github.com/alisinaee/logspy"
+        }
+      ]
+    },
+    {
       "icon": "/media/oss-codex.webp",
       "name": "Codex Account Manager",
       "url": "https://github.com/alisinaee/Codex-Account-Manager",
@@ -596,7 +628,8 @@
         "Electron",
         "Python",
         "OpenAI Codex"
-      ]
+      ],
+      "links": []
     },
     {
       "icon": "/media/oss-lightning.webp",
@@ -614,25 +647,8 @@
         "Electron",
         "React",
         "TypeScript"
-      ]
-    },
-    {
-      "icon": "/media/oss-logspy.webp",
-      "name": "LogSpy",
-      "url": "https://pub.dev/packages/logspy",
-      "repo": "alisinaee/logspy",
-      "stars": 0,
-      "summary": "Remote debugging for Flutter: console, errors, network calls and navigation from any device, live in your browser.",
-      "points": [
-        "Open a link on your laptop and watch what a tester's phone logs while it happens, with no cable",
-        "Android, iOS, web, macOS, Windows and Linux",
-        "Published on pub.dev; works with Dio, Talker and Sentry"
       ],
-      "stack": [
-        "Dart",
-        "Flutter",
-        "DevTools"
-      ]
+      "links": []
     },
     {
       "icon": "/media/oss-wm.webp",
@@ -649,7 +665,8 @@
       "stack": [
         "Swift",
         "macOS"
-      ]
+      ],
+      "links": []
     },
     {
       "icon": "/media/oss-helm.webp",
@@ -666,7 +683,8 @@
       "stack": [
         "Python",
         "Claude Code"
-      ]
+      ],
+      "links": []
     },
     {
       "icon": "/media/oss-rashnu.webp",
@@ -682,7 +700,8 @@
       "stack": [
         "JavaScript",
         "Chrome extension"
-      ]
+      ],
+      "links": []
     }
   ],
   "contact": {
@@ -701,9 +720,9 @@
         "url": "https://github.com/alisinaee"
       },
       {
-        "label": "Instagram",
-        "note": "@alisinaee",
-        "url": "https://instagram.com/alisinaee"
+        "label": "pub.dev",
+        "note": "logspy",
+        "url": "https://pub.dev/packages/logspy"
       }
     ]
   },

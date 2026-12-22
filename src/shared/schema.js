@@ -139,6 +139,7 @@ export const GROUPS = [
         { key: 'summary', label: 'Summary', type: 'long', max: 600 },
         { key: 'points', label: 'Highlights', type: 'lines', hint: 'One per line.' },
         { key: 'stack', label: 'Stack', type: 'tags', hint: 'Separate with commas.' },
+        { key: 'links', label: 'More links', type: 'list', noun: 'link', title: 'label', fields: link },
       ],
     },
   },
