@@ -1,4 +1,5 @@
 import { dropLook, keepLook, readKept } from '../shared/kept.js';
+import { contentHash } from '../shared/look.js';
 import { mediaName } from '../shared/media.js';
 import { listRepos } from '../shared/repos.js';
 import { cleanContent, ContentError, GROUPS } from '../shared/schema.js';
@@ -11,6 +12,7 @@ import { ApiError, type Api } from './api.ts';
 const SESSION_KEY = 'admin-session';
 const KEY = 'github-token';
 const DEMO_CONTENT = 'demo-content';
+const DEMO_BASE = 'demo-base';
 const DEMO_LOOKS = 'demo-looks';
 const DEMO_MEDIA = 'demo-media';
 const EXPECTED_HASH = '36c8ee0270a91d0d2dea3893c9ec3c1e538ea85675974e5af520294f369d77e1';
@@ -49,6 +51,7 @@ export function repository(repo: string, branch: string): Api {
   const at = `/repos/${repo}`;
   let token = sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY) ?? '';
   let signedIn = sessionStorage.getItem(SESSION_KEY) !== null || localStorage.getItem(SESSION_KEY) !== null || token !== '';
+  let publishedHash = '';
   /** Files that were chosen but not saved yet, by their address on the site. */
   const waiting = new Map<string, Blob>();
 
@@ -141,6 +144,7 @@ export function repository(repo: string, branch: string): Api {
 
   function clearLocal() {
     localStorage.removeItem(DEMO_CONTENT);
+    localStorage.removeItem(DEMO_BASE);
     localStorage.removeItem(DEMO_LOOKS);
     localStorage.removeItem(DEMO_MEDIA);
   }
@@ -198,16 +202,20 @@ export function repository(repo: string, branch: string): Api {
         const { data, sha } = await read(CONTENT);
         return { content: cleanContent(data), tag: sha };
       }
+      const pub = cleanContent(await readPublishedContent());
+      publishedHash = contentHash(pub);
       const local = readJsonStorage<unknown>(DEMO_CONTENT);
-      if (local) return { content: cleanContent(local), tag: 'local', local: true };
-      const data = await readPublishedContent();
-      return { content: cleanContent(data), tag: 'published', local: false };
+      const base = localStorage.getItem(DEMO_BASE);
+      if (local && base === publishedHash) return { content: cleanContent(local), tag: 'local', local: true };
+      if (local) clearLocal();
+      return { content: pub, tag: 'published', local: false };
     },
     'PUT /api/content': async ({ content, tag }) => {
       const clean = cleanContent(content);
       if (token === '') {
         try {
           localStorage.setItem(DEMO_CONTENT, JSON.stringify(clean));
+          if (publishedHash) localStorage.setItem(DEMO_BASE, publishedHash);
         } catch {
           throw new ApiError('Browser storage is full. Try smaller images or connect GitHub.', 413);
         }
@@ -223,6 +231,7 @@ export function repository(repo: string, branch: string): Api {
       });
       for (const [url] of used) waiting.delete(url);
       localStorage.removeItem(DEMO_CONTENT);
+      localStorage.removeItem(DEMO_BASE);
       localStorage.removeItem(DEMO_MEDIA);
       return { content: clean, tag: names.get(CONTENT) };
     },

@@ -32,9 +32,10 @@ describe('the admin panel on GitHub', () => {
     globalThis.sessionStorage = storage();
     globalThis.localStorage = storage();
     const calls = [];
+    let published = text(sample);
     globalThis.fetch = async (url) => {
       calls.push(String(url));
-      if (String(url) === '/content.json') return new Response(text(sample), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (String(url) === '/content.json') return new Response(published, { status: 200, headers: { 'Content-Type': 'application/json' } });
       throw new Error(`Unexpected fetch: ${url}`);
     };
     const panel = repository(REPO, 'main');
@@ -54,7 +55,16 @@ describe('the admin panel on GitHub', () => {
     const saved = await panel('PUT', '/api/content', { content: loaded.content, tag: loaded.tag });
     assert.equal(saved.local, true);
     assert.equal(saved.tag, 'local');
+    assert.ok(localStorage.getItem('demo-base'));
     assert.equal((await panel('GET', '/api/content')).content.profile.role, 'Edited locally');
+
+    // A newer deployed version expires stale browser-mode edits automatically.
+    published = text({ ...sample, profile: { ...sample.profile, role: 'Freshly deployed' } });
+    const afterDeploy = await panel('GET', '/api/content');
+    assert.equal(afterDeploy.local, false);
+    assert.equal(afterDeploy.content.profile.role, 'Freshly deployed');
+    assert.equal(localStorage.getItem('demo-content'), null);
+    assert.equal(localStorage.getItem('demo-base'), null);
 
     const kept = await panel('POST', '/api/looks', { look: { ...DEFAULT_LOOK, bulge: 4 } });
     assert.equal(kept.kept.length, 1);

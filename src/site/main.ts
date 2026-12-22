@@ -1,6 +1,6 @@
 import '../shared/fonts.css';
 import './styles.css';
-import { faceOf, lookVars, type Look } from '../shared/look.js';
+import { contentHash, faceOf, lookVars, type Look } from '../shared/look.js';
 import { renderApp, SECTIONS } from '../shared/render.js';
 import { MENU_LANES, LaneField, type Turn } from './gl/lanes';
 import { clamp, Spring } from './gl/spring';
@@ -18,21 +18,30 @@ const $$ = <T extends Element = HTMLElement>(sel: string, from: ParentNode = doc
 
 const preview = new URLSearchParams(location.search).has('preview') && window.parent !== window;
 let content = JSON.parse(document.getElementById('content')!.textContent!);
+const pubHash = contentHash(content);
 let usedLocal = false;
 if (!preview) {
   try {
     const raw = localStorage.getItem('demo-content');
-    const local = raw ? JSON.parse(raw) : null;
-    if (local && typeof local === 'object' && local.profile && local.look) {
-      content = local;
-      usedLocal = true;
-      for (const [k, v] of Object.entries(lookVars(content.look))) root.style.setProperty(k, v);
-      let html = renderApp(content);
-      const savedMedia = JSON.parse(localStorage.getItem('demo-media') ?? '{}');
-      for (const [url, copy] of Object.entries<string>(savedMedia)) {
-        if (typeof copy === 'string' && copy.startsWith('data:')) html = html.replaceAll(`"${url}"`, `"${copy}"`);
+    const base = localStorage.getItem('demo-base');
+    if (raw && base !== pubHash) {
+      localStorage.removeItem('demo-content');
+      localStorage.removeItem('demo-base');
+      localStorage.removeItem('demo-looks');
+      localStorage.removeItem('demo-media');
+    } else if (raw) {
+      const local = JSON.parse(raw);
+      if (local && typeof local === 'object' && local.profile && local.look) {
+        content = { ...local, look: { ...content.look, ...local.look } };
+        usedLocal = true;
+        for (const [k, v] of Object.entries(lookVars(content.look))) root.style.setProperty(k, v);
+        let html = renderApp(content);
+        const savedMedia = JSON.parse(localStorage.getItem('demo-media') ?? '{}');
+        for (const [url, copy] of Object.entries<string>(savedMedia)) {
+          if (typeof copy === 'string' && copy.startsWith('data:')) html = html.replaceAll(`"${url}"`, `"${copy}"`);
+        }
+        app.innerHTML = html;
       }
-      app.innerHTML = html;
     }
   } catch {
     // Ignore unreadable browser-mode draft and show published content.

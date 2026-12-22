@@ -37,11 +37,24 @@ export const FACES = {
 export const faceOf = (key) => FACES[key] ?? Object.values(FACES)[0];
 
 /**
+ * Short 32-bit FNV-1a fingerprint of published content, so stale browser-mode drafts
+ * saved before a newer deploy are cleared automatically.
+ * @param {unknown} v
+ */
+export const contentHash = (v) => {
+  const s = JSON.stringify(v);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
+};
+
+/**
  * What the page needs before the script runs: sizes, text shadow, the plain glass and the
  * stripes that stand in for the drawing while it loads.
  * @param {Look} look
  */
 export const lookVars = (look) => {
+  const num = (/** @type {unknown} */ v, /** @type {number} */ fb) => (typeof v === 'number' && Number.isFinite(v) ? v : fb);
   const pair = 100 / look.rows;
   const big = pair / (1 + look.small / 100);
   const from = 50 - big / 2 - pair * Math.floor((50 - big / 2) / pair);
@@ -56,12 +69,12 @@ export const lookVars = (look) => {
     // In rem, so the box grows with its text on large screens.
     '--card-w': `${look.cardWidth / 16}rem`,
     '--fill': String(look.fill / 100),
-    '--pane-gap': `${look.boxGap}px`,
-    '--box-pad': `${look.cardPad}px`,
+    '--pane-gap': `${num(look.boxGap, 16)}px`,
+    '--box-pad': `${num(look.cardPad, 36)}px`,
     '--round': `${look.radius}px`,
     '--text': String(look.text / 100),
     '--halo-k': String(look.halo / 100),
-    '--outline': look.outline > 0 ? `${look.outline}px` : '0px',
+    '--outline': num(look.outline, 0) > 0 ? `${num(look.outline, 0)}px` : '0px',
     // The same glass, as far as the browser can draw it by itself: while it loads, and without WebGL.
     '--glass': shade(look.tint),
     '--glass-blur': `${look.blur}px`,
