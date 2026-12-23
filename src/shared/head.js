@@ -38,11 +38,15 @@ export const pageOf = (c, path = '/') => {
     const long = `${what} | ${p.name}, ${role}`;
     return role && long.length <= TITLE ? long : `${what} | ${p.name}`;
   };
+  /** The words that the owner chose for a page, and the name if there is room for it. @param {string} what */
+  const chosen = (what) => (what.includes(p.name) || what.length + p.name.length + 3 > TITLE + 4 ? what : `${what} | ${p.name}`);
   const items = entriesOf(c, id);
   const keys = slugs(items);
   const at = keys.indexOf(decodeURIComponent(path.split('/').filter(Boolean)[1] ?? ''));
   const x = items[at];
   const own = { path: `/${id}/`, trail: [{ name: menu[id], path: `/${id}/` }] };
+  /** The title of a section. @param {string} made the one without words of the owner */
+  const titled = (made) => (c.site[`${id}Title`] ? chosen(c.site[`${id}Title`]) : made);
   if (x) {
     own.path += `${encodeURIComponent(keys[at])}/`;
     own.trail.push({ name: x.name, path: own.path });
@@ -54,9 +58,9 @@ export const pageOf = (c, path = '/') => {
   if (x) {
     const job = [x.role, x.company && `at ${brief(x.company)}`].filter(Boolean).join(' ');
     const text = x.summary || `${[job, span(x)].filter(Boolean).join(', ')}. ${p.name}, ${p.role}.`;
-    return { ...own, entry: x, title: x.kind === 'project' ? by(`${x.name}, open source`) : by(x.name, x.role || p.role), text: short(text) };
+    return { ...own, entry: x, title: x.what ? chosen(`${x.name}: ${x.what}`) : x.kind === 'project' ? by(`${x.name}, open source`) : by(x.name, x.role || p.role), text: short(text) };
   }
-  if (id === 'skills') return { ...own, title: `${menu.skills}: ${few(p.skills ?? [], 30)} | ${p.name}`, text: short(`${p.name}, ${p.role}: ${items.slice(0, 5).map((g) => g.name).join(', ')}. Each skill shows the apps it was used in.`) };
+  if (id === 'skills') return { ...own, title: titled(`${menu.skills}: ${few(p.skills ?? [], 30)} | ${p.name}`), text: short(`${p.name}, ${p.role}: ${items.slice(0, 5).map((g) => g.name).join(', ')}. Each skill shows the apps it was used in.`) };
   if (id === 'experience') {
     const made = products(c);
     const code = (c.projects ?? []).length;
@@ -64,13 +68,15 @@ export const pageOf = (c, path = '/') => {
     const best = [...items].sort((a, b) => itemDownloads(b) - itemDownloads(a)).slice(0, 3).map((i) => i.name);
     const numbers = [made && `${made} ${made === 1 ? 'product' : 'products'}${total ? ` with ${formatDownloads(total)} installs` : ''}`, code && `${code} open-source ${code === 1 ? 'project' : 'projects'}`];
     const names = best.length > 1 ? `, such as ${best.slice(0, -1).join(', ')} and ${best.at(-1)}` : '';
-    return { ...own, title: by(/portfolio/i.test(menu.experience) ? menu.experience : `${menu.experience} and portfolio`), text: short(`Portfolio of ${p.name}, ${p.role}${numbers.some(Boolean) ? `: ${numbers.filter(Boolean).join(' and ')}${names}` : ''}.`) };
+    return { ...own, title: titled(by(/portfolio/i.test(menu.experience) ? menu.experience : `${menu.experience} and portfolio`)), text: short(`Portfolio of ${p.name}, ${p.role}${numbers.some(Boolean) ? `: ${numbers.filter(Boolean).join(' and ')}${names}` : ''}.`) };
   }
-  return { ...own, title: by(menu[id]), text: short(id === 'about' ? c.about.summary : `${c.contact.headline} ${c.contact.text}`) };
+  const offers = (c.about.services ?? []).map((/** @type {any} */ s) => s.title);
+  const about = offers.length > 2 ? `${p.name}, ${p.role}${p.place ? ` in ${p.place}` : ''}: ${offers.join(', ')}.` : c.about.summary;
+  return { ...own, title: titled(by(menu[id])), text: short(id === 'about' ? about : `${c.contact.headline} ${c.contact.text}`) };
 };
 
-/** The person that the site is about, in the words of schema.org. @param {any} c @param {string} base @param {string} image */
-const personOf = (c, base, image) => {
+/** The person that the site is about, in the words of schema.org. @param {any} c @param {string} base @param {string} image @param {boolean} offers with what they do for others */
+const personOf = (c, base, image, offers) => {
   const { profile: p, contact } = c;
   const parts = (/** @type {unknown} */ v) => String(v ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   const fact = (/** @type {RegExp} */ what) => parts((c.about.facts ?? []).find((/** @type {any} */ f) => what.test(f.label))?.value);
@@ -91,6 +97,7 @@ const personOf = (c, base, image) => {
     ...(school ? { alumniOf: { '@type': 'CollegeOrUniversity', name: school } } : {}),
     ...(speaks.length ? { knowsLanguage: speaks } : {}),
     knowsAbout: p.skills,
+    ...(offers && c.about.services?.length ? { makesOffer: c.about.services.map((/** @type {any} */ s) => ({ '@type': 'Offer', itemOffered: { '@type': 'Service', name: s.title, ...(s.text ? { description: s.text } : {}) } })) } : {}),
     // The page of a package is not a page about its author.
     sameAs: (contact.links ?? []).map((/** @type {any} */ l) => l.url).filter((/** @type {string} */ u) => /^https?:/.test(u) && !/\/packages?\//.test(u)),
   };
@@ -100,13 +107,14 @@ const KINDS = /** @type {Record<string, string>} */ ({ '/': 'ProfilePage', '/abo
 /** What a page is, whom it is about and where it stands on the site, in the words of schema.org. @param {any} c @param {ReturnType<typeof pageOf>} page @param {string} base @param {string} image @param {string} changed */
 const graphOf = (c, page, base, image, changed) => {
   const me = { '@id': `${base}/#person` };
-  const person = personOf(c, base, image);
   const list = KINDS[page.path] === 'CollectionPage';
   const x = page.entry;
+  const person = personOf(c, base, image, !x && !list);
   const links = x ? [x.url, ...(x.links ?? []).map((/** @type {any} */ l) => l.url), ...(x.markets ?? []).map((/** @type {any} */ m) => m.url)].filter((u) => /^https?:/.test(u ?? '')) : [];
   const work = x && {
     '@type': x.kind === 'project' ? 'SoftwareSourceCode' : 'CreativeWork',
     name: x.name,
+    ...(x.what ? { alternativeHeadline: x.what } : {}),
     description: page.text,
     ...(x.kind === 'project' ? { author: me, ...(/^https:\/\/github\.com\//.test(x.url) ? { codeRepository: x.url } : {}) } : { contributor: me }),
     ...(links.length ? { sameAs: [...new Set(links)] } : {}),

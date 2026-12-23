@@ -316,8 +316,31 @@ describe('titles and texts for search engines', () => {
     const bare = { ...sample, experience: [{ ...sample.experience[1], summary: '' }], projects: [] };
     assert.deepEqual(of('/experience/second-job', bare)[1], 'Developer at Second Job Ltd, Jun 2021 to Sep 2024. Sam Sample, Developer.');
     assert.equal(of('/experience', bare)[1], 'Portfolio of Sam Sample, Developer: .'.replace(': .', '.'));
+    // What the owner does for others says more about them than the beginning of a long text.
+    const three = [{ title: 'Apps' }, { title: 'Rescue' }, { title: 'Agents' }];
+    assert.equal(of('/about', { ...sample, about: { ...sample.about, services: three } })[1], 'Sam Sample, Developer in Here: Apps, Rescue, Agents.');
     // A long title only keeps the name.
     assert.equal(of('/experience/x', { ...sample, experience: [{ ...sample.experience[0], name: 'X', role: 'Developer of everything that anybody here can ever need' }] })[0], 'X | Sam Sample');
+  });
+
+  test('the owner can choose the words that people search for', () => {
+    const c = structuredClone(sample);
+    Object.assign(c.site, { aboutTitle: 'Freelance developer for apps', contactTitle: 'Hire Sam Sample', experienceTitle: 'A title that is so long that there is no room for a name behind it' });
+    c.experience[0].what = 'banking app in Dart';
+    c.projects[0].what = 'logs for Swift';
+    const of = (path) => pageOf(cleanContent(c), path).title;
+    assert.equal(of('/about'), 'Freelance developer for apps | Sam Sample');
+    assert.equal(of('/contact'), 'Hire Sam Sample');
+    assert.equal(of('/experience'), c.site.experienceTitle);
+    assert.equal(of('/skills'), pageOf(sample, '/skills').title);
+    assert.equal(of('/experience/first-job'), 'First Job: banking app in Dart | Sam Sample');
+    assert.equal(of('/experience/one'), 'one: logs for Swift | Sam Sample');
+    assert.equal(of('/'), sample.site.title);
+    const graph = (path) => JSON.parse(/<script type="application\/ld\+json">([^<]*)</.exec(renderHead(cleanContent(c), 'https://sam.example', { path }))[1])['@graph'];
+    assert.equal(graph('/experience/first-job')[0].mainEntity.alternativeHeadline, 'banking app in Dart');
+    // The pages about the person say what they offer, and the others do not repeat it.
+    assert.deepEqual(graph('/about')[0].mainEntity.makesOffer.map((o) => o.itemOffered), [{ '@type': 'Service', name: 'Apps', description: 'From start to end.' }]);
+    assert.ok(graph('/skills').every((n) => !n.makesOffer));
   });
 
   test('addresses in other scripts are written the way that browsers send them', () => {

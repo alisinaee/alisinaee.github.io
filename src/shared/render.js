@@ -297,7 +297,7 @@ const hero = (c, first) => {
   return `<section class="hero${first ? ' is-first' : ''}" id="home" data-scene="home" aria-labelledby="hero-name">
   <div class="hero-in">
     <div class="who">
-      ${photo ? `<a class="photo-link" href="/about/" tabindex="-1"><img class="photo" src="${esc(photo)}" alt="Portrait of ${esc(p.name)}" width="176" height="176" fetchpriority="high" draggable="false"></a>` : ''}
+      ${photo ? `<a class="photo-link" href="/about/" tabindex="-1"><img class="photo" src="${esc(photo)}" alt="${esc([p.name, p.role].filter(Boolean).join(', '))}" width="176" height="176" fetchpriority="high" draggable="false"></a>` : ''}
       <div>
         <h1 id="hero-name">${to('/about', esc(p.name))}</h1>
         <p class="role">${to('/experience', whole(p.role))}${p.role2 ? `<br>${to(links.group(p.role2) || '/experience', whole(p.role2))}` : ''}</p>

@@ -458,6 +458,7 @@
       ],
       "start": "2026-07",
       "end": "",
+      "what": "neobank app with server-driven UI",
       "summary": "The next ToBank app, built as server-driven UI in AppStudio with an AI-agent workflow of my own. Every screen is a JSON flow that a Flutter runtime turns into native UI, so changes need no app-store release. The source is private.",
       "points": [
         "200+ banking screens, from sign-in and identity checks to cards, loans and promissory notes; 95% of the commits are mine",
@@ -527,7 +528,8 @@
       ],
       "start": "2026-10",
       "end": "",
-      "summary": "The core runtime of the next ToBank app: one Flutter engine that turns JSON from the server into a complete banking app for Android, iOS and the web. It is a team project. I build features in the engine, and the screens that run on it. The source is private.",
+      "what": "server-driven UI in Flutter",
+      "summary": "The core runtime of the next ToBank app: a server-driven UI engine in Flutter that turns JSON into a full banking app for Android, iOS and the web. It is a team project. I build features in the engine, and the screens that run on it. The source is private.",
       "points": [
         "Built push notifications for Android, iOS and the PWA in one service, with Firebase",
         "Made face-video identity checks reliable in the app and the browser, from permissions to camera and microphone errors",
@@ -588,6 +590,7 @@
       ],
       "start": "2024-10",
       "end": "",
+      "what": "Flutter neobank app of Tourism Bank Iran",
       "summary": "The neobank and virtual branch of Tourism Bank (Bank Gardeshgari), launched in 2021 for Android, iOS and web: account opening, Shetab card transfers, bill payment, top-up, wallet, insurance and loans.",
       "points": [
         "Led Flutter development of financial and security-critical modules: wallet, Shetab transfers and bill payment",
@@ -642,6 +645,10 @@
         {
           "title": "Monitoring",
           "text": "Sentry and Firebase for errors, messages and analytics."
+        },
+        {
+          "title": "Name in Persian",
+          "text": "توبانک, also known as نئوبانک گردشگری, the neobank of بانک گردشگری (Tourism Bank)."
         }
       ],
       "markets": [
@@ -765,6 +772,7 @@
       ],
       "start": "2024-10",
       "end": "",
+      "what": "AI interior-design app in Flutter",
       "summary": "AI interior-design app: people photograph a room and get realistic redesigns with new furniture, colors, floors and decor.",
       "points": [
         "Sole Flutter developer: designed and built the whole app for iOS and Android from scratch",
@@ -827,6 +835,7 @@
       ],
       "start": "2024-06",
       "end": "2024-10",
+      "what": "Flutter VPN client with Sing-box and Xray",
       "summary": "Cross-platform VPN client built on the Sing-box and Xray cores, for reaching restricted services fast and privately.",
       "points": [
         "One Flutter app for Windows, macOS, Linux, Android and iOS, with VPN, proxy and system-proxy modes",
@@ -887,6 +896,7 @@
       ],
       "start": "2024-04",
       "end": "2024-06",
+      "what": "Flutter app for a GPS fleet tracker",
       "summary": "Companion app for the Dolphin DC100 fleet GPS tracker (2G and 4G).",
       "points": [
         "Bluetooth Low Energy scanning, connection and live sensor details, with settings and firmware updates over the internet",
@@ -936,6 +946,7 @@
       ],
       "start": "2021-06",
       "end": "2024-06",
+      "what": "school management app in Flutter",
       "summary": "School-management super-app for students, parents, teachers and staff: online classes and exams, homework, report cards, discipline records, food and library booking, and in-app messaging.",
       "points": [
         "260K+ installs on Café Bazaar, plus 100K+ on Google Play while it was listed there; also on the App Store and as a PWA",
@@ -1025,6 +1036,7 @@
       ],
       "start": "2021-03",
       "end": "2021-09",
+      "what": "V2Ray VPN app in Flutter",
       "summary": "Global VPN app with servers in America, Europe and Asia (V2Ray, Shadowsocks, Trojan), no sign-up and a strict no-logging policy.",
       "points": [
         "Smart server selection on Wi-Fi, 5G, LTE and every mobile carrier"
@@ -1091,6 +1103,7 @@
       ],
       "start": "2021-03",
       "end": "2021-06",
+      "what": "Quran audio app in Flutter",
       "summary": "The first dramatized audio translation of the Holy Quran, recorded with 160+ voice actors, with verse-by-verse Persian translation, search, sharing and an audio player.",
       "points": [
         "Named \"Servant of the Quran\" by the President of Iran in 2023"
@@ -1160,6 +1173,7 @@
       ],
       "start": "2020-12",
       "end": "2021-03",
+      "what": "HR app in Flutter for desktop and web",
       "summary": "Human-resources management app for a polystyrene company, built with Flutter for Windows, Android, macOS, Linux and the web.",
       "points": [
         "To try the web app, type \"...\" in the mobile number field and tap Login"
@@ -1197,6 +1211,7 @@
       ],
       "start": "2020-06",
       "end": "2021-02",
+      "what": "vehicle tracking app in Flutter",
       "summary": "Vehicle tracker app: live location, remote engine cut-off and door lock, statistics, reports and alerts.",
       "points": [],
       "stack": [
@@ -1266,6 +1281,7 @@
       "platforms": [],
       "start": "2020",
       "end": "2020",
+      "what": "",
       "summary": "",
       "points": [],
       "stack": [],
@@ -1286,6 +1302,7 @@
       ],
       "start": "2019-01",
       "end": "2020-11",
+      "what": "heavy machinery marketplace in Flutter",
       "summary": "Trade platform for heavy machinery: people browse, buy and sell crushers and other equipment for road construction and mining.",
       "points": [],
       "stack": [
@@ -1315,6 +1332,7 @@
       "platforms": [],
       "start": "2018-01",
       "end": "2020",
+      "what": "",
       "summary": "",
       "points": [],
       "stack": [],
@@ -1335,6 +1353,7 @@
       ],
       "start": "2017",
       "end": "2019",
+      "what": "insurance app in Flutter",
       "summary": "App that makes insurance tasks easier, with more than 10,000 active users.",
       "points": [],
       "stack": [
@@ -1359,6 +1378,7 @@
       "pub": "logspy",
       "downloads": 66,
       "start": "2026-12",
+      "what": "remote debugging and logs for Flutter",
       "summary": "My Flutter package on pub.dev for remote debugging: console, errors, network calls, screens and storage from any device, live in your browser.",
       "points": [
         "Open a link on your laptop and watch what a tester's phone logs while it happens, with no cable",
@@ -1393,6 +1413,7 @@
       "pub": "",
       "downloads": 0,
       "start": "2026-04",
+      "what": "OpenAI Codex account switcher",
       "summary": "Desktop app for OpenAI Codex accounts that keeps switching, quota monitoring and automation in one local workflow.",
       "points": [
         "Local-first profile switching, with rules that change the account by itself at a limit",
@@ -1415,6 +1436,7 @@
       "pub": "",
       "downloads": 0,
       "start": "2026-10",
+      "what": "combine Wi-Fi and Ethernet to download",
       "summary": "Download manager that combines Wi-Fi, Ethernet, tethering and VPN to fetch one file over every network at once.",
       "points": [
         "Splits a file into ranges and fetches each one through a specific network interface, in parallel",
@@ -1437,6 +1459,7 @@
       "pub": "",
       "downloads": 0,
       "start": "2026-10",
+      "what": "save window layouts on macOS",
       "summary": "macOS menu bar app that saves how your windows are arranged and puts them back with one click.",
       "points": [
         "Profiles record monitor, position, size, full-screen state and Desktop",
@@ -1458,6 +1481,7 @@
       "pub": "",
       "downloads": 0,
       "start": "2026-10",
+      "what": "dashboard for Claude Code projects",
       "summary": "Live dashboard and job tracker for projects built with Claude Code. People use the GUI; AI agents use the same data through a --json CLI.",
       "points": [
         "Roadmap with phases, planner, workflow map, running jobs, usage limits and agent rules",
@@ -1479,6 +1503,7 @@
       "pub": "",
       "downloads": 0,
       "start": "2026-04",
+      "what": "price comparison Chrome extension",
       "summary": "Chrome side-panel extension that compares prices across shopping sites while you browse.",
       "points": [
         "Compares Basalam, Torob, Digikala, Technolife, Emalls, Divar, Amazon and eBay",
@@ -1493,7 +1518,7 @@
   ],
   "contact": {
     "headline": "Have a Flutter app or an AI-agent project in mind?",
-    "text": "I take on remote freelance and contract work: MVPs, AI features, fintech-grade apps, and AI-agent setup for teams. Email is the fastest way to reach me.",
+    "text": "Hire me for remote freelance and contract work: Flutter MVPs, AI features, fintech-grade apps, MCP servers, and AI-agent setup for teams. Email is the fastest way to reach me.",
     "email": "alisinaiasl@gmail.com",
     "links": [
       {
@@ -1663,6 +1688,10 @@
   "site": {
     "title": "Ali Sinaee, Senior Flutter Developer and AI-Agent Engineer",
     "description": "Senior Flutter developer since 2017: iOS, Android and web apps with 2.3M+ installs, server-driven UI and AI agents. Open to remote freelance work.",
-    "url": "https://alisinaee.github.io"
+    "url": "https://alisinaee.github.io",
+    "aboutTitle": "Freelance Flutter developer for apps and AI agents",
+    "skillsTitle": "Flutter, Dart, iOS, MCP and AI-agent skills",
+    "experienceTitle": "Flutter developer portfolio: banking, AI, VPN, IoT",
+    "contactTitle": "Hire a remote Flutter developer or AI-agent engineer"
   }
 }

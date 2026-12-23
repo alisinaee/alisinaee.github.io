@@ -123,7 +123,7 @@ export const renderPaper = (c, { paper = false, home = '' } = {}) => {
   const reach = paper && /^https:/.test(home) ? [mail, phone, { label: 'Website', url: home }, ...rest].filter(Boolean) : ways(c);
   return `${logoSheet()}${paper ? '' : bar(c, true)}<main class="paper" id="top" tabindex="-1">
   <header class="top">
-    ${photo ? `<img class="photo" src="${esc(photo)}" alt="Portrait of ${esc(p.name)}" width="176" height="176">` : ''}
+    ${photo ? `<img class="photo" src="${esc(photo)}" alt="${esc([p.name, p.role].filter(Boolean).join(', '))}" width="176" height="176">` : ''}
     <div class="who">
       <h1>${esc(p.name)}</h1>
       <p class="role">${whole(p.role)}${p.role2 ? `<br>${whole(p.role2)}` : ''}</p>
