@@ -1,6 +1,6 @@
 # Résumé site
 
-Rows of moving text, with real refracting glass on top. The rows are the menu too: tap **Menu**, pick a row, and it flips into that section. **Simple** opens the same résumé as a quiet page without motion, and **PDF** downloads it on A4 paper. All three come from one file, `data/content.json`, and can be edited in the browser.
+Rows of moving text, with real refracting glass on top. The rows are the menu too: tap **Menu**, pick a row, and it flips into that section. The switch **Simple** turns it all into a quiet page without motion, and back again, and **PDF** downloads it on A4 paper. All three come from one file, `data/content.json`, and can be edited in the browser.
 
 ## Run it
 
