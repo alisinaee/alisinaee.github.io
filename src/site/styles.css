@@ -2025,10 +2025,11 @@ html:not(.gl.is-ready) :is(.hero, .pane, .bar) {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Really none, not a very short one: the page gives a text another size and measures it right away. */
   *,
   *::before,
   *::after {
-    transition-duration: 0.01ms !important;
+    transition: none !important;
     animation-duration: 0.01ms !important;
   }
   @view-transition {
