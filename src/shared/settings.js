@@ -116,6 +116,7 @@ export const LOOK = [
     title: 'Boxes of the sections',
     open: true,
     fields: [
+      choice('boxFit', 'Size', [['need', 'As big as needed'], ['full', 'Always full']], 'need', 'As big as needed shows more of the rows behind. Width and height are then the most a box can get. Also on a phone.'),
       range('boxWidth', 'Width', 40, 100, 1, '%', 100, 'Of the whole screen, both boxes together.'),
       range('boxHeight', 'Height', 40, 100, 1, '%', 100),
       range('splitText', 'Left box in About and Contact', 25, 75, 1, '%', 50, 'The other box gets the rest.'),
@@ -433,12 +434,12 @@ export const PRESETS = {
   },
   Boxes: {
     title: 'Start from',
-    keys: ['heroWidth', 'heroHeight', 'boxWidth', 'boxHeight', 'splitText', 'splitList'],
+    keys: ['heroWidth', 'heroHeight', 'boxFit', 'boxWidth', 'boxHeight', 'splitText', 'splitList'],
     list: [
       ['Default', {}],
-      ['Full screen', { heroWidth: 100, heroHeight: 100 }],
-      ['70 %', { boxWidth: 70, boxHeight: 80 }],
-      ['Compact', { heroWidth: 54, boxWidth: 80, boxHeight: 80 }],
+      ['Full screen', { heroWidth: 100, heroHeight: 100, boxFit: 'full' }],
+      ['70 %', { boxFit: 'full', boxWidth: 70, boxHeight: 80 }],
+      ['Compact', { heroWidth: 54, boxFit: 'full', boxWidth: 80, boxHeight: 80 }],
       ['More rows', { heroWidth: 46, boxWidth: 62, boxHeight: 72 }],
     ],
   },

@@ -7,7 +7,7 @@
  *   blur: number, rimBlur: number, clear: number,
  *   rim: number, rimWidth: number, gloss: number, lightAngle: number, spread: number, far: number, follow: number,
  *   shadow: number, shadowSize: number, shadowY: number, inner: number, tint: number, contrast: number,
- *   heroWidth: number, heroHeight: number, boxWidth: number, boxHeight: number, splitText: number, splitList: number, phoneWidth: number, phoneHeight: number,
+ *   heroWidth: number, heroHeight: number, boxFit: string, boxWidth: number, boxHeight: number, splitText: number, splitList: number, phoneWidth: number, phoneHeight: number,
  *   boxGap: number, cardPad: number, radius: number, corner: number, flex: number, barSize: number, barWords: string,
  *   headFont: string, headSize: number, headWeight: number, headSpace: number, headLight: number, headSolid: number,
  *   titleFont: string, titleSize: number, titleWeight: number, titleSpace: number, titleLight: number, titleSolid: number, wordSize: number, wordWeight: number,

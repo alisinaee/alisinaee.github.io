@@ -10,7 +10,7 @@ import { clamp, Spring } from './gl/spring';
 import { Stage, type GlassDraw, type RGB } from './gl/stage';
 import { Bar } from './dock';
 import { thisTime } from './dynamic';
-import { fitText, lines, NumberRun, textIn } from './text';
+import { closest, fitText, lines, NumberRun, textIn } from './text';
 import { GlassBody, through, type View } from './glass';
 import { Pace } from './pace';
 import { bindPulls } from './pull';
@@ -165,7 +165,10 @@ function enter(next: Route, o: { how?: Change; from?: number; focus?: boolean; a
     if (prev !== scene) for (const s of $$('.scroll', el)) s.scrollTop = 0;
     if (scene === 'experience' && (next.only || only)) sift(el, next.only ?? 'all');
     if (el.classList.contains('is-list')) pick(el, item, prev !== scene || Boolean(o.again));
-    else fitSection(el);
+    else {
+      fitSection(el);
+      for (const b of arriving) b.measure();
+    }
   }
   if (prev !== scene || cut || o.again) {
     for (const b of leaving) if (!arriving.includes(b)) cut ? b.snap(false) : b.hide();
@@ -383,6 +386,8 @@ function pick(el: HTMLElement, id: string | null, quiet = false) {
     $('.pane-main', el).inert = showing;
     $('.pane-detail', el).inert = !showing;
   } else for (const p of $$('.pane', el)) p.inert = false;
+  // Another entry needs another size, and the glass glides there.
+  for (const b of slabs(el.id as SectionId)) b.measure(!quiet);
 }
 
 function bindLists() {
@@ -691,6 +696,7 @@ function layout() {
       away: o.away,
     });
   }
+  app.classList.toggle('is-snug', look().boxFit === 'need');
   fitHero();
   fitted.clear();
   if (isSection(scene)) fitSection(sectionEl(scene));
@@ -719,7 +725,10 @@ function fitHero() {
 
 /** Sections whose text has its size for this screen. */
 const fitted = new Set<HTMLElement>();
-/** On a wide screen the text of a section grows until it fills its boxes. On a phone it is as large as it is set. */
+/**
+ * On a wide screen the text of a section grows until it fills its boxes, or the boxes are only as
+ * big as their text. On a phone the text is as large as it is set.
+ */
 function fitSection(el: HTMLElement) {
   const list = el.classList.contains('is-list');
   if (fitted.has(el) && !list) return;
@@ -727,9 +736,18 @@ function fitSection(el: HTMLElement) {
   if (!wide.matches) for (const p of parts) p.style.removeProperty('--fit');
   else {
     const over = (p: HTMLElement) => p.scrollHeight > p.clientHeight + 1;
+    const snug = app.classList.contains('is-snug');
+    // In boxes that follow their text, it only gets larger with the screen.
+    const most = snug ? clamp(Math.min(innerWidth / 1440, innerHeight / 900), 1, MOST_TEXT) : MOST_TEXT;
+    const widen = (k: number) => el.style.setProperty('--room', k.toFixed(3));
+    widen(most);
     // A text that is too long for its box is scrolled, and then it keeps the size that is set.
-    if (list) for (const p of parts) fitText([p], () => over(p), MOST_TEXT, 0.88, 1);
-    else {
+    if (list) for (const p of parts) fitText([p], () => over(p), most, 0.88, 1);
+    else if (snug) {
+      for (const p of parts) p.style.setProperty('--fit', most.toFixed(3));
+      // Lines that are easy to read, and longer ones only where the screen is too low for them.
+      if (!closest(widen, () => parts.some(over), most, most * 1.5)) fitText(parts, () => parts.some(over), most, 0.88, 1);
+    } else {
       // Two boxes that belong together have about the same size of text: the emptier one gets a little more.
       fitText(parts, () => parts.some(over), MOST_TEXT, 0.88, 1);
       const k = Number(parts[0].style.getPropertyValue('--fit'));

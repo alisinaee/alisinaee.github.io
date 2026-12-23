@@ -1,6 +1,23 @@
 // What the text in the boxes does by itself: it gets its size, comes in line by line, and counts.
 import type { Look } from '../shared/look.js';
 
+/** Sets the value closest to `best` with which everything fits. It goes as far as `last`, and the answer is false when that is not enough. */
+export function closest(set: (k: number) => void, over: () => boolean, best: number, last: number): boolean {
+  set(best);
+  if (!over()) return true;
+  set(last);
+  if (over()) return false;
+  let good = last;
+  let bad = best;
+  for (let i = 0; i < 6; i++) {
+    const mid = (good + bad) / 2;
+    set(mid);
+    if (over()) bad = mid;
+    else good = mid;
+  }
+  set(good);
+  return true;
+}
 /**
  * Gives some parts of the page the largest text that still fits, between `most` and `least`
  * times the size that is set. When even the smallest one is too large it gets the size `long`,
@@ -8,23 +25,9 @@ import type { Look } from '../shared/look.js';
  */
 export function fitText(parts: HTMLElement[], over: () => boolean, most: number, least: number, long = least): boolean {
   const set = (k: number) => parts.forEach((p) => p.style.setProperty('--fit', k.toFixed(3)));
-  set(most);
-  if (!over()) return true;
-  set(least);
-  if (over()) {
-    set(long);
-    return false;
-  }
-  let low = least;
-  let high = most;
-  for (let i = 0; i < 6; i++) {
-    const mid = (low + high) / 2;
-    set(mid);
-    if (over()) high = mid;
-    else low = mid;
-  }
-  set(low);
-  return true;
+  const fits = closest(set, over, most, least);
+  if (!fits) set(long);
+  return fits;
 }
 
 /** Parts that are made of several lines. */

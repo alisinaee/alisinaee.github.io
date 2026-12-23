@@ -113,6 +113,9 @@ export class GlassBody implements Grip {
   private mx = new Spring(0, 2.2, 0.82);
   private my = new Spring(0, 2.2, 0.82);
   private ms = new Spring(1, 2.4, 0.85);
+  /** how far its upper and its lower edge still are from their place, while it gets another size */
+  private up = new Spring(0, 2.1, 0.84);
+  private down = new Spring(0, 2.1, 0.84);
   private dragging = false;
   private box = { x: 0, y: 0, w: 0, h: 0 };
   private hold = 0;
@@ -135,14 +138,20 @@ export class GlassBody implements Grip {
   /** @param side -1 for a box on the left, 1 for one on the right */
   constructor(readonly el: HTMLElement, private side: 1 | -1 = 1) {}
 
-  /** Reads the resting position from the page, ignoring any running motion. */
-  measure() {
+  /** Reads the resting position from the page, ignoring any running motion. @param soft the glass glides to its new size */
+  measure(soft = false) {
+    const { up, down, box } = this;
+    const [top, bottom] = [box.y + up.value, box.y + box.h + down.value];
     const old = this.el.style.transform;
     this.el.style.transform = 'none';
     const r = this.el.getBoundingClientRect();
     this.el.style.transform = old;
     this.box = { x: r.left, y: r.top, w: r.width, h: r.height };
     this.radius = parseFloat(getComputedStyle(this.el).borderTopLeftRadius) || 0;
+    if (soft && this.visible && box.h) {
+      up.value = top - r.top;
+      down.value = bottom - r.bottom;
+    } else for (const s of [up, down]) s.snap(0);
   }
 
   /** its shorter side in px */
@@ -191,7 +200,7 @@ export class GlassBody implements Grip {
     this.arrive();
     this.on.snap(this.wanted);
     for (const s of [this.sx, this.sy, this.ms]) s.snap(1);
-    for (const s of [this.x, this.y, this.glow, this.hover, this.mx, this.my]) s.snap(0);
+    for (const s of [this.x, this.y, this.glow, this.hover, this.mx, this.my, this.up, this.down]) s.snap(0);
   }
 
   /** It has come in. From now on it swings like something that is pulled. */
@@ -325,9 +334,9 @@ export class GlassBody implements Grip {
       } else flexTo(this.x, this.y, this.sx, this.sy, this.box.w, this.box.h, give);
     }
     this.pressed = false;
-    for (const s of [this.on, this.x, this.y, this.sx, this.sy, this.glow, this.hover, this.hx, this.hy, this.mx, this.my, this.ms]) s.step(dt);
+    for (const s of [this.on, this.x, this.y, this.sx, this.sy, this.glow, this.hover, this.hx, this.hy, this.mx, this.my, this.ms, this.up, this.down]) s.step(dt);
     if (calm) {
-      for (const s of [this.x, this.y, this.mx, this.my, this.hover]) s.snap(0);
+      for (const s of [this.x, this.y, this.mx, this.my, this.hover, this.up, this.down]) s.snap(0);
       for (const s of [this.sx, this.sy, this.ms]) s.snap(1);
     }
   }
@@ -341,17 +350,25 @@ export class GlassBody implements Grip {
     const sx = this.sx.value * this.ms.value;
     const sy = this.sy.value * this.ms.value;
     const still = Math.abs(tx) < 0.01 && Math.abs(ty) < 0.01 && Math.abs(sx - 1) < 0.0001 && Math.abs(sy - 1) < 0.0001;
-    const next = `${this.visible ? o.toFixed(3) : '0'}|${still ? 'none' : `translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px) scale(${sx.toFixed(4)},${sy.toFixed(4)})`}`;
+    const next = `${this.visible ? o.toFixed(3) : '0'}|${still ? 'none' : `translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px) scale(${sx.toFixed(4)},${sy.toFixed(4)})`}|${this.cut()}`;
     if (next === this.painted) return;
     this.painted = next;
-    const [opacity, transform] = next.split('|');
+    const [opacity, transform, cut] = next.split('|');
     this.el.style.opacity = opacity;
     this.el.style.visibility = this.visible ? 'visible' : 'hidden';
     this.el.style.transform = transform === 'none' ? '' : transform;
+    this.el.style.clipPath = cut;
+  }
+  /** While it gets bigger, its text already has its new place. It is only seen as far as the glass reaches. */
+  private cut() {
+    const [top, bottom] = [this.up.value, -this.down.value].map((v) => Math.max(0, v));
+    return top + bottom < 0.5 ? '' : `inset(${top.toFixed(1)}px 0 ${bottom.toFixed(1)}px round ${this.radius}px)`;
   }
 
   shape(view: View): GlassDraw {
-    const { x, y, w, h } = this.box;
+    const { x, w } = this.box;
+    const y = this.box.y + this.up.value;
+    const h = this.box.h - this.up.value + this.down.value;
     const tx = this.x.value + this.mx.value + this.sway;
     const ty = this.y.value + this.my.value + this.rise;
     const sx = this.sx.value * this.ms.value;

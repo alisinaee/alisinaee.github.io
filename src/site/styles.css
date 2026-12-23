@@ -1661,6 +1661,28 @@ html:not(.is-ready) .menu {
   padding: 0 0.8em;
 }
 
+/* Boxes that are only as big as what is in them, so more of the rows can be seen. The sizes that are set are the most they get. */
+@media (min-width: 820px) {
+  .is-snug .section {
+    --need: 76rem;
+    width: min(100vw * var(--box-w), 100vw - var(--edge) * 2, var(--need) * var(--room, 1) + var(--pane-gap));
+    grid-template-rows: minmax(0, 1fr);
+    align-items: center;
+  }
+  .is-snug #contact {
+    --need: 60rem;
+  }
+  .is-snug .pane {
+    display: flex;
+    flex-direction: column;
+    max-height: 100%;
+  }
+  .is-snug .pane > .scroll {
+    height: auto;
+    min-height: 0;
+  }
+}
+
 /* ------------------------------------------------------------ small screens */
 
 @media (max-width: 819.98px) {
@@ -1777,6 +1799,29 @@ html:not(.is-ready) .menu {
     padding-top: 14px;
     -webkit-mask-image: linear-gradient(transparent, #000 14px, #000 calc(100% - 34px), transparent);
     mask-image: linear-gradient(transparent, #000 14px, #000 calc(100% - 34px), transparent);
+  }
+  /* Only as high as what is in it, and at most as high as it is set */
+  .is-snug .section {
+    max-height: calc((100% - var(--top) - 12px - max(10px, env(safe-area-inset-bottom))) * var(--phone-h));
+    height: auto;
+  }
+  .is-snug .is-list,
+  .is-snug .is-list .pane {
+    display: flex;
+    flex-direction: column;
+  }
+  .is-snug .is-list .pane {
+    min-height: 0;
+  }
+  .is-snug .is-list .pane > .scroll {
+    height: auto;
+    min-height: 0;
+  }
+  /* The part that is not open does not count */
+  .is-snug .is-list:not([data-view='detail']) .pane-detail,
+  .is-snug .is-list[data-view='detail'] .pane-main {
+    position: absolute;
+    inset: 0;
   }
 }
 @media (max-width: 480px) {

@@ -30,6 +30,7 @@
   "contrast": [0, 200],
   "heroWidth": [30, 100],
   "heroHeight": [0, 100],
+  "boxFit": ["need", "full"],
   "boxWidth": [40, 100],
   "boxHeight": [40, 100],
   "splitText": [25, 75],
