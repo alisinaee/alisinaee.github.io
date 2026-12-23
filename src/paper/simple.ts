@@ -1,3 +1,4 @@
+import '../shared/again';
 import '../shared/fonts.css';
 import './simple.css';
 import type { Look } from '../shared/look.js';
