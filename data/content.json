@@ -424,13 +424,13 @@
         {
           "store": "App Store",
           "downloads": "iOS · PWA",
-          "url": ""
+          "url": "https://hamkelasi.co/app/help/"
         }
       ],
       "links": [
         {
-          "label": "hamkelasi.co",
-          "url": "https://hamkelasi.co/"
+          "label": "hamkelasi.co/app",
+          "url": "https://hamkelasi.co/app/"
         },
         {
           "label": "Café Bazaar",
