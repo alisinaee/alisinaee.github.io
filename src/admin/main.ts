@@ -83,8 +83,8 @@ const steps = () =>
     'ol',
     { className: 'steps' },
     h('li', {}, outside(tokenPage, 'Open the token page on GitHub'), '. Most of it is filled in.'),
-    h('li', {}, 'Under “Repository access” choose “Only select repositories” and pick ', h('strong', {}, repo), '.'),
-    h('li', {}, 'Press “Generate token”, copy the token and paste it here.'),
+    h('li', {}, 'There, under “Repository access”, choose “Only select repositories” and pick ', h('strong', {}, repo.split('/')[1]), '.'),
+    h('li', {}, 'Press “Generate token” at the bottom, and copy the token.'),
   );
 
 /** The pages before the panel: one card in the middle. */
@@ -225,6 +225,8 @@ const upload: FormContext['upload'] = async (file, kind, key) => {
 let play: Playground;
 const state = h('p', { className: 'state', role: 'status' });
 const save = h('button', { type: 'button', className: 'button is-main', title: 'Cmd or Ctrl and S', onclick: () => store() }, 'Save');
+/** Takes the place of "Save" as long as a save is only in this browser. */
+const go = h('button', { type: 'button', className: 'button is-main', hidden: true, onclick: () => connect() }, 'Put it online');
 const discard = h('button', { type: 'button', className: 'button discard', onclick: () => revert() }, 'Discard');
 const main = h('main', { className: 'editor', tabIndex: -1 });
 const nav = h('nav', { 'aria-label': 'Parts of your site' });
@@ -249,10 +251,15 @@ function send() {
 let progress: string | Node = '';
 function mark() {
   const d = dirty();
-  state.replaceChildren(d ? 'Unsaved changes' : progress || 'Everything is saved');
-  state.dataset.is = d ? 'new' : repo && hasLocalChanges && !githubConnected ? 'here' : 'saved';
+  const here = !d && onlyHere();
+  const focused = document.activeElement === save || document.activeElement === go;
+  state.replaceChildren(d ? 'Unsaved changes' : here ? 'Saved in this browser only' : progress || 'Everything is saved');
+  state.dataset.is = d ? 'new' : here ? 'here' : 'saved';
   save.disabled = !d;
   discard.hidden = !d;
+  go.hidden = !here;
+  save.hidden = here;
+  if (focused) (here ? go : save).focus();
   paintMe();
   rememberLook();
 }
@@ -380,9 +387,8 @@ async function store() {
       publish('Saved. Your site updates in about a minute');
     } else if (repo) {
       hasLocalChanges = true;
-      progress = onlyHere();
       if (!more) mark();
-      if (!state.offsetParent) notice('Saved in this browser only. To put it online, open Account.');
+      if (!state.offsetParent) notice('Saved in this browser only.');
     } else if (!more) state.textContent = 'Saved. Your site is up to date';
   } catch (err) {
     const e = err as ApiError;
@@ -400,7 +406,68 @@ async function store() {
 }
 
 /** Without a GitHub token nobody else sees a save, so the panel says it and shows the way. */
-const onlyHere = () => h('span', {}, 'Saved in this browser only. ', h('a', { href: '#account' }, 'Put it online'));
+const onlyHere = () => Boolean(repo) && hasLocalChanges && !githubConnected;
+
+/** What the window below is for: there is something to put online, or not yet. */
+const connectLabel = () => (hasLocalChanges || dirty() ? 'Put it online' : 'Connect GitHub');
+/** Asks for the GitHub token. It is needed once. Then everything that this browser has goes online at once, and later every save does. */
+function connect() {
+  const edited = hasLocalChanges || dirty();
+  const action = connectLabel();
+  const dialog = h('dialog', { className: 'dialog is-wide', 'aria-labelledby': 'connect-title' });
+  const key = h('input', { type: 'password', id: 'gh-token', autocomplete: 'off', required: true });
+  const stay = h('input', { type: 'checkbox', checked: true });
+  const error = h('p', { className: 'error', role: 'alert' });
+  const button = h('button', { type: 'submit', className: 'button is-main' }, action);
+  const send = async (e: SubmitEvent) => {
+    e.preventDefault();
+    error.textContent = '';
+    button.disabled = true;
+    button.textContent = 'Asking GitHub…';
+    try {
+      await api('POST', '/api/github-token', { token: key.value, stay: stay.checked });
+      const remote = await api('GET', '/api/content');
+      const newer = remote.base !== base;
+      githubConnected = true;
+      hasLocalChanges = false;
+      tag = remote.tag;
+      older = remote.old;
+      // What this browser saved is still in the draft. Without edits the draft is what GitHub has.
+      olderUsed = edited && older !== null;
+      if (!edited) draft = remote.content;
+      else if (newer) draft = carry(online, draft, remote.content);
+      startFrom(remote);
+      isSaved(remote.content);
+      progress = '';
+      play.paint();
+      show(current);
+      dialog.close();
+      if (dirty()) await store();
+      else notice('Connected. From now on Save puts your changes online.');
+    } catch (err) {
+      error.textContent = (err as Error).message;
+      button.disabled = false;
+      button.textContent = action;
+      key.select();
+    }
+  };
+  dialog.append(
+    h(
+      'form',
+      { onsubmit: send },
+      h('h2', { id: 'connect-title' }, action),
+      h('p', { className: 'intro' }, 'Your site is kept on GitHub. To change it there, this panel needs a key from you, a “token”. You make it only once:'),
+      steps(),
+      h('div', { className: 'field' }, h('label', { htmlFor: 'gh-token' }, 'Paste the token here'), key),
+      h('div', { className: 'field' }, h('label', { className: 'check' }, stay, 'Stay connected on this device'), h('p', { className: 'hint' }, 'GitHub shows a token only once. If you switch this off, you need a new one the next time.')),
+      error,
+      h('div', { className: 'row' }, button, h('button', { type: 'button', className: 'button', onclick: () => dialog.close() }, 'Not now')),
+    ),
+  );
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
 
 /** The name of the content that the site shows now. */
 const nameOnline = () => fetch(`/version.txt?${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''), () => '');
@@ -624,49 +691,12 @@ function account(): Node[] {
         ),
       ];
     }
-    const tokenInput = h('input', { type: 'password', id: 'gh-token', autocomplete: 'off', required: true });
-    const stayBox = h('input', { type: 'checkbox' });
-    const tokenError = h('p', { className: 'error', role: 'alert' });
-    const connectBtn = h('button', { type: 'submit', className: 'button is-main' }, 'Connect GitHub');
-    const connectForm = h(
-      'form',
-      {
-        className: 'fields',
-        onsubmit: async (e: SubmitEvent) => {
-          e.preventDefault();
-          tokenError.textContent = '';
-          connectBtn.disabled = true;
-          try {
-            await api('POST', '/api/github-token', { token: tokenInput.value, stay: stayBox.checked });
-            const edited = hasLocalChanges || dirty();
-            const remote = await api('GET', '/api/content');
-            const newer = remote.base !== base;
-            githubConnected = true;
-            hasLocalChanges = false;
-            tag = remote.tag;
-            older = remote.old;
-            // What this browser saved is still in the draft. Without edits the draft is what GitHub has.
-            olderUsed = edited && older !== null;
-            if (!edited) draft = remote.content;
-            else if (newer) draft = carry(online, draft, remote.content);
-            startFrom(remote);
-            isSaved(remote.content);
-            progress = '';
-            play.paint();
-            show('account');
-            notice(!edited ? 'Connected. From now on Save puts your changes online.' : newer ? 'Connected. Your site has changed since you started, and your edits are on top of that now. Press Save to put them online.' : 'Connected. Press Save to put your edits online.');
-          } catch (err) {
-            tokenError.textContent = (err as Error).message;
-            connectBtn.disabled = false;
-          }
-        },
-      },
-      h('div', { className: 'field' }, h('label', { htmlFor: 'gh-token' }, 'GitHub token'), tokenInput),
-      h('div', { className: 'field' }, h('label', { className: 'check' }, stayBox, 'Stay connected on this device')),
-      h('div', { className: 'field' }, tokenError, connectBtn),
-    );
     return [
-      card('Publish to GitHub', h('p', { className: 'intro' }, 'Right now, saves stay only in this browser. Connect a GitHub token if you want Save to publish changes live to GitHub.'), steps(), connectForm),
+      card(
+        'Publish to GitHub',
+        h('p', { className: 'intro' }, 'Your saves stay in this browser now, and only you see them. Connect GitHub once, and every Save goes online for everybody.'),
+        h('div', { className: 'row' }, h('button', { type: 'button', className: 'button is-main', onclick: connect }, connectLabel())),
+      ),
     ];
   };
   /** Loads something from the earlier edits. Only when it was all of them, the next save lets go of them. */
@@ -810,7 +840,7 @@ async function open() {
   isSaved(draft);
   const left = unsavedLook();
   if (left) draft.look = left;
-  progress = hasLocalChanges ? onlyHere() : '';
+  progress = '';
   play = playground({
     saved: () => savedLook,
     look: () => draft.look,
@@ -826,7 +856,7 @@ async function open() {
   app.className = 'panel';
   app.replaceChildren(
     h('div', { className: 'side' }, me, nav),
-    h('header', { className: 'bar' }, state, toggle, h('a', { className: 'button view', href: '/', target: '_blank', rel: 'noopener' }, glyph('open'), 'View site'), discard, save),
+    h('header', { className: 'bar' }, state, toggle, h('a', { className: 'button view', href: '/', target: '_blank', rel: 'noopener' }, glyph('open'), 'View site'), discard, go, save),
     main,
     h('aside', { className: 'preview', 'aria-label': 'Preview' }, play.stage),
   );

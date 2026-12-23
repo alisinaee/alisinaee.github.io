@@ -250,6 +250,15 @@ textarea {
   background: var(--box);
   color: inherit;
 }
+.dialog.is-wide {
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.dialog .steps {
+  margin: 0;
+}
 .dialog h2 {
   font-size: 1.375rem;
   font-weight: 700;
