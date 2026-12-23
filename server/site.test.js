@@ -450,7 +450,7 @@ describe('templates', () => {
   });
 
   test('stores and sites show their own mark, drawn once in the page', () => {
-    const marks = { 'Café Bazaar': 'bazaar', Bazaar: 'bazaar', Myket: 'myket', 'Google Play': 'google-play', 'App Store': 'app-store', SibApp: 'sibapp', Sibche: 'sibche', 'https://www.linkedin.com/in/a': 'linkedin', 'https://github.com/a': 'github', 'https://pub.dev/packages/a': 'pub', 'tel:+1555': 'phone', 'mailto:a@b.c': 'mail', Résumé: 'pdf', '/media/a.pdf': 'pdf', 'https://example.com/': '', '': '' };
+    const marks = { 'Café Bazaar': 'bazaar', Bazaar: 'bazaar', Myket: 'myket', 'Google Play': 'google-play', 'App Store': 'app-store', SibApp: 'sibapp', Sibche: 'sibche', 'https://www.linkedin.com/in/a': 'linkedin', 'https://github.com/a': 'github', 'https://pub.dev/packages/a': 'pub', 'tel:+1555': 'phone', 'https://t.me/a': 'telegram', Telegram: 'telegram', 'mailto:a@b.c': 'mail', Résumé: 'pdf', '/media/a.pdf': 'pdf', 'https://example.com/': '', '': '' };
     const html = renderApp(sample);
     for (const [name, mark] of Object.entries(marks)) {
       assert.equal(logoOf(name), mark, name);

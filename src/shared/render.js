@@ -158,6 +158,7 @@ export const serviceIcon = (/** @type {string} */ title) => {
   if (/school|educat|knowledge/.test(s)) return icon.edu;
   if (/store|platform|palette/.test(s)) return icon.device;
   if (/vpn|global/.test(s)) return icon.globe;
+  if (/runtime|engine/.test(s)) return icon.layers;
   if (/\bai\b|llm|agent|model/.test(s)) return icon.cpu;
   if (/rescue|refactor|clean/.test(s)) return icon.wrench;
   if (/blue|\bble\b|iot|track/.test(s)) return icon.bluetooth;
@@ -168,6 +169,7 @@ export const serviceIcon = (/** @type {string} */ title) => {
 export const skillIcon = (/** @type {string} */ name) => {
   const s = String(name ?? '').toLowerCase();
   if (/\bios\b|swift|apple/.test(s)) return icon.apple;
+  if (/secur|identity|crypt/.test(s)) return icon.shield;
   if (/design|\bux\b/.test(s)) return icon.brush;
   if (/mobile|app|flutter/.test(s) && !/package/.test(s)) return icon.phone;
   if (/ai|llm|agent/.test(s)) return icon.cpu;
@@ -245,6 +247,7 @@ export const mark = (label, url) => logo(logoOf(label, url)) || icon.globe;
 export const skillTone = (/** @type {string} */ name) => {
   const s = String(name ?? '').toLowerCase();
   if (/\bios\b|swift|apple/.test(s)) return 'ic-grey';
+  if (/secur|identity|crypt/.test(s)) return 'ic-coral';
   if (/design|\bux\b/.test(s)) return 'ic-teal';
   if (/mobile|app|flutter/.test(s) && !/package/.test(s)) return 'ic-sky';
   if (/ai|llm|agent/.test(s)) return 'ic-violet';
@@ -495,7 +498,7 @@ const skills = (c, open) => {
   const word = (g, text) => {
     const { url, count } = links.skill(g, text);
     // A long name like "flutter_blue_plus" breaks between its parts.
-    return to(url, `<span>${esc(text).replace(/_(?=.)/g, '_<wbr>')}</span>${count ? `<small><span class="sr">, used in </span>${count}<span class="sr"> ${count === 1 ? 'product' : 'products'}</span></small>` : ''}${url ? arrow(url) : ''}`, 'tap');
+    return to(url, `<span>${whole(text).replace(/_(?=.)/g, '_<wbr>')}</span>${count ? `<small><span class="sr">, used in </span>${count}<span class="sr"> ${count === 1 ? 'product' : 'products'}</span></small>` : ''}${url ? arrow(url) : ''}`, 'tap');
   };
   /** The work that a group of skills was used in. @param {any} g */
   const uses = (g) => {

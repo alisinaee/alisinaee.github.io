@@ -13,7 +13,7 @@
   --ink-2: color-mix(in srgb, #000 calc(var(--strength) * 0.72), #fff);
   --line: #dcdce0;
   --w-bold: calc(var(--letters-w) + 200);
-  font: var(--letters-w) calc(8.35pt * var(--k)) / 1.36 var(--letters), 'Lane Mona', Arial, sans-serif;
+  font: var(--letters-w) calc(8.35pt * var(--k)) / 1.325 var(--letters), 'Lane Mona', Arial, sans-serif;
   font-synthesis: none;
   /* Programs that read a résumé find every letter as it is written. */
   font-variant-ligatures: none;
@@ -257,7 +257,7 @@ h3 {
   grid-column: 2;
 }
 .entry + .entry {
-  margin-top: 2.2mm;
+  margin-top: 2mm;
 }
 .entry > .entry-icon {
   grid-area: 1 / 1 / span 9;
@@ -313,7 +313,7 @@ h3 {
 .entry .prose,
 .points,
 .entry-stack {
-  margin-top: 0.6mm;
+  margin-top: 0.4mm;
 }
 .points li {
   padding-left: 3.4mm;

@@ -56,8 +56,9 @@ const entry = (c, x, key, paper, short = false) => {
     const href = safeUrl(m.url);
     return href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${body}</a>` : `<span>${body}</span>`;
   });
-  // On paper nobody can press a link, so it says where it leads.
-  const links = [...(own && safeUrl(x.url) ? [{ label: projectLink(x.url), url: x.url }] : []), ...moreLinks(x)].map((l) => link(l.url, paper ? plain(l.url) : l.label, 'link', paper ? '' : mark(l.label, l.url)));
+  // On paper nobody can press a link, so it says where it leads. Many of them are only named, because their addresses would fill a page.
+  const ends = [...(own && safeUrl(x.url) ? [{ label: projectLink(x.url), url: x.url }] : []), ...moreLinks(x)];
+  const links = ends.map((l) => link(l.url, paper && ends.length < 4 ? plain(l.url) : l.label, 'link', paper ? '' : mark(l.label, l.url)));
   // Paper is short: a single address stands behind the company, and those of a project behind its name.
   const job = [x.role && `<strong>${esc(x.role)}</strong>`, by && `<span>${by}</span>`, ...(paper && !own && !stores.length && links.length === 1 ? links.splice(0) : [])].filter(Boolean).join(' ');
   const finds = stores.length || links.length ? `<ul class="entry-finds">${[...stores, ...links].map((f) => `<li>${f}</li>`).join('')}</ul>${paper ? '' : alsoOn(also, stores.length > 0)}` : '';
@@ -65,13 +66,15 @@ const entry = (c, x, key, paper, short = false) => {
   const little = paper && !own && !finds && !x.points?.length;
   const line = (paper && own) || little;
   const about = job ? `<p class="entry-job">${job}</p>` : '';
+  // Without highlights the text goes on with what the job was made with.
+  const small = short || little || (paper && !own && !x.points?.length);
   // A single highlight is no list, so on paper it ends the text.
   const alone = paper && !short && x.summary && x.points?.length === 1;
   const text = alone ? `${x.summary} ${x.points[0].replace(/[.!?]?$/, '.')}` : x.summary;
   // What a small entry is made with stands in the last line of its text, as far as there is room.
-  const room = short || little ? 110 - (String(x.summary).length % 120) : 104;
+  const room = small ? 110 - (String(x.summary).length % 120) : 104;
   const stack = (x.stack ?? []).slice(0, (paper && fitting(x.stack ?? [], room)) || undefined);
-  return `<article class="entry${short || little ? ' is-short' : ''}" id="${esc(key)}">
+  return `<article class="entry${small ? ' is-short' : ''}" id="${esc(key)}">
       ${little && !x.icon ? '' : picture(x.icon, x.name, 'entry-icon', 48).replace(' loading="lazy"', paper ? '' : ' loading="lazy"')}
       <header${line ? ' class="is-line"' : ''}><h3>${esc(x.name)}</h3>${line ? finds : ''}${little ? about : ''}${when ? `<p class="entry-when">${when}</p>` : ''}${little ? '' : about}</header>
       ${line ? '' : finds}
