@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { lookCss } from '../src/shared/look.js';
+import { renderHead } from '../src/shared/head.js';
 import { PAPER, paperHead, renderPaper } from '../src/shared/paper.js';
-import { json, renderApp, renderHead, sceneOf } from '../src/shared/render.js';
+import { json, renderApp } from '../src/shared/render.js';
 
 /** Pages besides the site itself, by their address: the one to read, and the one that the PDF is made of. */
 export const PAPERS = { '/simple': 'simple', '/print': 'print' };
@@ -14,8 +15,8 @@ const fill = (template, content, head, app, css) => ({
     .replace('<!--content-->', () => `<script id="content" type="application/json">${json(content)}</script>`),
   css,
 });
-/** The site at one of its addresses. `share` is where the wide picture for shared links is, if there is one. */
-export const fillPage = (template, content, origin, path = '/', share = '') => fill(template, content, renderHead(content, origin, { first: sceneOf(path), share }), renderApp(content, sceneOf(path)), lookCss(content.look));
+/** The site at one of its addresses. @param {string} template @param {any} content @param {string} origin @param {string} [path] @param {import('../src/shared/head.js').HeadOptions} [o] */
+export const fillPage = (template, content, origin, path = '/', o = {}) => fill(template, content, renderHead(content, origin, { path, ...o }), renderApp(content, path), lookCss(content.look));
 /** @param {string} template @param {'simple'|'print'} kind */
 export const fillPaper = (template, kind, content, origin, share = '') => {
   // The colours that a visitor chose are there from the first moment on, so the script goes first.

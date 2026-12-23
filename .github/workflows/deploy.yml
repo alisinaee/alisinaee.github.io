@@ -24,6 +24,9 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The list for search engines says on which day the résumé changed last.
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 22

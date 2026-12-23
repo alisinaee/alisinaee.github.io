@@ -6,10 +6,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
+import { pageOf, pathsOf, renderHead, robots, short, sitemap } from '../src/shared/head.js';
 import { logoOf } from '../src/shared/logos.js';
 import { FACES, familyOf, fontFile } from '../src/shared/look.js';
 import { paperHead, renderPaper } from '../src/shared/paper.js';
-import { formatDownloads, json, parseDownloads, pdfPath, renderApp, renderHead, safeUrl, slug, slugs } from '../src/shared/render.js';
+import { formatDownloads, json, parseDownloads, pdfPath, renderApp, safeUrl, slug, slugs } from '../src/shared/render.js';
 import { AREAS, DEFAULT_LOOK, LOOK, PRESETS, SETTINGS, withPreset } from '../src/shared/settings.js';
 import { thisTime, WAYS } from '../src/site/dynamic.ts';
 import { cleanContent, cleanLook, ContentError } from '../src/shared/schema.js';
@@ -293,13 +294,50 @@ describe('the test page', () => {
   });
 });
 
+describe('titles and texts for search engines', () => {
+  test('a long text ends with a sentence, or with a whole word', () => {
+    assert.equal(short('  Two  words. '), 'Two words.');
+    assert.equal(short('It is a sentence. And one more that is too long for it.', 26), 'It is a sentence.');
+    assert.equal(short('Short. Then a sentence, which does not end in time', 26), 'Short. Then a sentence…');
+    assert.equal(short('Since 2017 there were 2.3M+ installs in total here', 34), 'Since 2017 there were 2.3M+…');
+    assert.equal(short('x'.repeat(200)).length, 159);
+  });
+
+  test('they say what is on the page and who it is about', () => {
+    const of = (path, c = sample) => { const { title, text } = pageOf(c, path); return [title, text]; };
+    assert.deepEqual(of('/'), ['Sam Sample, Developer', 'A sample.']);
+    assert.deepEqual(of('/nothing'), of('/'));
+    assert.deepEqual(of('/about'), ['About | Sam Sample, Developer', 'First. Second.']);
+    assert.deepEqual(of('/skills/mobile'), ['Mobile: Dart, Swift | Sam Sample', 'Mobile (expert): Dart, Swift.']);
+    assert.deepEqual(of('/experience'), ['Work and portfolio | Sam Sample, Developer', 'Portfolio of Sam Sample, Developer: 3 products and 2 open-source projects, such as First Job, Second Job and Third Job.']);
+    assert.deepEqual(of('/projects'), of('/experience'));
+    assert.deepEqual(of('/experience/second-job/'), ['Second Job | Sam Sample, Developer', 'What Second Job is.']);
+    assert.deepEqual(of('/experience/two'), ['two, open source | Sam Sample, Developer', 'What two does.']);
+    const bare = { ...sample, experience: [{ ...sample.experience[1], summary: '' }], projects: [] };
+    assert.deepEqual(of('/experience/second-job', bare)[1], 'Developer at Second Job Ltd, Jun 2021 to Sep 2024. Sam Sample, Developer.');
+    assert.equal(of('/experience', bare)[1], 'Portfolio of Sam Sample, Developer: .'.replace(': .', '.'));
+    // A long title only keeps the name.
+    assert.equal(of('/experience/x', { ...sample, experience: [{ ...sample.experience[0], name: 'X', role: 'Developer of everything that anybody here can ever need' }] })[0], 'X | Sam Sample');
+  });
+
+  test('addresses in other scripts are written the way that browsers send them', () => {
+    const c = { ...sample, experience: [{ ...sample.experience[0], name: 'توبانک' }] };
+    const path = `/experience/${encodeURIComponent('توبانک')}/`;
+    assert.equal(pageOf(c, '/experience/توبانک').path, path);
+    assert.equal(pageOf(c, path).entry.name, 'توبانک');
+    assert.ok(sitemap(c, 'https://a.example').includes(`<loc>https://a.example${path}</loc>`));
+    assert.match(renderApp(c, path), new RegExp(`<a class="row" href="${path}"`));
+    assert.match(robots(''), /^User-agent: \*\nAllow: \/\n$/);
+  });
+});
+
 describe('templates', () => {
   test('text from the content never becomes markup', () => {
     const bad = '"><img src=x onerror=alert(1)></script><script>';
     const c = copy();
     const fill = (v) => (typeof v === 'string' ? bad : Array.isArray(v) ? v.map(fill) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x)])) : v);
     const all = fill(c);
-    for (const html of [renderApp(all, 'home'), renderHead(all, 'https://example.com'), renderPaper(all), renderPaper(all, { paper: true, home: bad }), paperHead('print', all, 'https://example.com'), json(all)]) {
+    for (const html of [renderApp(all, '/'), renderHead(all, 'https://example.com'), renderHead(all, 'https://example.com', { path: '/experience' }), sitemap(all, 'https://example.com'), renderPaper(all), renderPaper(all, { paper: true, home: bad }), paperHead('print', all, 'https://example.com'), json(all)]) {
       assert.doesNotMatch(html, /<img src=x/);
       assert.doesNotMatch(html, /<script>(?!\{)/);
     }
@@ -325,11 +363,40 @@ describe('templates', () => {
     for (const [, id] of page.matchAll(/aria-controls="([^"]+)"/g)) assert.ok(ids.includes(id), id);
   });
 
-  test('every section is in the page, with the opened one first in view', () => {
-    const html = renderApp(sample, 'experience');
-    for (const id of ['about', 'skills', 'experience', 'contact']) assert.match(html, new RegExp(`id="${id}"`));
+  test('the first page has the whole site in it, and the box that opens is there at once', () => {
+    const html = renderApp(sample, '/');
+    for (const id of ['about', 'skills', 'experience', 'contact']) assert.match(html, new RegExp(`<section class="section[^>]* id="${id}"`));
+    assert.equal(html.match(/<article class="detail/g).length, 6);
     assert.equal(html.match(/is-first/g).length, 1);
-    assert.match(html, /is-list is-first" id="experience"/);
+    assert.match(html, /<section class="hero is-first" id="home"/);
+    // The script starts from the same page, without a box that is there before it.
+    assert.equal(renderApp(sample), html.replace('hero is-first', 'hero'));
+  });
+
+  test('every other page only has what it is about, and a real link to every entry', () => {
+    const parts = (html) => [...html.matchAll(/<section class="section[^>]* id="(\w+)"/g)].map((m) => m[1]);
+    const open = (html) => [...html.matchAll(/<article class="detail is-on" id="([\w-]+)"/g)].map((m) => m[1]);
+    for (const id of ['about', 'skills', 'experience', 'contact']) {
+      const html = renderApp(sample, `/${id}`);
+      assert.deepEqual(parts(html), [id]);
+      assert.match(html, new RegExp(`is-first" id="${id}"`));
+      assert.match(html, /<h1 id="hero-name">/);
+    }
+    const html = renderApp(sample, '/experience/second-job');
+    assert.deepEqual(parts(html), ['experience']);
+    assert.match(html, /is-list is-first" data-view="detail" id="experience"/);
+    assert.deepEqual(open(html), ['experience-second-job']);
+    assert.equal(html.match(/<article/g).length, 1);
+    assert.match(html, /data-item="second-job"[^>]* aria-current="true"/);
+    assert.equal(html.match(/aria-current="true"/g).length, 1);
+    assert.doesNotMatch(html, /What First Job is/);
+    for (const key of ['first-job', 'second-job', 'third-job', 'one', 'two']) assert.match(html, new RegExp(`<a class="row" href="/experience/${key}/"`));
+    // Without an entry, and with one that is not there, it is the first one.
+    for (const path of ['/experience', '/experience/nobody']) assert.deepEqual(open(renderApp(sample, path)), ['experience-first-job']);
+  });
+
+  test('the list of work can be filtered', () => {
+    const html = renderApp(sample, '/experience');
     assert.match(html, /data-filter="all"/);
     assert.match(html, /data-filter="experience"/);
     assert.match(html, /data-filter="project"/);
@@ -373,7 +440,7 @@ describe('templates', () => {
     assert.doesNotMatch(about({}), /class="filter"/);
     const more = about({ more: [{ title: 'Right now', items: [{ title: 'First Job', text: 'Goes on.' }] }, { title: 'Empty', items: [] }] });
     assert.deepEqual([...more.matchAll(/class="filter" data-part="(\d)" aria-pressed="(\w+)"/g)].map((m) => m.slice(1)), [['0', 'true'], ['1', 'false']]);
-    assert.match(more, /data-part="1" aria-label="Right now" hidden><li><a [^>]*href="\/experience\/first-job"/);
+    assert.match(more, /data-part="1" aria-label="Right now" hidden><li><a [^>]*href="\/experience\/first-job\/"/);
     assert.doesNotMatch(more, /Empty/);
   });
 
@@ -694,7 +761,7 @@ describe('editing', () => {
     const res = await s.call('PUT', '/api/content', { content, tag });
     assert.equal(res.status, 200);
     assert.notEqual(res.data.tag, tag);
-    assert.match((await s.call('GET', '/')).data, /<h1 id="hero-name"><a href="\/about">New Name &amp; Co<\/a><\/h1>/);
+    assert.match((await s.call('GET', '/')).data, /<h1 id="hero-name"><a href="\/about\/">New Name &amp; Co<\/a><\/h1>/);
     const backups = await readdir(join(s.dir, 'data', 'backups'));
     assert.equal(backups.length, 1);
     assert.equal(JSON.parse(await readFile(join(s.dir, 'data', 'backups', backups[0]), 'utf8')).profile.name, sample.profile.name);
@@ -771,7 +838,23 @@ describe('pages', () => {
       assert.match(res.data, /<script id="content" type="application\/json">/);
       assert.doesNotMatch(res.data, /<!--(head|app|content)-->/);
     }
-    assert.equal((await s.call('GET', '/nothing-here')).status, 404);
+    const lost = await s.call('GET', '/nothing-here');
+    assert.equal(lost.status, 404);
+    assert.match(lost.data, /content="noindex"/);
+  });
+
+  test('search engines get a list of the pages, with the address that a visitor uses', async () => {
+    const list = await s.call('GET', '/sitemap.xml');
+    assert.match(list.headers.get('content-type'), /^application\/xml/);
+    const all = [...String(list.data).matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => new URL(m[1]));
+    assert.equal(all.length, pathsOf(sample).length);
+    const rules = await s.call('GET', '/robots.txt');
+    assert.match(rules.data, new RegExp(`^User-agent: \\*\nAllow: /\n\nSitemap: ${all[0].origin}/sitemap\\.xml\n$`));
+    for (const { pathname, href } of all) {
+      const res = await s.call('GET', pathname);
+      assert.equal(res.status, 200, pathname);
+      assert.ok(res.data.includes(`<link rel="canonical" href="${href}">`), pathname);
+    }
   });
 
   test('private files are never served', async () => {
@@ -841,10 +924,13 @@ describe('the export', () => {
     assert.deepEqual(await run(), { pages: 13, linked: false, pdf: true, picture: false });
     for (const path of ['', 'about/', 'skills/', 'experience/', 'experience/second-job/', 'experience/two/', 'contact/']) {
       const html = await read(`${path}index.html`);
-      assert.match(html, /<h1 id="hero-name"><a href="\/about">Sam Sample<\/a><\/h1>/, path);
+      assert.match(html, /<h1 id="hero-name"><a href="\/about\/">Sam Sample<\/a><\/h1>/, path);
       assert.doesNotMatch(html, /<!--(head|app|content)-->|name="github"/, path);
     }
     assert.match(await read('404.html'), /Sam Sample/);
+    // Without an address there is nothing to list.
+    assert.equal(await read('robots.txt'), 'User-agent: *\nAllow: /\n');
+    await missing('sitemap.xml');
     assert.deepEqual(await readFile(join(dir, 'out', 'media', 'photo.png')), PNG);
     for (const name of ['admin.html', 'simple.html', 'print.html', 'admin/index.html', 'assets/admin-abc.js', 'content.json']) await missing(name);
   });
@@ -853,10 +939,42 @@ describe('the export', () => {
     await run({ origin: 'https://sam.example' });
     const simple = await read('simple/index.html');
     assert.match(simple, /<html lang="en" data-paper="auto">[\s\S]*<h1>Sam Sample<\/h1>/);
-    assert.doesNotMatch(simple, /noindex|<!--(head|app|content)-->/);
-    assert.match(simple, /<link rel="canonical" href="https:\/\/sam\.example\/">/);
+    assert.doesNotMatch(simple, /<!--(head|app|content)-->/);
+    // The site has it in a frame, so for search engines its text would be a part of every page.
+    assert.match(simple, /content="noindex"/);
     assert.match(await read('print/index.html'), /data-top="dark"[\s\S]*noindex[\s\S]*>sam\.example</);
     assert.match(await read('Sam-Sample-Resume.pdf'), /^%PDF-1\.4 http:\/\/127\.0\.0\.1:\d+\/print\/$/);
+  });
+
+  test('every page has a title, a text and one address of its own', async () => {
+    await run({ origin: 'https://sam.example', changed: '2026-12-23' });
+    const list = await read('sitemap.xml');
+    assert.equal(await read('robots.txt'), 'User-agent: *\nAllow: /\n\nSitemap: https://sam.example/sitemap.xml\n');
+    const urls = [...list.matchAll(/<url><loc>https:\/\/sam\.example(\/[^<]*)<\/loc><lastmod>2026-12-23<\/lastmod><\/url>/g)].map((m) => m[1]);
+    assert.equal(urls.length, list.split('<url>').length - 1);
+    assert.deepEqual(urls.slice(0, 4), ['/', '/about/', '/skills/', '/skills/mobile/']);
+    const seen = { title: new Set(), text: new Set() };
+    for (const path of urls) {
+      const html = await read(`.${path}index.html`);
+      const one = (re) => { const all = [...html.matchAll(re)]; assert.equal(all.length, 1, `${path} ${re}`); return all[0][1]; };
+      seen.title.add(one(/<title>([^<]*)<\/title>/g));
+      seen.text.add(one(/<meta name="description" content="([^"]*)">/g));
+      assert.equal(one(/<link rel="canonical" href="([^"]*)">/g), `https://sam.example${path}`);
+      assert.equal(one(/<meta property="og:url" content="([^"]*)">/g), `https://sam.example${path}`);
+      const graph = JSON.parse(one(/<script type="application\/ld\+json">([^<]*)<\/script>/g))['@graph'];
+      assert.equal(graph[0].url, `https://sam.example${path}`);
+      assert.equal(graph[0].dateModified, '2026-12-23');
+      const person = graph.find((n) => n['@type'] === 'Person') ?? graph[0].mainEntity;
+      assert.deepEqual([person['@type'], person.name, person.sameAs, person.knowsLanguage], ['Person', 'Sam Sample', ['https://github.com/sam'], ['English']]);
+      const trail = graph.find((n) => n['@type'] === 'BreadcrumbList')?.itemListElement ?? [];
+      assert.equal(trail.at(-1)?.item, path === '/' ? undefined : `https://sam.example${path}`);
+    }
+    assert.deepEqual([seen.title.size, seen.text.size], [urls.length, urls.length]);
+    // The old address of the projects says where they are now, and a page that is not there says nothing.
+    assert.match(await read('projects/index.html'), /<link rel="canonical" href="https:\/\/sam\.example\/experience\/">/);
+    const lost = await read('404.html');
+    assert.match(lost, /content="noindex"/);
+    assert.doesNotMatch(lost, /rel="canonical"|ld\+json/);
   });
 
   test('a PDF of their own is not replaced, and without any it is said', async () => {
@@ -918,7 +1036,7 @@ describe('the export', () => {
     await read('assets/admin-abc.js');
     assert.deepEqual(JSON.parse(await read('content.json')), sample);
     const page = await read('about/index.html');
-    assert.match(page, /<link rel="canonical" href="https:\/\/sam\.github\.io\/">/);
+    assert.match(page, /<link rel="canonical" href="https:\/\/sam\.github\.io\/about\/">/);
     assert.match(page, /<meta property="og:image" content="https:\/\/sam\.github\.io\/share\.jpg\?v=[0-9a-f]{8}">/);
   });
 

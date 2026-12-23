@@ -3,6 +3,7 @@ import '../shared/fonts.css';
 import './styles.css';
 import { familyOf, lookVars, weightOf, type Look } from '../shared/look.js';
 import { lend, ownEdits, ownFiles } from '../shared/own';
+import { pageOf } from '../shared/head.js';
 import { linksOf, onSite } from '../shared/links.js';
 import { chosenPaper, isDark, paperColour } from '../shared/night';
 import { icon, onlyLabel, renderApp, rowInstalls, SECTIONS, workItems } from '../shared/render.js';
@@ -59,7 +60,7 @@ let hero!: GlassBody;
 let bar!: Bar;
 let links: HTMLAnchorElement[] = [];
 const bodies = new Map<HTMLElement, GlassBody>();
-const sectionEl = (id: SceneId) => document.getElementById(id)!;
+const sectionEl = (id: SceneId) => document.getElementById(id) ?? (complete(), document.getElementById(id)!);
 
 const look = (): Look => content.look;
 
@@ -94,17 +95,15 @@ function bind() {
   bar = new Bar($('#dock'));
   fitted.clear();
   links = $$<HTMLAnchorElement>('#menu a');
-  for (const list of $$('.list')) {
-    const thumb = document.createElement('li');
-    thumb.className = 'thumb';
-    thumb.setAttribute('aria-hidden', 'true');
-    list.prepend(thumb);
-  }
   bindMenu();
-  bindLists();
-  bindParts();
   bindBar();
-  for (const b of $$<HTMLButtonElement>('[data-copy]')) {
+  $$('.section').forEach(bindSection);
+}
+
+function bindSection(el: HTMLElement) {
+  if (el.classList.contains('is-list')) bindList(el);
+  if (el.id === 'about') bindParts();
+  for (const b of $$<HTMLButtonElement>('[data-copy]', el)) {
     b.addEventListener('click', async () => {
       const label = b.textContent;
       try {
@@ -117,6 +116,41 @@ function bind() {
     });
   }
 }
+
+/** Every page but the first one only comes with what it is about. */
+let whole = $$('.section').length === SECTIONS.length;
+/** Puts the children that are missing where they belong. */
+function add(to: Element, all: Element) {
+  let next: Element | null = null;
+  const added: HTMLElement[] = [];
+  for (const el of [...all.children].reverse() as HTMLElement[]) {
+    const old: Element | null = document.getElementById(el.id);
+    if (!old) {
+      to.insertBefore(el, next);
+      added.push(el);
+    }
+    next = old ?? el;
+  }
+  return added;
+}
+/** The other parts of the site come with the first move of a visitor, or when something leads to them. */
+function complete() {
+  if (whole) return;
+  whole = true;
+  const all = document.createElement('template');
+  all.innerHTML = renderApp(content);
+  for (const el of $$('.section.is-list', all.content)) {
+    const box = document.getElementById(el.id);
+    const details = '.pane-detail .scroll';
+    if (box) for (const d of add($(details, box), $(details, el))) d.classList.remove('is-on');
+  }
+  for (const el of add($('#main'), $('#main', all.content))) {
+    el.inert = true;
+    bindSection(el);
+  }
+}
+const soon = () => ('requestIdleCallback' in window ? requestIdleCallback(complete, { timeout: 600 }) : setTimeout(complete, 60));
+for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel']) window.addEventListener(type, soon, { once: true, passive: true });
 
 // ----------------------------------------------------------------- routes
 
@@ -178,11 +212,21 @@ const address = (r: Route) => {
 const toRoute = (place: string): Route => (place === 'menu' ? { scene: 'menu', item: null } : parse(place));
 const laneOf = (id: SceneId) => (isSection(id) ? MENU_LANES[SECTIONS.indexOf(id)] : 0);
 
+/** The tab says what is open. Some phones share the address in the head of the page, and not the one in their bar. */
+function tell(r: Route) {
+  const page = pageOf(content, isSection(r.scene) ? pathOf(r) : '/');
+  document.title = page.title;
+  const one = $<HTMLLinkElement>('link[rel="canonical"]');
+  if (one) one.href = new URL(page.path, one.href).href;
+}
+
 /** Opens a place. `how` only matters for the lanes; glass and focus follow by themselves. `again` plays it from the start. */
 function enter(next: Route, o: { how?: Change; from?: number; focus?: boolean; again?: boolean } = {}) {
   const prev = scene;
   const how = o.how ?? 'place';
   const cut = how === 'cut';
+  // The page that somebody came to starts without the others.
+  if (ticket) complete();
   scene = next.scene;
   item = next.item;
   app.dataset.scene = scene;
@@ -236,8 +280,7 @@ function enter(next: Route, o: { how?: Change; from?: number; focus?: boolean; a
   simple.setAttribute('href', `/simple/${preview ? '?preview' : ''}${isSection(scene) ? `#${scene}` : ''}`);
   setSwitch(simple, scene === 'simple');
 
-  const name = isSection(scene) ? `${content.menu[scene]}, ${content.profile.name}` : content.site.title;
-  document.title = name;
+  tell(next);
   if (preview) window.parent.postMessage({ type: 'at', place: scene === 'menu' ? 'menu' : pathOf(next) }, location.origin);
 
   waiting = null;
@@ -428,7 +471,7 @@ function mark(el: HTMLElement, quiet = false) {
 
 /** Shows one entry of a list section. On a phone an entry slides over the list. */
 function pick(el: HTMLElement, id: string | null, quiet = false) {
-  const allRows = $$<HTMLButtonElement>('.row', el);
+  const allRows = $$('.row', el);
   const target = id ? allRows.find((r) => r.dataset.item === id) : undefined;
   // A link to an entry that is filtered out shows all of them again.
   if (target?.closest('li')?.hidden) sift(el, 'all');
@@ -436,6 +479,7 @@ function pick(el: HTMLElement, id: string | null, quiet = false) {
   const chosen = target ?? rows[0];
   if (!chosen) return;
   const key = chosen.dataset.item!;
+  if (!document.getElementById(`${el.id}-${key}`)) complete();
   for (const r of allRows) r === chosen ? r.setAttribute('aria-current', 'true') : r.removeAttribute('aria-current');
   for (const d of $$('.detail', el)) {
     const on = d.dataset.detail === key;
@@ -481,74 +525,86 @@ function bindParts() {
   showPart(part, true);
 }
 
-function bindLists() {
-  for (const el of $$('.section.is-list')) {
-    const id = el.id as SectionId;
-    const rows = $$<HTMLButtonElement>('.row', el);
-    const filters = $$<HTMLButtonElement>('.filter', el);
-    filters.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const asked = only;
-        const focus = document.activeElement === btn && btn.dataset.filter === 'only';
-        sift(el, btn.dataset.filter === 'only' ? 'all' : btn.dataset.filter!);
-        if (asked) history.replaceState(history.state, '', address({ scene: id, item }));
-        // The button that is pressed goes away.
-        if (focus) filters[0].focus();
-        const active = rows.find((r) => r.getAttribute('aria-current') === 'true');
-        if (active && !active.closest('li')?.hidden) pick(el, active.dataset.item!, false);
-        else {
-          const first = rows.find((r) => !r.closest('li')?.hidden);
-          if (first) {
-            const key = first.dataset.item!;
-            item = key;
-            pick(el, key, false);
-          }
-        }
-      });
-    });
-    rows.forEach((row, i) => {
-      row.addEventListener('click', () => {
-        const key = row.dataset.item!;
-        const r: Route = { scene: id, item: key, only };
-        if (wide.matches) {
-          if (item === key) return;
-          history.replaceState({}, '', address(r));
-          item = key;
-          pick(el, key);
-          slabs(id)[1]?.nudge();
-        } else {
-          history.pushState({ detail: true }, '', address(r));
-          item = key;
-          pick(el, key);
-          focusOn($('.detail.is-on h3', el));
-        }
-      });
-      row.addEventListener('keydown', (e) => {
-        const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-        if (!step) return;
-        let next = i + step;
-        while (rows[next] && rows[next].closest('li')?.hidden) next += step;
-        if (!rows[next]) return;
-        e.preventDefault();
-        rows[next].focus();
-        if (wide.matches) rows[next].click();
-      });
-    });
-    $('[data-back]', el).addEventListener('click', () => {
-      const last = item;
-      if (past().detail || past().from) history.back();
+function bindList(el: HTMLElement) {
+  const thumb = document.createElement('li');
+  thumb.className = 'thumb';
+  thumb.setAttribute('aria-hidden', 'true');
+  $('.list', el).prepend(thumb);
+  const id = el.id as SectionId;
+  const rows = $$('.row', el);
+  const filters = $$<HTMLButtonElement>('.filter', el);
+  filters.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const asked = only;
+      const focus = document.activeElement === btn && btn.dataset.filter === 'only';
+      sift(el, btn.dataset.filter === 'only' ? 'all' : btn.dataset.filter!);
+      if (asked) history.replaceState(history.state, '', address({ scene: id, item }));
+      // The button that is pressed goes away.
+      if (focus) filters[0].focus();
+      const active = rows.find((r) => r.getAttribute('aria-current') === 'true');
+      if (active && !active.closest('li')?.hidden) pick(el, active.dataset.item!, false);
       else {
-        history.replaceState({}, '', address({ scene: id, item: null, only }));
-        item = null;
-        pick(el, null);
+        const first = rows.find((r) => !r.closest('li')?.hidden);
+        if (first) {
+          const key = first.dataset.item!;
+          item = key;
+          pick(el, key, false);
+        }
       }
-      setTimeout(() => {
-        const leadsHere = (a: HTMLAnchorElement) => a.offsetParent && parse(a.pathname).scene === id && parse(a.pathname).item === last;
-        const led = scene === id ? rows.find((r) => r.dataset.item === last) : isSection(scene) ? $$<HTMLAnchorElement>('a[href^="/"]', sectionEl(scene)).find(leadsHere) : null;
-        led?.focus({ preventScroll: true });
-      }, 60);
     });
-  }
+  });
+  rows.forEach((row, i) => {
+    row.addEventListener('click', (e) => {
+      // With a key held down it opens in a tab of its own, like any other link.
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      const key = row.dataset.item!;
+      const r: Route = { scene: id, item: key, only };
+      if (wide.matches) {
+        if (item === key) return;
+        history.replaceState({}, '', address(r));
+        item = key;
+        tell(r);
+        pick(el, key);
+        slabs(id)[1]?.nudge();
+      } else {
+        history.pushState({ detail: true }, '', address(r));
+        item = key;
+        tell(r);
+        pick(el, key);
+        focusOn($('.detail.is-on h3', el));
+      }
+    });
+    row.addEventListener('keydown', (e) => {
+      if (e.key === ' ') {
+        e.preventDefault();
+        return row.click();
+      }
+      const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+      if (!step) return;
+      let next = i + step;
+      while (rows[next] && rows[next].closest('li')?.hidden) next += step;
+      if (!rows[next]) return;
+      e.preventDefault();
+      rows[next].focus();
+      if (wide.matches) rows[next].click();
+    });
+  });
+  $('[data-back]', el).addEventListener('click', () => {
+    const last = item;
+    if (past().detail || past().from) history.back();
+    else {
+      history.replaceState({}, '', address({ scene: id, item: null, only }));
+      item = null;
+      tell({ scene: id, item });
+      pick(el, null);
+    }
+    setTimeout(() => {
+      const leadsHere = (a: HTMLAnchorElement) => a.offsetParent && parse(a.pathname).scene === id && parse(a.pathname).item === last;
+      const led = scene === id ? rows.find((r) => r.dataset.item === last) : isSection(scene) ? $$<HTMLAnchorElement>('a[href^="/"]', sectionEl(scene)).find(leadsHere) : null;
+      led?.focus({ preventScroll: true });
+    }, 60);
+  });
 }
 
 // ------------------------------------------------------------------- menu
@@ -959,6 +1015,7 @@ window.addEventListener('message', (e) => {
   // Every edit draws the page again; the reader stays where they are, and nothing slides in again.
   const kept = isSection(scene) && to.scene === scene && to.item === item ? $$('.scroll', sectionEl(scene)).map((s) => s.scrollTop) : [];
   content = { ...draft, look: look() };
+  whole = true;
   restyle(draft.look);
   scenes = buildScenes(content);
   // Files that were just chosen may not be online yet, so the panel lends its own copy.

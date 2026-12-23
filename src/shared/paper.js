@@ -1,9 +1,10 @@
 // The résumé as one plain page that is read from top to bottom. The simple mode shows it on
 // the screen, and the PDF puts the same text on paper.
+import { renderHead } from './head.js';
 import { factLink, isPackages, linksOf, mapLink } from './links.js';
 import { logo, logoOf, logoSheet } from './logos.js';
 import { familyOf, headVars, rootCss, weightOf } from './look.js';
-import { aboutParts, alsoOn, bar, esc, factIcon, formatDownloads, icon, inlineIcon, itemDownloads, link, linker, mark, marketTotals, month, moreLinks, notes, paragraphs, picture, points, products, projectLink, renderHead, safeUrl, slug, slugs, span, storesOf, to, ways, whole, workItems } from './render.js';
+import { aboutParts, alsoOn, bar, esc, factIcon, formatDownloads, icon, inlineIcon, itemDownloads, link, linker, mark, marketTotals, month, moreLinks, notes, paragraphs, picture, points, products, projectLink, safeUrl, slug, slugs, span, storesOf, to, ways, whole, workItems } from './render.js';
 
 /** "https://www.linkedin.com/in/alisinaee/" is "linkedin.com/in/alisinaee" on paper. @param {string} url */
 const plain = (url) => String(url).replace(/^(https?:\/\/(www\.)?|mailto:|tel:)/i, '').replace(/\/$/, '');
@@ -182,5 +183,9 @@ export const PAPER = {
     mark: (/** @type {any} */ { look }) => `data-top="${look.pdfTop}"`,
   },
 };
-/** @param {'simple'|'print'} kind @param {any} content @param {string} [origin] @param {string} [share] where the wide picture for shared links is */
-export const paperHead = (kind, content, origin = '', share = '') => renderHead(content, origin, { fonts: PAPER[kind].fonts(content), css: PAPER[kind].css(content), share });
+/**
+ * Search engines pass these two by: they say what the first page says. The site also has the simple
+ * page in a frame, and its text would count as a part of every page.
+ * @param {'simple'|'print'} kind @param {any} content @param {string} [origin] @param {string} [share] where the wide picture for shared links is
+ */
+export const paperHead = (kind, content, origin = '', share = '') => renderHead(content, origin, { fonts: PAPER[kind].fonts(content), css: PAPER[kind].css(content), share, hidden: true });

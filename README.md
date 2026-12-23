@@ -79,7 +79,7 @@ A skill finds its work through **Made with**: use the same word there as under *
 
 ## Put it online
 
-**With Node** (20 or newer), so the admin panel works online:
+**With Node** (22.18 or newer), so the admin panel works online:
 
 ```bash
 npm run build

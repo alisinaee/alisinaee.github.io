@@ -1,7 +1,6 @@
 // HTML templates shared by the server (first paint, search engines, no-JS) and the
 // browser (live preview in the admin panel). Every value is escaped here.
 import { logo, logoOf, logoSheet } from './logos.js';
-import { fontFile, lookCss } from './look.js';
 import { factLink, linksOf, mapLink, placeOf, SECTIONS, slug, slugs, storeLink, workItems } from './links.js';
 
 export { SECTIONS, slug, slugs, workItems };
@@ -55,12 +54,14 @@ const years = (x) => {
   return !a ? '' : a === b ? a : `${a} to ${b}`;
 };
 
+/** The pages end with a slash, so "/skills" is "/skills/". Without it every visit takes a detour. @param {string} href */
+const page = (href) => href.replace(/^(\/(?!\/)[^?#.]*[^?#./])(?=$|[?#])/, '$1/');
 /** Opens a site of somebody else in a tab of its own. @param {string} href */
 const away = (href) => (/^https?:/i.test(href) ? ' target="_blank" rel="noopener"' : '');
 /** Puts a link around markup, when there is somewhere to go. @param {string} url @param {string} body @param {string} [cls] */
 export const to = (url, body, cls = '') => {
   const href = safeUrl(url);
-  return href ? `<a${cls ? ` class="${cls}"` : ''} href="${esc(href)}"${away(href)}>${body}</a>` : body;
+  return href ? `<a${cls ? ` class="${cls}"` : ''} href="${esc(page(href))}"${away(href)}>${body}</a>` : body;
 };
 
 /**
@@ -292,13 +293,13 @@ const hero = (c, first) => {
   return `<section class="hero${first ? ' is-first' : ''}" id="home" data-scene="home" aria-labelledby="hero-name">
   <div class="hero-in">
     <div class="who">
-      ${photo ? `<a class="photo-link" href="/about" tabindex="-1"><img class="photo" src="${esc(photo)}" alt="Portrait of ${esc(p.name)}" width="176" height="176" fetchpriority="high" draggable="false"></a>` : ''}
+      ${photo ? `<a class="photo-link" href="/about/" tabindex="-1"><img class="photo" src="${esc(photo)}" alt="Portrait of ${esc(p.name)}" width="176" height="176" fetchpriority="high" draggable="false"></a>` : ''}
       <div>
         <h1 id="hero-name">${to('/about', esc(p.name))}</h1>
         <p class="role">${to('/experience', whole(p.role))}${p.role2 ? `<br>${to(links.group(p.role2) || '/experience', whole(p.role2))}` : ''}</p>
       </div>
     </div>
-    ${p.intro ? `<p class="intro"><a href="/about" tabindex="-1">${whole(p.intro)}</a></p>` : ''}
+    ${p.intro ? `<p class="intro"><a href="/about/" tabindex="-1">${whole(p.intro)}</a></p>` : ''}
     <dl class="brief">${rows.map((f) => `<div><dt>${factIcon(f.label)}<span>${esc(f.label)}</span></dt><dd>${to(f.url, whole(f.value))}</dd></div>`).join('')}</dl>
     ${installs.total > 0 ? `<ul class="installs" aria-label="Installs by app store">${numbers.map((n) => `<li>${to(n.url, `<strong>${esc(formatDownloads(n.value))}</strong><span>${n.pic}${esc(n.name)}</span>`, 'tap')}</li>`).join('')}</ul>` : ''}
     <ul class="hero-skills chain" aria-label="Main skills">${(p.skills ?? []).map((/** @type {string} */ s) => `<li>${to(links.group(s) || '/skills', esc(s))}</li>`).join('')}</ul>
@@ -309,7 +310,7 @@ const hero = (c, first) => {
 
 /** @param {any} c */
 const menu = (c) => `<nav class="menu" id="menu" aria-label="Sections">
-  ${SECTIONS.map((id) => `<a href="/${id}"><span>${esc(c.menu[id])}</span></a>`).join('\n  ')}
+  ${SECTIONS.map((id) => `<a href="/${id}/"><span>${esc(c.menu[id])}</span></a>`).join('\n  ')}
 </nav>`;
 
 /** @param {string} id @param {string} title @param {string} main @param {string} detail @param {{list?: boolean, note?: string, label?: string, glyph?: string}} [o] */
@@ -360,22 +361,30 @@ const about = (c) => {
   return section('about', c.menu.about, main, detail, { glyph: icon.about });
 };
 
-/** `sub` stands below the name, `meta` is markup for the right side. @param {string} id @param {any[]} items @param {(x: any) => string} sub @param {(x: any) => string} meta @param {(x: any) => string} pic */
-const list = (id, items, sub, meta, pic) => `<ul class="list" data-list="${id}">
+/**
+ * What a page shows of a list: the entry that is open, and `alone` when it has no other one.
+ * @typedef {{ key?: string, alone?: boolean }} Open
+ */
+/** The entry that is open, or the first one. @param {string[]} keys @param {Open} open */
+const openAt = (keys, open) => Math.max(0, keys.indexOf(open.key ?? ''));
+/** `sub` stands below the name, `meta` is markup for the right side. @param {string} id @param {any[]} items @param {(x: any) => string} sub @param {(x: any) => string} meta @param {(x: any) => string} pic @param {Open} open */
+const list = (id, items, sub, meta, pic, open) => `<ul class="list" data-list="${id}">
         ${slugs(items)
-          .map((key, i) => ({ key: esc(key), x: items[i], i }))
+          .map((key, i, keys) => ({ key: esc(key), x: items[i], on: i === openAt(keys, open) }))
           .map(
-            ({ key, x, i }) => `<li${x.kind ? ` data-kind="${esc(x.kind)}"` : ''}><button type="button" class="row" data-item="${key}" aria-controls="${id}-${key}"${i === 0 ? ' aria-current="true"' : ''}>
+            ({ key, x, on }) => `<li${x.kind ? ` data-kind="${esc(x.kind)}"` : ''}><a class="row" href="/${id}/${encodeURIComponent(key)}/" data-item="${key}" aria-controls="${id}-${key}"${on ? ' aria-current="true"' : ''}>
           ${pic(x)}<span class="row-text"><span class="row-title">${esc(x.name)}</span>${sub(x) ? `<span class="row-sub">${esc(sub(x))}</span>` : ''}</span>${meta(x) ? `<span class="row-meta">${meta(x)}</span>` : ''}${icon.next}
-        </button></li>`,
+        </a></li>`,
           )
           .join('\n        ')}
       </ul>`;
 
-/** The details of a list, one article for each entry. @param {string} id @param {any[]} items @param {(x: any) => string} body */
-const articles = (id, items, body) =>
+/** The details of a list, one article for each entry. @param {string} id @param {any[]} items @param {(x: any) => string} body @param {Open} open */
+const articles = (id, items, body, open) =>
   slugs(items)
-    .map((key, i) => `<article class="detail${i === 0 ? ' is-on' : ''}" id="${id}-${esc(key)}" data-detail="${esc(key)}">${body(items[i])}</article>`)
+    .map((key, i, keys) => ({ key: esc(key), x: items[i], on: i === openAt(keys, open) }))
+    .filter(({ on }) => on || !open.alone)
+    .map(({ key, x, on }) => `<article class="detail${on ? ' is-on' : ''}" id="${id}-${key}" data-detail="${key}">${body(x)}</article>`)
     .join('');
 
 export const points = (/** @type {string[]} */ v, /** @type {(text: string) => string} */ write = esc) => (v?.length ? `<ul class="points">${v.map((t) => `<li>${write(t)}</li>`).join('')}</ul>` : '');
@@ -415,8 +424,8 @@ export const rowInstalls = (x, there = '') => {
 /** Jobs that say what was made there. The others only have a name, a company and dates. @param {any} c */
 export const products = (c) => (c.experience ?? []).filter((/** @type {any} */ x) => x.summary).length;
 
-/** Experience products and open-source projects merged into one section with filters. @param {any} c */
-const experience = (c) => {
+/** Experience products and open-source projects merged into one section with filters. @param {any} c @param {Open} open */
+const experience = (c, open) => {
   const exp = c.experience ?? [];
   const proj = c.projects ?? [];
   const items = workItems(c);
@@ -446,6 +455,7 @@ const experience = (c) => {
         ${x.summary ? `<div class="prose">${paragraphs(x.summary, write)}</div>` : ''}${points(x.points, write)}${notes(x.details, write)}
         ${foot(x.stack, moreLinks(x).map((/** @type {any} */ l) => link(l.url, l.label, 'link', mark(l.label, l.url))).join(''), links.group)}`;
     },
+    open,
   );
   const filters =
     exp.length && proj.length
@@ -462,6 +472,7 @@ const experience = (c) => {
     (x) => (x.kind === 'project' ? (x.stack ?? []).slice(0, 2).join(', ') : brief(x.company)),
     (x) => (x.kind === 'project' ? stars(x) : `${years(x) ? `<span>${esc(years(x))}</span>` : ''}${rowInstalls(x)}`),
     (x) => picture(x.icon, x.name, 'row-icon', 40),
+    open,
   )}`;
   const parts = [];
   const made = products(c);
@@ -476,8 +487,8 @@ const experience = (c) => {
   });
 };
 
-/** @param {any} c */
-const skills = (c) => {
+/** @param {any} c @param {Open} open */
+const skills = (c, open) => {
   const items = c.skills ?? [];
   const links = linksOf(c);
   /** A skill on a line of its own, with a link to where it was used or to its page. @param {any} g @param {string} text */
@@ -501,8 +512,9 @@ const skills = (c) => {
     items,
     (x) => `<header class="detail-head">${badge(x, 'detail-icon')}<div><h3 tabindex="-1">${esc(x.name)}</h3>${x.note ? `<p>${esc(x.note)}</p>` : ''}</div></header>
         <ul class="words${(x.items ?? []).length < 7 ? ' is-few' : ''}">${(x.items ?? []).map((/** @type {string} */ t) => `<li>${word(x, t)}</li>`).join('')}</ul>${uses(x)}`,
+    open,
   );
-  return section('skills', c.menu.skills, list('skills', items, (x) => x.note, (x) => `<span>${(x.items ?? []).length}</span>`, (x) => badge(x, 'row-icon')), detail, {
+  return section('skills', c.menu.skills, list('skills', items, (x) => x.note, (x) => `<span>${(x.items ?? []).length}</span>`, (x) => badge(x, 'row-icon'), open), detail, {
     list: true,
     glyph: icon.skills,
   });
@@ -559,53 +571,21 @@ export const sceneOf = (path) => {
   return SECTIONS.find((id) => id === first) ?? 'home';
 };
 
-/** Everything inside #app. `first` is the box that shows before the script runs. @param {any} content @param {string} [first] */
-export const renderApp = (content, first = '') =>
-  `${logoSheet()}${bar(content)}<main id="main">${hero(content, first === 'home')}${menu(content)}${[about, skills, experience, contact]
-    .map((part) => part(content))
-    .join('')
-    .replace(`<section class="section" id="${first}"`, `<section class="section is-first" id="${first}"`)
-    .replace(`<section class="section is-list" id="${first}"`, `<section class="section is-list is-first" id="${first}"`)}</main>`;
-
-/** Fonts that a page needs from the start. @param {string[]} fonts */
-export const preload = (fonts) => [...new Set(fonts)].map((f) => `<link rel="preload" href="${fontFile(f)}" as="font" type="font/woff2" crossorigin>`).join('\n');
-
-/** The size of the picture for shared links that LinkedIn, WhatsApp, Telegram and the others ask for. */
-export const SHARE = { width: 1200, height: 630 };
-
-/** Title, description and share data for <head>. @param {any} content @param {string} origin @param {{ first?: string, fonts?: string[], css?: string, share?: string }} [o] what the site opens with, or the fonts and rules of a page that is not the site itself, and where the wide picture for shared links is */
-export const renderHead = (content, origin = '', o = {}) => {
-  const { site, profile, contact: x } = content;
-  const base = (site.url || origin || '').replace(/\/$/, '');
-  const photo = safeUrl(profile.photo);
-  const image = photo && base ? (photo.startsWith('/') ? base + photo : photo) : '';
-  // Without the wide picture the photo takes its place.
-  const wide = o.share && base ? base + o.share : '';
-  const person = {
-    '@context': 'https://schema.org',
-    '@type': 'Person',
-    name: profile.name,
-    jobTitle: [profile.role, profile.role2].filter(Boolean).join(', '),
-    description: site.description,
-    ...(base ? { url: base } : {}),
-    ...(image ? { image } : {}),
-    sameAs: (x.links ?? []).map((/** @type {any} */ l) => l.url).filter((/** @type {string} */ u) => /^https?:/.test(u)),
-    knowsAbout: profile.skills,
-  };
-  const { headFont, titleFont, textFont, font, smallFont } = content.look;
-  // The first box has no titles.
-  return `${preload(o.fonts ?? [textFont, headFont, font, smallFont, ...((o.first ?? 'home') === 'home' ? [] : [titleFont])])}
-<style>${o.css ?? lookCss(content.look)}</style>
-<title>${esc(site.title)}</title>
-<meta name="description" content="${esc(site.description)}">
-<meta property="og:type" content="profile">
-<meta property="og:title" content="${esc(site.title)}">
-<meta property="og:description" content="${esc(site.description)}">
-${base ? `<meta property="og:url" content="${esc(base)}/">\n<link rel="canonical" href="${esc(base)}/">` : ''}
-${wide || image ? `<meta property="og:image" content="${esc(wide || image)}">\n<meta property="og:image:alt" content="${esc(site.title)}">` : ''}
-${wide ? `<meta property="og:image:width" content="${SHARE.width}">\n<meta property="og:image:height" content="${SHARE.height}">` : ''}
-<meta name="twitter:card" content="${wide ? 'summary_large_image' : 'summary'}">
-<script type="application/ld+json">${json(person)}</script>`;
+/**
+ * Everything inside #app. With an address it is the page that people get there: the box it opens
+ * with shows before the script runs. The first page has the whole site in it, and every other page
+ * only what it is about, so each of them says something else. The script adds the rest.
+ * @param {any} content @param {string} [path]
+ */
+export const renderApp = (content, path = '') => {
+  const first = path && sceneOf(path);
+  const alone = Boolean(first) && first !== 'home';
+  const key = alone ? decodeURIComponent(path.split('/').filter(Boolean)[1] ?? '') : '';
+  const parts = { about, skills, experience, contact };
+  const html = SECTIONS.filter((id) => !alone || id === first)
+    .map((id) => parts[id](content, { key, alone }))
+    .join('');
+  return `${logoSheet()}${bar(content)}<main id="main">${hero(content, first === 'home')}${menu(content)}${alone ? html.replace(/^<section class="([^"]*)"/, `<section class="$1 is-first"${key ? ' data-view="detail"' : ''}`) : html}</main>`;
 };
 
 /** JSON that is safe inside a script element. @param {unknown} v */

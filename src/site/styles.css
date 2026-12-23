@@ -988,6 +988,7 @@ html:not(.is-ready) .menu {
   align-items: center;
   gap: 0.875em;
   width: 100%;
+  text-decoration: none;
   min-height: 3.625em;
   padding: 0.5em 1.125em 0.5em 0.75em;
   border-radius: 22px;

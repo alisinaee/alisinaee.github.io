@@ -91,7 +91,7 @@ describe('what belongs together', () => {
   });
 
   test('names in a text are linked once, the longest first, and never to where they are', () => {
-    assert.equal(linker(links.names)('Bank SDUI after Bank, <b> and Bank.'), '<a href="/experience/bank-sdui">Bank SDUI</a> after <a href="/experience/bank">Bank</a>, &lt;b&gt; and Bank.');
+    assert.equal(linker(links.names)('Bank SDUI after Bank, <b> and Bank.'), '<a href="/experience/bank-sdui/">Bank SDUI</a> after <a href="/experience/bank/">Bank</a>, &lt;b&gt; and Bank.');
     assert.equal(linker(links.names, '/experience/bank')('Bank and Banker'), 'Bank and Banker');
   });
 
@@ -110,10 +110,10 @@ describe('what belongs together', () => {
 describe('links in the pages', () => {
   const hrefs = (html) => [...html.matchAll(/<a\b[^>]*? href="([^"]*)"([^>]*)>/g)].map((m) => [m[1].replaceAll('&amp;', '&'), m[0]]);
   const nested = (html) => /<a\b(?:(?!<\/a>)[\s\S])*<(?:a|button)\b/.test(html);
-  const app1 = renderApp(c, 'home');
+  const app1 = renderApp(c, '/');
 
   test('every one leads to a part that is there, and other sites open in a tab of their own', () => {
-    const places = ['/', '/simple/', '/Sam-Sample-Resume.pdf', '/media/sam.pdf', ...SECTIONS.map((id) => `/${id}`), ...slugs(workItems(c)).map((key) => `/experience/${key}`), ...slugs(c.skills).map((key) => `/skills/${key}`)];
+    const places = ['/', '/simple/', '/Sam-Sample-Resume.pdf', '/media/sam.pdf', ...SECTIONS.map((id) => `/${id}/`), ...slugs(workItems(c)).map((key) => `/experience/${key}/`), ...slugs(c.skills).map((key) => `/skills/${key}/`)];
     for (const [href, tag] of hrefs(app1)) {
       if (href.startsWith('/')) assert.ok(places.includes(href) || links.only(href.split('?')[1] ?? ''), href);
       else if (/^https?:/.test(href)) assert.match(tag, /target="_blank" rel="noopener"/, href);
@@ -124,7 +124,7 @@ describe('links in the pages', () => {
 
   test('numbers, facts, skills and names lead to what they are about', () => {
     const all = hrefs(app1).map(([href]) => href);
-    for (const href of ['/experience?store=google-play', '/experience/bank-sdui', '/skills/ai-engineer', '/experience?with=riverpod', 'https://pub.dev/packages/go_router', 'https://github.com/sam', '/contact']) assert.ok(all.includes(href), href);
+    for (const href of ['/experience/?store=google-play', '/experience/bank-sdui/', '/skills/ai-engineer/', '/experience/?with=riverpod', 'https://pub.dev/packages/go_router', 'https://github.com/sam', '/contact/']) assert.ok(all.includes(href), href);
   });
 
   test('on the simple page they lead along the page, and on paper there are only addresses', () => {

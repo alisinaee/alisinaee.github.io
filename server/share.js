@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SHARE } from '../src/shared/render.js';
+import { SHARE } from '../src/shared/head.js';
 import { findBrowser } from './pdf.js';
 
 /** Such a picture is seen small, and nobody can press anything in it. So it has less in it, and what is left is bigger. */
