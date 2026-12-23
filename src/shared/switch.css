@@ -1,0 +1,114 @@
+/* The switch for the simple mode, the same one in both bars. Switched off, blurred rows show in it like
+   behind the glass of the site, next to a small drop. Switched on, the drop fills it, so it is as plain
+   as the simple page. Its two colours are the one of the text in the bar, and --flip for the opposite. */
+.switch {
+  --gap: 0.14em;
+  --knob: 1.75em;
+  --rest: calc(100% - var(--gap) - var(--knob));
+  --press: 0.32em;
+  --out: cubic-bezier(0.3, 0.7, 0.2, 1);
+  --slide: linear(0, 0.12 6%, 0.46 15%, 0.78 25%, 0.96 34%, 1.045 42%, 1.06 48%, 1.035 60%, 1.004 74%, 0.995 84%, 1);
+  position: relative;
+  flex: none;
+  width: 3em;
+  height: 1.62em;
+  border-radius: 1em;
+  background: color-mix(in srgb, currentColor 24%, transparent);
+  box-shadow:
+    inset 0 0.5px 0.5px color-mix(in srgb, currentColor 45%, transparent),
+    inset 0 1px 0.2em rgb(0 0 0 / 0.3);
+}
+.switch::before,
+.switch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.switch::before {
+  border-radius: inherit;
+  background: repeating-linear-gradient(calc(180deg + var(--angle, -28deg)), transparent 0 0.34em, currentColor 0.5em 0.56em, transparent 0.72em) 0 0 / 7em 100%;
+  opacity: 0.38;
+}
+/* the drop */
+.switch::after {
+  background: currentColor;
+  clip-path: inset(var(--gap) var(--rest) var(--gap) var(--gap) round 1em);
+  transition: clip-path 0.38s var(--out);
+}
+[aria-checked='false']:active > .switch::after {
+  clip-path: inset(var(--gap) calc(var(--rest) - var(--press)) var(--gap) var(--gap) round 1em);
+}
+[aria-checked='true'] > .switch::after {
+  clip-path: inset(0 0 0 0 round 1em);
+  transition-duration: 0.28s;
+}
+
+/* The front of the knob runs ahead and its back follows. So it stretches on the way, like the boxes do. */
+.switch-knob {
+  --fast: 0.24s var(--out);
+  --slow: 0.46s var(--slide);
+  position: absolute;
+  z-index: 1;
+  top: var(--gap);
+  bottom: var(--gap);
+  left: var(--gap);
+  right: var(--rest);
+  display: grid;
+  place-items: center;
+  border-radius: 1em;
+  transition:
+    left var(--fast),
+    right var(--slow),
+    background-color 0.2s ease;
+}
+[aria-checked='true'] > .switch > .switch-knob {
+  left: var(--rest);
+  right: var(--gap);
+  background: var(--flip);
+  transition:
+    left var(--slow),
+    right var(--fast),
+    background-color 0.2s ease;
+}
+[aria-checked='false']:active > .switch > .switch-knob {
+  right: calc(var(--rest) - var(--press));
+}
+[aria-checked='true']:active > .switch > .switch-knob {
+  left: calc(var(--rest) - var(--press));
+}
+.switch > .switch-knob > svg {
+  width: 1.02em;
+  height: 1.02em;
+  color: var(--flip);
+  stroke-width: 2.4;
+  filter: none;
+  transition: color 0.12s ease 0.05s;
+}
+/* On the dark knob the lines are as light as the drop below it. */
+[aria-checked='true'] > .switch > .switch-knob > svg {
+  color: inherit;
+}
+
+[role='switch'] {
+  touch-action: pan-y;
+}
+.is-still > .switch::after,
+.is-still > .switch > .switch-knob,
+.is-still > .switch > .switch-knob > svg {
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch::after,
+  .switch > .switch-knob,
+  .switch > .switch-knob > svg {
+    transition: none !important;
+  }
+}
+@media (forced-colors: active) {
+  .switch {
+    border: 1px solid ButtonText;
+  }
+  .switch::after {
+    background: ButtonText;
+  }
+}

@@ -1624,6 +1624,7 @@ html:not(.is-ready) .menu {
   font-weight: var(--w-bold);
   line-height: 1;
   color: #fff;
+  --flip: var(--black);
   pointer-events: auto;
   touch-action: pinch-zoom;
   user-select: none;
@@ -1697,13 +1698,14 @@ html:not(.is-ready) .menu {
 /* Like on iOS, text on glass turns dark where the background is bright. */
 .bar-item.is-bright {
   color: var(--black);
+  --flip: #fff;
   text-shadow: none;
   -webkit-text-stroke-width: 0;
 }
 .bar-item.is-bright svg {
   filter: none;
 }
-.bar.is-short .bar-item > span {
+.bar.is-short .bar-item > span:not(.switch) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1908,8 +1910,11 @@ html:not(.is-ready) .menu {
   }
 }
 @media (max-width: 359.98px) {
+  .bar {
+    font-size: calc(14px * var(--bar-k));
+  }
   .bar-item {
-    padding: 0 0.6em;
+    padding: 0 0.56em;
   }
 }
 /* phones on their side */

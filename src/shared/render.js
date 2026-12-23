@@ -547,7 +547,7 @@ export const bar = (c, simple = false) => `<nav class="dock" id="dock" aria-labe
         ? `<details class="bar-menu" data-dock="menu"><summary class="bar-item">${icon.menu}<span class="bar-word"><span>Menu</span><span>Close</span></span></summary><ul>${SECTIONS.map((id) => `<li><a href="#${id}">${icon[id]}${esc(c.menu[id])}</a></li>`).join('')}<li><button type="button" data-dock="paper">${icon.sun}<span class="on-dark">Light page</span>${icon.moon}<span class="on-light">Dark page</span></button></li></ul></details>`
         : `<button type="button" class="bar-item" data-dock="menu" aria-expanded="false" aria-controls="menu">${icon.menu}<span class="bar-word"><span>Menu</span><span>Close</span></span></button>`
     }
-    <a class="bar-item" data-dock="simple" href="${simple ? '#top' : '/simple/'}"${simple ? ' aria-current="page"' : ''}>${icon.simple}<span>Simple</span></a>
+    <a class="bar-item" data-dock="simple" role="switch" aria-checked="${simple}" aria-label="Simple mode" href="${simple ? '/' : '/simple/'}" draggable="false"><span class="switch"><span class="switch-knob">${icon.simple}</span></span><span>Simple</span></a>
     <a class="bar-item" data-dock="pdf" href="${esc(pdfUrl(c))}" download>${icon.save}<span>PDF</span></a>
   </div>
 </nav>`;

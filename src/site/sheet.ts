@@ -14,6 +14,8 @@ interface Options {
   lost: () => void;
   /** Somebody goes back to an address of the site. `keys` is true when it was with the keyboard. */
   leave: (to: string, keys: boolean) => void;
+  /** Somebody switched the simple mode off. */
+  off: (keys: boolean) => void;
   /** Another part of the page is open, '' for its top. */
   part: (id: string) => void;
   /** It is dark, or light. */
@@ -29,6 +31,8 @@ export class Sheet {
   private there = false;
   /** the part it opens at, while it is open or about to open */
   private wanted: string | null = null;
+  /** it was opened with the keyboard */
+  private keys = false;
   /** the rows below had their time to turn */
   private due = false;
   private shown = false;
@@ -44,6 +48,7 @@ export class Sheet {
         o.ready();
         this.show();
       } else if (type === 'leave') o.leave(to, keys);
+      else if (type === 'off') o.off(keys);
       else if (type === 'part') o.part(part);
       else if (type === 'colour') o.colour(dark);
     });
@@ -67,9 +72,10 @@ export class Sheet {
   }
 
   /** Opens it at one of its parts: as soon as it is there, but not before `wait` seconds are over. */
-  open(part: string, wait: number) {
+  open(part: string, wait: number, keys: boolean) {
     if (this.wanted !== null) return;
     this.wanted = part;
+    this.keys = keys;
     this.due = false;
     this.near();
     this.timer = window.setTimeout(() => {
@@ -86,7 +92,7 @@ export class Sheet {
     this.shown = true;
     frame.inert = false;
     frame.classList.add('is-on');
-    this.post({ type: 'come', part: this.wanted });
+    this.post({ type: 'come', part: this.wanted, keys: this.keys });
     // The keys scroll the page that is seen.
     frame.contentWindow!.focus();
     this.fade(1, 240, this.o.covered);

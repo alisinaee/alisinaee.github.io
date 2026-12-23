@@ -3,9 +3,10 @@ import '../shared/fonts.css';
 import './styles.css';
 import { familyOf, lookVars, weightOf, type Look } from '../shared/look.js';
 import { lend, ownEdits, ownFiles } from '../shared/own';
-import { linksOf } from '../shared/links.js';
+import { linksOf, onSite } from '../shared/links.js';
 import { chosenPaper, isDark, paperColour } from '../shared/night';
 import { icon, onlyLabel, renderApp, rowInstalls, SECTIONS, workItems } from '../shared/render.js';
+import { bindSwitch, setSwitch } from '../shared/switch';
 import { MENU_LANES, LaneField, type Change, type LaneMoves, type LaneScene, type Letters } from './gl/lanes';
 import { clamp, Spring } from './gl/spring';
 import { Stage, type GlassDraw, type RGB } from './gl/stage';
@@ -134,6 +135,12 @@ const parse = (path: string, search = '', hash = ''): Route => {
   const only = mapped === 'experience' ? linksOf(content).only(search) : null;
   return { scene: mapped as SectionId, item: b ? decodeURIComponent(b) : null, ...(only ? { only: `${only.kind}=${only.key}` } : {}) };
 };
+/** The place that an address names. */
+const routeOf = (url: string) => {
+  const { pathname, search, hash } = new URL(url, location.href);
+  return parse(pathname, search, hash);
+};
+
 /** What the history remembers of a place, besides its address. */
 interface Past {
   /** the menu lies over it */
@@ -164,7 +171,8 @@ const flags = new URLSearchParams(location.search);
 for (const key of ['store', 'with']) flags.delete(key);
 const address = (r: Route) => {
   const search = [r.only, flags.toString()].filter(Boolean).join('&');
-  return pathOf(r) + (search && `?${search}`) + (r.scene === 'simple' && r.item ? `#${r.item}` : '');
+  // The pages end with a slash. Without it a reload takes a detour, and the history forgets what it knows.
+  return pathOf(r).replace(/([^/])$/, '$1/') + (search && `?${search}`) + (r.scene === 'simple' && r.item ? `#${r.item}` : '');
 };
 /** A place as the admin panel names it: an address, or the menu, which has none. */
 const toRoute = (place: string): Route => (place === 'menu' ? { scene: 'menu', item: null } : parse(place));
@@ -215,27 +223,42 @@ function enter(next: Route, o: { how?: Change; from?: number; focus?: boolean; a
   }
   if (scene === 'simple') {
     letGo();
-    sheet.open(item ?? '', cut || calm.matches ? 0 : TURN);
+    sheet.open(item ?? '', cut || calm.matches ? 0 : TURN, Boolean(o.focus));
   }
   tint();
 
   const button = bar.button('menu');
   button.setAttribute('aria-expanded', String(scene === 'menu'));
   scene === 'home' ? bar.button('home').setAttribute('aria-current', 'page') : bar.button('home').removeAttribute('aria-current');
-  bar.mark(isSection(scene) ? null : scene);
+  bar.mark(scene === 'home' || scene === 'menu' ? scene : null);
   // The simple mode opens at the same part. The panel shows both in one frame, and sends its settings to it.
-  bar.button('simple').setAttribute('href', `/simple/${preview ? '?preview' : ''}${isSection(scene) ? `#${scene}` : ''}`);
+  const simple = bar.button('simple');
+  simple.setAttribute('href', `/simple/${preview ? '?preview' : ''}${isSection(scene) ? `#${scene}` : ''}`);
+  setSwitch(simple, scene === 'simple');
 
   const name = isSection(scene) ? `${content.menu[scene]}, ${content.profile.name}` : content.site.title;
   document.title = name;
   if (preview) window.parent.postMessage({ type: 'at', place: scene === 'menu' ? 'menu' : pathOf(next) }, location.origin);
 
   waiting = null;
-  if (o.focus) {
+  if (switchedOff && scene !== 'simple') focusOn(simple);
+  else if (o.focus) {
     if (scene === 'menu') focusOn(links[prev !== 'home' && isSection(prev) ? SECTIONS.indexOf(prev) : 0] ?? links[0]);
     else if (isSection(scene)) focusOn($(item ? '.detail.is-on h3' : 'h2', sectionEl(scene)));
-    else if (scene === 'home') focusOn(prev === 'simple' ? bar.button('simple') : button);
+    else if (scene === 'home') focusOn(prev === 'simple' ? simple : button);
   }
+  if (scene !== 'simple') switchedOff = false;
+}
+
+/** The simple mode was switched off with the keyboard, so the switch keeps the focus. */
+let switchedOff = false;
+/** Switches the simple mode off: back to where it was switched on, or to the part of it that was opened last. */
+function leaveSimple(keys: boolean) {
+  const start = routeOf(past().from ?? '/simple/').scene;
+  switchedOff = keys;
+  if (start === (item ?? 'home')) return history.back();
+  const to = parse(onSite(item));
+  goto(to.item && !$$('.row').some((r) => r.dataset.item === to.item) ? { scene: 'home', item: null } : to);
 }
 
 // ------------------------------------------------------------ simple page
@@ -260,10 +283,8 @@ const sheet = new Sheet({
     $('#dock').inert = true;
   },
   lost: () => location.reload(),
-  leave: (to, keys) => {
-    const { pathname, search } = new URL(to, location.href);
-    goto(parse(pathname, search), { focus: keys });
-  },
+  leave: (to, keys) => goto(routeOf(to), { focus: keys }),
+  off: leaveSimple,
   part: (id) => {
     item = id || null;
     history.replaceState(history.state, '', address({ scene: 'simple', item }));
@@ -428,9 +449,7 @@ function pick(el: HTMLElement, id: string | null, quiet = false) {
   const showing = id !== null && !wide.matches;
   el.dataset.view = showing ? 'detail' : 'list';
   // The button above an entry leads to the page before, and to the list when there is none.
-  const { from } = past();
-  const { pathname, search, hash } = new URL(from ?? `/${el.id}`, location.href);
-  $('[data-back] span', el).textContent = nameOf(parse(pathname, search, hash));
+  $('[data-back] span', el).textContent = nameOf(routeOf(past().from ?? `/${el.id}`));
   if (!wide.matches) {
     $('.pane-main', el).inert = showing;
     $('.pane-detail', el).inert = !showing;
@@ -621,14 +640,22 @@ function bindBar() {
     e.preventDefault();
     if (scene !== 'home') goto({ scene: 'home', item: null }, { focus: kb(e) });
   });
+  const simple = bar.button('simple') as HTMLAnchorElement;
+  bindSwitch(simple, (keys) => {
+    if (scene === 'simple') return leaveSimple(keys);
+    if (field) return goto({ scene: 'simple', item: isSection(scene) ? scene : null }, { focus: keys });
+    // Without the drawing the simple page opens like any other page.
+    setSwitch(simple, true);
+    return false;
+  });
   // Until somebody clicks, the simple page has the time to get ready.
-  if (field) for (const type of ['pointerenter', 'pointerdown', 'focus']) bar.button('simple').addEventListener(type, () => sheet.near());
+  if (field) for (const type of ['pointerenter', 'pointerdown', 'focus']) simple.addEventListener(type, () => sheet.near());
 }
 
 window.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (scene === 'menu') closeMenu();
-  else if (scene === 'simple') goto({ scene: 'home', item: null }, { focus: true });
+  else if (scene === 'simple') leaveSimple(true);
   else if (isSection(scene)) {
     const back = $<HTMLButtonElement>('[data-back]', sectionEl(scene));
     if (!wide.matches && item && back) back.click();

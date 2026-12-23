@@ -460,8 +460,8 @@ describe('the simple page and the paper', () => {
     for (const html of [renderApp(sample), renderPaper(sample)]) {
       assert.match(bar(html), /data-dock="home" href="\/"[\s\S]*data-dock="menu"[\s\S]*data-dock="simple"[\s\S]*data-dock="pdf" href="\/Sam-Sample-Resume\.pdf" download/);
     }
-    assert.match(bar(renderApp(sample)), /data-dock="simple" href="\/simple\/"/);
-    assert.match(bar(renderPaper(sample)), /<details class="bar-menu"[\s\S]*href="#experience"[\s\S]*aria-current="page"/);
+    assert.match(bar(renderApp(sample)), /data-dock="simple" role="switch" aria-checked="false"[^>]* href="\/simple\/"/);
+    assert.match(bar(renderPaper(sample)), /<details class="bar-menu"[\s\S]*href="#experience"[\s\S]*data-dock="simple" role="switch" aria-checked="true"[^>]* href="\/"/);
     assert.match(bar(renderApp(file)), /data-dock="pdf" href="\/media\/sam\.pdf"/);
     assert.match(bar(renderApp({ ...file, profile: { ...sample.profile, resume: '' } })), /data-dock="pdf" href="\/Sam-Sample-Resume\.pdf"/, 'without a file of their own the made one stays');
     assert.equal(pdfPath({ profile: { name: ' Ünal Çelik-Öz ' } }), '/Unal-Celik-Oz-Resume.pdf');

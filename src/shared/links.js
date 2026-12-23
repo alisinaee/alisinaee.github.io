@@ -33,6 +33,9 @@ export const slugs = (items) => {
 /** A group of packages, where every name leads to pub.dev. @param {{ name: string }} group */
 export const isPackages = (group) => /packag|librar|pub\.dev/i.test(group.name);
 
+/** The address on the site of a part of the simple page: "skills" is "/skills/", "tobank" is "/experience/tobank/". @param {string | null | undefined} part */
+export const onSite = (part) => (!part || part === 'top' ? '/' : SECTIONS.includes(part) ? `/${part}/` : `/experience/${encodeURIComponent(part)}/`);
+
 /** Where a name stands in a text, as a word of its own. -1 when it does not. @param {string} text @param {string} name */
 export const placeOf = (text, name) => text.search(new RegExp(`(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u'));
 

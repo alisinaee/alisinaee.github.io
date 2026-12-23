@@ -1,9 +1,11 @@
 import '../shared/again';
 import '../shared/fonts.css';
 import './simple.css';
+import { onSite } from '../shared/links.js';
 import type { Look } from '../shared/look.js';
 import { chosenPaper, isDark, paperColour } from '../shared/night';
 import { renderPaper, simpleVars } from '../shared/paper.js';
+import { bindSwitch, setSwitch } from '../shared/switch';
 import { app, inside, live, preview, root } from './live';
 
 /** What a visitor chose on this device goes before the setting of the site. */
@@ -20,6 +22,17 @@ function colour() {
   tell({ type: 'colour', dark });
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', colour);
+
+/** Switched off, the site takes over from here. It is around this page, or it is the next one. */
+const off = () => app.querySelector<HTMLAnchorElement>('[data-dock="simple"]')!;
+function leave(keys: boolean) {
+  setSwitch(off(), false);
+  if (inside) return tell({ type: 'off', keys });
+  off().setAttribute('href', onSite(decodeURIComponent(location.hash.slice(1))) + (preview ? '?preview' : ''));
+  return false;
+}
+// Whoever comes back to this page with the browser finds it as it was.
+window.addEventListener('pageshow', (e) => e.persisted && setSwitch(off(), true, true));
 
 const menu = () => app.querySelector<HTMLDetailsElement>('.bar-menu')!;
 app.addEventListener('click', (e) => {
@@ -39,7 +52,7 @@ document.addEventListener('pointerdown', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
-  if (!menu().open) return tell({ type: 'leave', to: '/', keys: true });
+  if (!menu().open) return inside ? void leave(true) : undefined;
   menu().open = false;
   menu().querySelector('summary')!.focus();
 });
@@ -47,9 +60,9 @@ document.addEventListener('keydown', (e) => {
 if (inside) {
   // The site has the address and the history, so one step back always leads out of here.
   app.addEventListener('click', (e) => {
-    const a = (e.target as Element).closest('a');
+    const a = (e.target as Element).closest('a:not([role="switch"])');
     const to = a?.getAttribute('href') ?? '';
-    if (!/^[#/]/.test(to) || a!.target || a!.hasAttribute('download') || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (!/^[#/]/.test(to) || (a as HTMLAnchorElement).target || a!.hasAttribute('download') || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     if (to.startsWith('/')) return tell({ type: 'leave', to, keys: e.detail === 0 });
     location.replace(to);
@@ -64,7 +77,10 @@ if (inside) {
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || e.source !== window.parent || e.data?.type !== 'come') return;
     menu().open = false;
+    setSwitch(off(), true, true);
     location.replace(`#${e.data.part || 'top'}`);
+    // A new part of the page takes the focus away, so this comes after it.
+    if (e.data.keys) off().focus({ preventScroll: true });
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     // What can be seen comes up a little, one part after the other.
     const seen = [...app.querySelectorAll('.paper > *')].filter((el) => {
@@ -79,5 +95,6 @@ live('/simple', renderPaper, simpleVars, (look: Look, fresh: boolean) => {
   setting = look.simplePaper;
   colour();
   app.querySelector('.bar')!.classList.toggle('is-short', look.barWords === 'icons');
+  if (fresh) bindSwitch(off(), leave);
   if (fresh && preview) app.querySelector('[data-dock="home"]')!.setAttribute('href', '/?preview');
 });

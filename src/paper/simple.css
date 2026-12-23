@@ -173,6 +173,7 @@ svg {
     0 10px 30px rgb(0 0 0 / 0.1);
   font: var(--bar-w) calc(clamp(15px, 9.3px + 0.395vw, 18px) * var(--bar-k)) / 1 var(--bar), 'Lane Mona', system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--full);
+  --flip: var(--paper);
   pointer-events: auto;
   view-transition-name: bar;
 }
@@ -211,7 +212,6 @@ details:not([open]) .bar-word > :last-child,
   display: none;
 }
 .bar-item:hover,
-.bar-item[aria-current],
 [open] > .bar-item {
   background: color-mix(in srgb, var(--full) 9%, transparent);
 }
@@ -273,7 +273,7 @@ details:not([open]) .bar-word > :last-child,
     display: none;
   }
 }
-.bar.is-short .bar-item > span {
+.bar.is-short .bar-item > span:not(.switch) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -685,8 +685,11 @@ strong {
   }
 }
 @media (max-width: 359.98px) {
+  .bar {
+    font-size: calc(14px * var(--bar-k));
+  }
   .bar-item {
-    padding: 0 0.6em;
+    padding: 0 0.56em;
   }
 }
 @media (max-height: 560px) {
