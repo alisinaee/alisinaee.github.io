@@ -456,7 +456,7 @@ function connect() {
       'form',
       { onsubmit: send },
       h('h2', { id: 'connect-title' }, action),
-      h('p', { className: 'intro' }, 'Your site is kept on GitHub. To change it there, this panel needs a key from you, a “token”. You make it only once:'),
+      h('p', { className: 'intro' }, 'Your password only opens this panel. The site itself is on GitHub, and GitHub asks for its own key, a “token”. You make it one time. After that, every Save goes online by itself.'),
       steps(),
       h('div', { className: 'field' }, h('label', { htmlFor: 'gh-token' }, 'Paste the token here'), key),
       h('div', { className: 'field' }, h('label', { className: 'check' }, stay, 'Stay connected on this device'), h('p', { className: 'hint' }, 'GitHub shows a token only once. If you switch this off, you need a new one the next time.')),
