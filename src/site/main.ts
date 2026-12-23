@@ -4,6 +4,7 @@ import './styles.css';
 import { familyOf, lookVars, weightOf, type Look } from '../shared/look.js';
 import { lend, ownEdits, ownFiles } from '../shared/own';
 import { counter } from '../shared/count';
+import { newest } from '../shared/newest';
 import { pageOf } from '../shared/head.js';
 import { linksOf, onSite } from '../shared/links.js';
 import { chosenPaper, isDark, paperColour } from '../shared/night';
@@ -498,6 +499,7 @@ function pick(el: HTMLElement, id: string | null, quiet = false) {
   }
   fitSection(el);
   mark(el, quiet);
+  newest(el, (number, text) => numbers.change(number, text));
   const showing = id !== null && !wide.matches;
   el.dataset.view = showing ? 'detail' : 'list';
   // The button above an entry leads to the page before, and to the list when there is none.

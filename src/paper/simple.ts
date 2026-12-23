@@ -2,6 +2,7 @@ import '../shared/again';
 import '../shared/fonts.css';
 import './simple.css';
 import { counter } from '../shared/count';
+import { newest } from '../shared/newest';
 import { onSite } from '../shared/links.js';
 import type { Look } from '../shared/look.js';
 import { chosenPaper, isDark, paperColour } from '../shared/night';
@@ -94,10 +95,20 @@ if (inside) {
   });
 }
 
+/** Asks for the newest numbers when somebody comes near them. */
+const near = new IntersectionObserver((list) => {
+  if (!list.some((e) => e.isIntersecting)) return;
+  near.disconnect();
+  newest(app);
+}, { rootMargin: '500px' });
+
 live('/simple', renderPaper, simpleVars, (look: Look, fresh: boolean) => {
   setting = look.simplePaper;
   colour();
   app.querySelector('.bar')!.classList.toggle('is-short', look.barWords === 'icons');
-  if (fresh) bindSwitch(off(), leave);
+  if (fresh) {
+    bindSwitch(off(), leave);
+    for (const el of app.querySelectorAll('[data-pub]')) near.observe(el);
+  }
   if (fresh && preview) app.querySelector('[data-dock="home"]')!.setAttribute('href', '/?preview');
 });

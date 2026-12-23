@@ -1356,6 +1356,8 @@
       "url": "https://pub.dev/packages/logspy",
       "repo": "alisinaee/logspy",
       "stars": 0,
+      "pub": "logspy",
+      "downloads": 66,
       "start": "2026-12",
       "summary": "My Flutter package on pub.dev for remote debugging: console, errors, network calls, screens and storage from any device, live in your browser.",
       "points": [
@@ -1388,6 +1390,8 @@
       "url": "https://github.com/alisinaee/Codex-Account-Manager",
       "repo": "alisinaee/Codex-Account-Manager",
       "stars": 13,
+      "pub": "",
+      "downloads": 0,
       "start": "2026-04",
       "summary": "Desktop app for OpenAI Codex accounts that keeps switching, quota monitoring and automation in one local workflow.",
       "points": [
@@ -1408,6 +1412,8 @@
       "url": "https://github.com/alisinaee/Lightning",
       "repo": "alisinaee/Lightning",
       "stars": 3,
+      "pub": "",
+      "downloads": 0,
       "start": "2026-10",
       "summary": "Download manager that combines Wi-Fi, Ethernet, tethering and VPN to fetch one file over every network at once.",
       "points": [
@@ -1428,6 +1434,8 @@
       "url": "https://github.com/alisinaee/windows-manager",
       "repo": "alisinaee/windows-manager",
       "stars": 0,
+      "pub": "",
+      "downloads": 0,
       "start": "2026-10",
       "summary": "macOS menu bar app that saves how your windows are arranged and puts them back with one click.",
       "points": [
@@ -1447,6 +1455,8 @@
       "url": "https://github.com/alisinaee/helm",
       "repo": "alisinaee/helm",
       "stars": 0,
+      "pub": "",
+      "downloads": 0,
       "start": "2026-10",
       "summary": "Live dashboard and job tracker for projects built with Claude Code. People use the GUI; AI agents use the same data through a --json CLI.",
       "points": [
@@ -1466,6 +1476,8 @@
       "url": "https://github.com/alisinaee/rashnu",
       "repo": "alisinaee/rashnu",
       "stars": 3,
+      "pub": "",
+      "downloads": 0,
       "start": "2026-04",
       "summary": "Chrome side-panel extension that compares prices across shopping sites while you browse.",
       "points": [

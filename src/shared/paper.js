@@ -3,6 +3,7 @@
 import { renderHead } from './head.js';
 import { factLink, isPackages, linksOf, mapLink } from './links.js';
 import { logo, logoOf, logoSheet } from './logos.js';
+import { loads, packageOf, PUB } from './pub.js';
 import { familyOf, headVars, rootCss, weightOf } from './look.js';
 import { aboutParts, alsoOn, bar, esc, factIcon, formatDownloads, icon, inlineIcon, itemDownloads, link, linker, mark, marketTotals, month, moreLinks, notes, paragraphs, picture, points, products, projectLink, safeUrl, slug, slugs, span, storesOf, to, ways, whole, workItems } from './render.js';
 
@@ -56,6 +57,8 @@ const entry = (c, x, key, paper, short = false) => {
     const href = safeUrl(m.url);
     return href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${body}</a>` : `<span>${body}</span>`;
   });
+  // A number of this moment has no place on paper.
+  if (own && !paper && packageOf(x) && x.downloads) stores.push(`<a href="${PUB}/packages/${x.pub}/score" target="_blank" rel="noopener">${logo('pub')}${loads(x, 'strong')} downloads in the last 30 days</a>`);
   // On paper nobody can press a link, so it says where it leads. Many of them are only named, because their addresses would fill a page.
   const ends = [...(own && safeUrl(x.url) ? [{ label: projectLink(x.url), url: x.url }] : []), ...moreLinks(x)];
   const links = ends.map((l) => link(l.url, paper && ends.length < 4 ? plain(l.url) : l.label, 'link', paper ? '' : mark(l.label, l.url)));

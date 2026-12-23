@@ -1160,6 +1160,29 @@ html:not(.is-ready) .menu {
   margin-inline: -0.5em;
   padding-inline: 0.5em;
 }
+/* The number is from this moment. Until pub.dev has answered it is from the last build, and then nothing is said. */
+.stores .live {
+  display: none;
+}
+.stores.is-live .live {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  animation: late 0.4s ease;
+}
+.live::before {
+  content: '';
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  background: #34d399;
+  animation: live 2s ease-in-out infinite;
+}
+@keyframes live {
+  50% {
+    opacity: 0.35;
+  }
+}
 /* stores without a mark of their own */
 .also {
   margin-top: 0.6em;

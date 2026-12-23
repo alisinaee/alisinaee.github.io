@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { ANY_COUNTER } from '../src/shared/counter.js';
 import { baseOf, pathsOf, robots, sitemap } from '../src/shared/head.js';
+import { downloadsOf, freshen, packages } from '../src/shared/pub.js';
 import { esc, pdfPath, pdfUrl } from '../src/shared/render.js';
 import { fillPage, fillPaper, PAPERS, policy } from './page.js';
 import { pdfOf } from './pdf.js';
@@ -15,11 +16,12 @@ import { createSite } from './site.js';
 import { rootDir, Store } from './store.js';
 
 /**
- * @param {{ store?: Store, dist?: string, out?: string, origin?: string, repo?: string, branch?: string, changed?: string }} o
+ * @param {{ store?: Store, dist?: string, out?: string, origin?: string, repo?: string, branch?: string, changed?: string, loads?: typeof downloadsOf }} o
  * `origin` is the address the site will have. With `repo` ("owner/name") the admin panel is
- * part of it, and saves to that repository on GitHub. `changed` is the day of the last change.
+ * part of it, and saves to that repository on GitHub. `changed` is the day of the last change,
+ * and `loads` finds out how often a package was downloaded.
  */
-export async function exportSite({ store = new Store(), dist = join(rootDir, 'dist'), out = join(rootDir, 'out'), origin = '', repo = '', branch = 'main', changed = '' }) {
+export async function exportSite({ store = new Store(), dist = join(rootDir, 'dist'), out = join(rootDir, 'out'), origin = '', repo = '', branch = 'main', changed = '', loads = downloadsOf }) {
   const [template, admin, simple, print] = await Promise.all(['index', 'admin', 'simple', 'print'].map((name) => readFile(join(dist, `${name}.html`), 'utf8'))).catch(() => {
     throw new Error('The site is not built yet. Run "npm run build" first.');
   });
@@ -32,7 +34,9 @@ export async function exportSite({ store = new Store(), dist = join(rootDir, 'di
 
   /** A plain file cannot have headers, so the page says itself what it may load. */
   const guard = (html, rules, more = '') => html.replace('<head>', () => `<head>\n    <meta http-equiv="Content-Security-Policy" content="${rules}" />${more}`);
-  const plain = ({ html, ...rules }) => guard(html, policy(rules));
+  // Not everybody can open pub.dev, so the pages have the number of today. The content stays as it is.
+  const numbers = new Map(await Promise.all(packages(content).map(async (name) => /** @type {[string, number | null]} */ ([name, await loads(name)]))));
+  const plain = ({ html, ...rules }) => guard(freshen(html, numbers), policy(rules));
   const put = async (name, text) => {
     const file = join(out, name);
     await mkdir(dirname(file), { recursive: true });

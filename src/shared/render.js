@@ -1,6 +1,7 @@
 // HTML templates shared by the server (first paint, search engines, no-JS) and the
 // browser (live preview in the admin panel). Every value is escaped here.
 import { logo, logoOf, logoSheet } from './logos.js';
+import { loads, packageOf, PUB } from './pub.js';
 import { factLink, linksOf, mapLink, placeOf, SECTIONS, slug, slugs, storeLink, workItems } from './links.js';
 
 export { SECTIONS, slug, slugs, workItems };
@@ -424,6 +425,13 @@ export const rowInstalls = (x, there = '') => {
   return `<span class="row-installs">${body}</span>`;
 };
 
+/** How often a package was downloaded, for its project. @param {any} x */
+const downloads = (x) =>
+  packageOf(x) && x.downloads
+    ? `<div class="stores"><h4>${icon.download}<span>Downloads</span><strong class="live">Live</strong></h4>
+        <ul><li>${to(`${PUB}/packages/${x.pub}/score`, `${logo('pub')}<span>${loads(x, 'strong')}<span>last 30 days${icon.out}</span></span>`, 'tap')}</li></ul></div>`
+    : '';
+
 /** Jobs that say what was made there. The others only have a name, a company and dates. @param {any} c */
 export const products = (c) => (c.experience ?? []).filter((/** @type {any} */ x) => x.summary).length;
 
@@ -435,7 +443,8 @@ const experience = (c, open) => {
   const keys = slugs(items);
   const links = linksOf(c);
   const installs = marketTotals(c);
-  const stars = (/** @type {any} */ x) => `<span>${Number(x.stars) > 0 ? `${icon.star}<span class="sr">Stars: </span>${esc(x.stars)}` : `${icon.code}OSS`}</span>`;
+  const known = (/** @type {any} */ x) =>
+    `<span>${packageOf(x) && x.downloads ? `${icon.download}<span class="sr">Downloads in the last 30 days: </span>${loads(x)}` : Number(x.stars) > 0 ? `${icon.star}<span class="sr">Stars: </span>${esc(x.stars)}` : `${icon.code}OSS`}</span>`;
   const detail = articles(
     'experience',
     items,
@@ -445,7 +454,7 @@ const experience = (c, open) => {
         const code = /^https:\/\/github\.com\/[^/]+\/[^/]+\/?$/i.test(x.url) ? `${x.url.replace(/\/$/, '')}/stargazers` : '';
         const stars = Number(x.stars) > 0 ? ` ${to(code, `${icon.star}${esc(x.stars)}<span class="sr"> stars on GitHub</span>`)}` : '';
         return `<header class="detail-head">${picture(x.icon, x.name, 'detail-icon', 64)}<div><h3 tabindex="-1">${esc(x.name)}</h3><p>Open source${x.start ? ` since ${esc(month(x.start))}` : ''}${stars}</p></div></header>
-        <div class="prose">${paragraphs(x.summary, write)}</div>${points(x.points, write)}
+        ${downloads(x)}<div class="prose">${paragraphs(x.summary, write)}</div>${points(x.points, write)}
         ${foot(
           x.stack,
           `${link(x.url, projectLink(x.url), 'link', mark('', x.url))}${(x.links ?? []).map((/** @type {any} */ l) => link(l.url, l.label, 'link', mark(l.label, l.url))).join('')}`,
@@ -473,7 +482,7 @@ const experience = (c, open) => {
     'experience',
     items,
     (x) => (x.kind === 'project' ? (x.stack ?? []).slice(0, 2).join(', ') : brief(x.company)),
-    (x) => (x.kind === 'project' ? stars(x) : `${years(x) ? `<span>${esc(years(x))}</span>` : ''}${rowInstalls(x)}`),
+    (x) => (x.kind === 'project' ? known(x) : `${years(x) ? `<span>${esc(years(x))}</span>` : ''}${rowInstalls(x)}`),
     (x) => picture(x.icon, x.name, 'row-icon', 40),
     open,
   )}`;

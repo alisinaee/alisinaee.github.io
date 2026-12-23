@@ -75,10 +75,17 @@ export class NumberRun {
     }
   }
 
+  /** Writes another number. One that still counts goes on to it. */
+  change(el: HTMLElement, text: string) {
+    const running = this.list.find((n) => n.el === el);
+    if (running) Object.assign(running, { text, to: Number(text.replaceAll(',', '')) });
+    else el.textContent = text;
+  }
+
   step(now: number) {
     this.list = this.list.filter((n) => {
       const t = Math.min(Math.max((now - n.from) / 1300, 0), 1);
-      const next = t === 1 ? n.text : `${n.head}${(n.to * (1 - (1 - t) ** 4)).toFixed(n.digits)}${n.tail}`;
+      const next = t === 1 ? n.text : `${n.head}${(n.to * (1 - (1 - t) ** 4)).toLocaleString('en-US', { minimumFractionDigits: n.digits, maximumFractionDigits: n.digits })}${n.tail}`;
       if (n.el.textContent !== next) n.el.textContent = next;
       return t < 1 && n.el.isConnected;
     });

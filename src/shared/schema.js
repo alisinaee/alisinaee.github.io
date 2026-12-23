@@ -159,6 +159,8 @@ export const GROUPS = [
         { key: 'url', label: 'Address', type: 'url', half: true, placeholder: 'https://' },
         { key: 'repo', label: 'GitHub repository', type: 'text', max: 120, half: true, placeholder: 'owner/name', hint: 'Used to update the stars.' },
         { key: 'stars', label: 'Stars', type: 'count', half: true },
+        { key: 'pub', label: 'Package on pub.dev', type: 'text', max: 60, half: true, placeholder: 'my_package', hint: 'Shows its downloads of the last 30 days.' },
+        { key: 'downloads', label: 'Downloads', type: 'count', half: true, hint: 'The site gets the newest number by itself.' },
         { key: 'start', label: 'Since', type: 'month', half: true },
         { key: 'summary', label: 'Summary', type: 'long', max: 600 },
         { key: 'points', label: 'Highlights', type: 'lines', hint: 'One per line. The PDF only shows those of the first project.' },
