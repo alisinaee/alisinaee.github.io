@@ -10,7 +10,7 @@ import { pageOf, pathsOf, renderHead, robots, short, sitemap } from '../src/shar
 import { logoOf } from '../src/shared/logos.js';
 import { FACES, familyOf, fontFile } from '../src/shared/look.js';
 import { paperHead, renderPaper } from '../src/shared/paper.js';
-import { formatDownloads, json, parseDownloads, pdfPath, renderApp, safeUrl, slug, slugs } from '../src/shared/render.js';
+import { formatDownloads, json, parseDownloads, pdfPath, renderApp, safeUrl, slug, slugs, whole, brief } from '../src/shared/render.js';
 import { AREAS, DEFAULT_LOOK, LOOK, PRESETS, SETTINGS, withPreset } from '../src/shared/settings.js';
 import { thisTime, WAYS } from '../src/site/dynamic.ts';
 import { cleanContent, cleanLook, ContentError } from '../src/shared/schema.js';
@@ -1090,4 +1090,11 @@ describe('the export', () => {
     await assert.rejects(run({ dist: join(dir, 'nothing') }), /npm run build/);
     assert.match(await read('index.html'), /Sam Sample/);
   });
+});
+
+test('the name of a job stays readable where space is short, and no line starts with a dash', () => {
+  assert.equal(brief('Arsham - IPAAM Fintech, Tourism Bank'), 'Arsham - IPAAM Fintech');
+  assert.equal(brief('Rastak Company (Hamkelasi System)'), 'Rastak Company');
+  assert.equal(whole('ToBank SDUI at Arsham - IPAAM Fintech'), 'ToBank SDUI at Arsham\u00a0- IPAAM Fintech');
+  assert.equal(whole('AI-Agent Engineer'), '<span class="whole">AI-Agent</span> Engineer');
 });

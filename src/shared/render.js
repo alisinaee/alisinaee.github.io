@@ -23,8 +23,8 @@ export const pdfPath = (c) => `/${[...(String(c.profile.name ?? '').normalize('N
 /** What the PDF buttons open: that one, or the file the owner has uploaded. @param {any} c */
 export const pdfUrl = (c) => (c.look?.pdfFrom === 'file' && safeUrl(c.profile.resume)) || pdfPath(c);
 
-/** Escaped text whose hyphenated words stay on one line. @param {unknown} v */
-export const whole = (v) => esc(v).replace(/[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)+/gu, '<span class="whole">$&</span>');
+/** Escaped text whose hyphenated words stay on one line, and whose lines never start with a dash. @param {unknown} v */
+export const whole = (v) => esc(v).replace(/ (?=[-–] )/g, '\u00a0').replace(/[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)+/gu, '<span class="whole">$&</span>');
 
 /** Escaped text that breaks behind the @ of an email address, when it has to break at all. @param {unknown} v */
 export const soft = (v) => esc(v).replace(/(?<=[^\s])@(?=[^\s])/, '@<wbr>');
@@ -39,7 +39,7 @@ export const month = (v) => {
 };
 const year = (/** @type {string} */ v) => (v ?? '').slice(0, 4);
 
-/** "IPAAM Fintech (Gardesh Pay), for Tourism Bank" is "IPAAM Fintech" where space is short. @param {string} s */
+/** "Rastak Company (Hamkelasi System)" is "Rastak Company", and "Arsham - IPAAM Fintech, Tourism Bank" is "Arsham - IPAAM Fintech", where space is short. @param {string} s */
 export const brief = (s) =>
   String(s ?? '')
     .replace(/\s*\(.*?\)/g, '')
