@@ -1836,10 +1836,16 @@ html:not(.is-ready) .menu {
     display: inline-flex;
     align-items: center;
     gap: 2px;
+    max-width: calc(100% - 28px);
     height: 44px;
     padding: 0 16px 0 8px;
     border-radius: 22px;
     font-weight: var(--w-bold);
+  }
+  .back span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .back:active {
     box-shadow: inset 0 0 0 1.5px var(--line);

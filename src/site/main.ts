@@ -134,6 +134,28 @@ const parse = (path: string, search = '', hash = ''): Route => {
   const only = mapped === 'experience' ? linksOf(content).only(search) : null;
   return { scene: mapped as SectionId, item: b ? decodeURIComponent(b) : null, ...(only ? { only: `${only.kind}=${only.key}` } : {}) };
 };
+/** What the history remembers of a place, besides its address. */
+interface Past {
+  /** the menu lies over it */
+  menu?: boolean;
+  /** an entry that was opened from its own list */
+  detail?: boolean;
+  /** the address of the page that led here */
+  from?: string;
+  /** how far its boxes were scrolled when it was left */
+  tops?: number[];
+}
+const past = (): Past => history.state ?? {};
+/** Everything that can scroll in a place. */
+const scrollers = (id: SceneId) => (isSection(id) ? [sectionEl(id), ...$$('.scroll', sectionEl(id))] : []);
+/** Somebody leaves this place, and may come back to it. */
+const keepPlace = () => history.replaceState({ ...past(), tops: scrollers(scene).map((s) => s.scrollTop) }, '');
+/** What a place is called, for the button that leads there. */
+const nameOf = (r: Route) => {
+  if (!isSection(r.scene)) return r.scene === 'simple' ? 'Simple' : 'Home';
+  const row = r.item && $$('.row', sectionEl(r.scene)).find((x) => x.dataset.item === r.item);
+  return row ? $('.row-title', row).textContent! : content.menu[r.scene];
+};
 /** The place that the address of this page names. */
 const here = () => parse(location.pathname, location.search, location.hash);
 const pathOf = (r: Route) => (r.scene === 'simple' ? '/simple/' : r.scene === 'home' || r.scene === 'menu' ? '/' : `/${r.scene}${r.item ? `/${encodeURIComponent(r.item)}` : ''}`);
@@ -164,7 +186,7 @@ function enter(next: Route, o: { how?: Change; from?: number; focus?: boolean; a
   const arriving = boxes(scene);
   if (isSection(scene)) {
     const el = sectionEl(scene);
-    if (prev !== scene) for (const s of $$('.scroll', el)) s.scrollTop = 0;
+    if (prev !== scene) for (const s of scrollers(scene)) s.scrollTop = 0;
     if (scene === 'experience' && (next.only || only)) sift(el, next.only ?? 'all');
     if (el.classList.contains('is-list')) pick(el, item, prev !== scene || Boolean(o.again));
     else {
@@ -298,16 +320,21 @@ function focusOn(el: HTMLElement) {
 }
 
 function openMenu(focus: boolean) {
+  keepPlace();
   history.pushState({ menu: true }, '', location.href);
   enter({ scene: 'menu', item: null }, { how: 'menu', focus });
 }
 function closeMenu() {
-  if (history.state?.menu) history.back();
+  if (past().menu) history.back();
   else enter(here(), { how: 'menu', focus: true });
 }
 function goto(r: Route, o: { from?: number; focus?: boolean } = {}) {
-  if (history.state?.menu) history.replaceState({}, '', address(r));
-  else if (address(r) !== location.pathname + location.search + location.hash) history.pushState({}, '', address(r));
+  const from = location.pathname + location.search + location.hash;
+  if (past().menu) history.replaceState({}, '', address(r));
+  else if (address(r) !== from) {
+    keepPlace();
+    history.pushState({ from }, '', address(r));
+  }
   enter(r, o);
 }
 /** Opens what a text on a row leads to: a part of the site here, anything else like a link. */
@@ -319,8 +346,10 @@ function follow(url: string) {
 }
 
 window.addEventListener('popstate', () => {
-  if (history.state?.menu) return enter({ scene: 'menu', item: null }, { how: 'menu' });
+  if (past().menu) return enter({ scene: 'menu', item: null }, { how: 'menu' });
   enter(here(), { how: scene === 'menu' ? 'menu' : 'place', focus: scene === 'menu' });
+  // Whoever comes back finds the text where they left it.
+  past().tops?.forEach((top, i) => scrollers(scene)[i]?.scrollTo(0, top));
 });
 
 // Links to other parts of the site turn the rows instead of loading a page.
@@ -398,6 +427,10 @@ function pick(el: HTMLElement, id: string | null, quiet = false) {
   mark(el, quiet);
   const showing = id !== null && !wide.matches;
   el.dataset.view = showing ? 'detail' : 'list';
+  // The button above an entry leads to the page before, and to the list when there is none.
+  const { from } = past();
+  const { pathname, search, hash } = new URL(from ?? `/${el.id}`, location.href);
+  $('[data-back] span', el).textContent = nameOf(parse(pathname, search, hash));
   if (!wide.matches) {
     $('.pane-main', el).inert = showing;
     $('.pane-detail', el).inert = !showing;
@@ -484,13 +517,17 @@ function bindLists() {
     });
     $('[data-back]', el).addEventListener('click', () => {
       const last = item;
-      if (history.state?.detail) history.back();
+      if (past().detail || past().from) history.back();
       else {
         history.replaceState({}, '', address({ scene: id, item: null, only }));
         item = null;
         pick(el, null);
       }
-      setTimeout(() => rows.find((r) => r.dataset.item === last)?.focus({ preventScroll: true }), 60);
+      setTimeout(() => {
+        const leadsHere = (a: HTMLAnchorElement) => a.offsetParent && parse(a.pathname).scene === id && parse(a.pathname).item === last;
+        const led = scene === id ? rows.find((r) => r.dataset.item === last) : isSection(scene) ? $$<HTMLAnchorElement>('a[href^="/"]', sectionEl(scene)).find(leadsHere) : null;
+        led?.focus({ preventScroll: true });
+      }, 60);
     });
   }
 }
@@ -944,7 +981,7 @@ async function start() {
     };
   }
   const route = here();
-  if (history.state?.menu) history.replaceState({}, '', location.href);
+  if (past().menu) history.replaceState({}, '', location.href);
   moveLanes();
   layout();
   enter(route, { how: 'cut' });
