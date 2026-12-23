@@ -26,13 +26,40 @@ const secret = () => randomBytes(12).toString('hex');
 /** The built pages, as far as the server fills them. */
 const PAGES = ['index', 'admin', 'simple', 'print'];
 
+/** The picture that the pretend browser takes: the address and the size of the page, and what the page was told before it opened. */
+const CAMERA = `
+import { createReadStream, createWriteStream } from 'node:fs';
+const answers = createWriteStream('', { fd: 4 });
+const seen = {};
+const does = {
+  'Target.createTarget': () => ({ targetId: 'page' }),
+  'Target.attachToTarget': ({ targetId }) => ({ sessionId: targetId + '-1' }),
+  'Emulation.setDeviceMetricsOverride': ({ width, height }) => void (seen.size = [width, height]),
+  'Page.addScriptToEvaluateOnNewDocument': ({ source }) => void (seen.source = source),
+  'Page.navigate': ({ url }) => ((seen.url = url), {}),
+  'Runtime.evaluate': () => ({ result: { value: ++seen.asked > 1 } }),
+  'Page.captureScreenshot': () => ({ data: Buffer.from(JSON.stringify(seen)).toString('base64') }),
+};
+seen.asked = 0;
+let rest = '';
+createReadStream('', { fd: 3, encoding: 'utf8' }).on('data', (part) => {
+  const orders = (rest + part).split('\\0');
+  rest = orders.pop();
+  for (const { id, method, params, sessionId } of orders.map((o) => JSON.parse(o))) {
+    const lost = !method.startsWith('Target.') && sessionId !== 'page-1';
+    answers.write(JSON.stringify(lost ? { id, error: { message: 'no such page' } } : { id, result: does[method]?.(params) ?? {} }) + '\\0');
+  }
+});
+`;
+
 /** In the place of Chrome: it "prints" the address of the page, and notes every time it is asked. */
 let browser;
 before(async () => {
   const dir = await mkdtemp(join(tmpdir(), 'resume-browser-'));
   const path = join(dir, 'browser');
   const notes = join(dir, 'notes');
-  await writeFile(path, `#!/bin/sh\n[ -f "${dir}/broken" ] && exit 1\nfor a in "$@"; do case "$a" in --print-to-pdf=*) file="\${a#*=}";; esac; done\necho "$a" >> "${notes}"\nprintf '%%PDF-1.4 %s' "$a" > "$file"\n`);
+  await writeFile(join(dir, 'camera.mjs'), CAMERA);
+  await writeFile(path, `#!/bin/sh\n[ -f "${dir}/broken" ] && exit 1\nfor a in "$@"; do case "$a" in --print-to-pdf=*) file="\${a#*=}";; --remote-debugging-pipe) exec "${process.execPath}" "${dir}/camera.mjs";; esac; done\necho "$a" >> "${notes}"\nprintf '%%PDF-1.4 %s' "$a" > "$file"\n`);
   await chmod(path, 0o755);
   process.env.CHROME_PATH = path;
   browser = {
@@ -810,7 +837,8 @@ describe('the export', () => {
   after(() => rm(dir, { recursive: true, force: true }));
 
   test('every address has its page, and the private parts stay at home', async () => {
-    assert.deepEqual(await run(), { pages: 13, linked: false, pdf: true });
+    // Without an address no app could find the picture.
+    assert.deepEqual(await run(), { pages: 13, linked: false, pdf: true, picture: false });
     for (const path of ['', 'about/', 'skills/', 'experience/', 'experience/second-job/', 'experience/two/', 'contact/']) {
       const html = await read(`${path}index.html`);
       assert.match(html, /<h1 id="hero-name"><a href="\/about">Sam Sample<\/a><\/h1>/, path);
@@ -851,6 +879,37 @@ describe('the export', () => {
     }
   });
 
+  test('a shared link has a wide picture of the first page, or the photo', async () => {
+    const o = { origin: 'https://sam.example' };
+    const head = async (name) => Object.fromEntries([...(await read(name)).matchAll(/<meta (?:property|name)="(og:image[^"]*|twitter:card)" content="([^"]*)">/g)].map((m) => m.slice(1)));
+    assert.equal((await run(o)).picture, true);
+    const shot = await readFile(join(dir, 'out', 'share.jpg'));
+    const { url, size, source } = JSON.parse(shot);
+    assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/$/);
+    assert.deepEqual(size, [1200, 630]);
+    assert.match(source, /adoptedStyleSheets/);
+    // Another picture gets another address, because apps keep the one they know.
+    const image = `https://sam.example/share.jpg?v=${createHash('sha1').update(shot).digest('hex').slice(0, 8)}`;
+    for (const name of ['index.html', 'about/index.html', 'simple/index.html'])
+      assert.deepEqual(await head(name), { 'og:image': image, 'og:image:alt': sample.site.title, 'og:image:width': '1200', 'og:image:height': '630', 'twitter:card': 'summary_large_image' }, name);
+    // Search engines still get the photo of the person.
+    assert.match(await read('index.html'), /"image":"https:\/\/sam\.example\/media\/photo\.png"/);
+
+    const { warn } = console;
+    const said = [];
+    console.warn = (text) => said.push(text);
+    await browser.breaks(true);
+    try {
+      assert.equal((await run(o)).picture, false);
+    } finally {
+      await browser.breaks(false);
+      console.warn = warn;
+    }
+    assert.ok(said.includes('The picture for shared links was not made: the browser stopped. The photo takes its place.'), said.join());
+    await missing('share.jpg');
+    assert.deepEqual(await head('index.html'), { 'og:image': 'https://sam.example/media/photo.png', 'og:image:alt': sample.site.title, 'twitter:card': 'summary' });
+  });
+
   test('for GitHub the admin panel is part of it, and it knows where to save', async () => {
     await run({ repo: 'sam/sam.github.io', branch: 'main', origin: 'https://sam.github.io' });
     const admin = await read('admin/index.html');
@@ -860,7 +919,7 @@ describe('the export', () => {
     assert.deepEqual(JSON.parse(await read('content.json')), sample);
     const page = await read('about/index.html');
     assert.match(page, /<link rel="canonical" href="https:\/\/sam\.github\.io\/">/);
-    assert.match(page, /<meta property="og:image" content="https:\/\/sam\.github\.io\/media\/photo\.png">/);
+    assert.match(page, /<meta property="og:image" content="https:\/\/sam\.github\.io\/share\.jpg\?v=[0-9a-f]{8}">/);
   });
 
   test('pages load only what belongs to them, and only the panel talks to GitHub', async () => {

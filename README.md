@@ -49,6 +49,8 @@ Open **Playground** in the admin panel. It has the settings on the left and a la
 
 It is made from your data by Chrome, Edge or Chromium, whichever is installed. `CHROME_PATH` names another one. GitHub has Chrome, so there it needs nothing. Without a browser the site gives the file that you uploaded under **Profile**.
 
+The same browser takes `share.jpg` every time the site is published: a wide picture of the first page, in the look that you saved. LinkedIn, WhatsApp, Telegram and others show it with a link to your site. Without a browser they show the photo.
+
 ## Edit the content
 
 Choose the admin password once, in the terminal:
@@ -93,7 +95,7 @@ It needs no packages at run time, only `dist/`, `server/`, `src/shared/`, `data/
 | `DATA_DIR` | folder with `content.json` and `media/`, `data/` if not set. Keep it on a disk that survives a new release |
 | `ADMIN_PASSWORD` | first admin password, used only when none is set yet |
 | `TRUST_PROXY` | set it to `1` behind a proxy that adds HTTPS, such as nginx or Caddy |
-| `CHROME_PATH` | the browser that makes the PDF, if it is not in its usual place |
+| `CHROME_PATH` | the browser that makes the PDF and the picture for shared links, if it is not in its usual place |
 
 Use HTTPS online, or the admin password travels unprotected.
 
@@ -105,7 +107,7 @@ This repository includes `.github/workflows/deploy.yml`, so both the site and th
 2. In GitHub, open **Settings → Pages** and set the source to **GitHub Actions**.
 3. Push to `main`. The workflow runs the tests, builds the site, exports it (including `/admin`) and deploys it automatically.
 
-To edit the site online, open `/admin` and sign in with your username and password. In browser mode, changes save in your browser so you can edit and preview everything right away. To publish changes live to everyone, open **Account** in the panel and connect a fine-grained GitHub personal access token for that one repository with **Contents: Read and write** (there is a prepared link there). Each **Save** then makes one commit to `main` and updates the live site in about a minute. Kept looks are saved to `data/looks.json` with `[skip ci]`, so they do not trigger a rebuild.
+To edit the site online, open `/admin` and sign in with your username and password. In browser mode, changes save in your browser so you can edit and preview everything right away. To publish them for everyone, press **Put it online** next to them. The first time it asks for a fine-grained GitHub personal access token for that one repository with **Contents: Read and write**, with a prepared link to make it. After that each **Save** makes one commit to `main` and updates the live site in about a minute. Kept looks are saved to `data/looks.json` with `[skip ci]`, so they do not trigger a rebuild.
 
 What you save in your browser is safe when the site gets an update. Your changes stay on top of the new version, and changes in the playground that you did not save yet are there again when you come back.
 

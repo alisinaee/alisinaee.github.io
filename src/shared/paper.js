@@ -182,5 +182,5 @@ export const PAPER = {
     mark: (/** @type {any} */ { look }) => `data-top="${look.pdfTop}"`,
   },
 };
-/** @param {'simple'|'print'} kind @param {any} content @param {string} [origin] */
-export const paperHead = (kind, content, origin = '') => renderHead(content, origin, { fonts: PAPER[kind].fonts(content), css: PAPER[kind].css(content) });
+/** @param {'simple'|'print'} kind @param {any} content @param {string} [origin] @param {string} [share] where the wide picture for shared links is */
+export const paperHead = (kind, content, origin = '', share = '') => renderHead(content, origin, { fonts: PAPER[kind].fonts(content), css: PAPER[kind].css(content), share });

@@ -17,7 +17,7 @@ const browsers = () => [
   }[platform] ?? ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'microsoft-edge'].map((name) => `/usr/bin/${name}`)),
 ].filter(Boolean);
 
-async function findBrowser() {
+export async function findBrowser() {
   for (const path of browsers()) if (await access(path).then(() => true, () => false)) return path;
   throw new Error('making it needs Chrome, Edge or Chromium. Install one of them, or name yours in CHROME_PATH');
 }

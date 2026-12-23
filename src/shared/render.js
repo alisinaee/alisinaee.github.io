@@ -570,12 +570,17 @@ export const renderApp = (content, first = '') =>
 /** Fonts that a page needs from the start. @param {string[]} fonts */
 export const preload = (fonts) => [...new Set(fonts)].map((f) => `<link rel="preload" href="${fontFile(f)}" as="font" type="font/woff2" crossorigin>`).join('\n');
 
-/** Title, description and share data for <head>. @param {any} content @param {string} origin @param {{ first?: string, fonts?: string[], css?: string }} [o] what the site opens with, or the fonts and rules of a page that is not the site itself */
+/** The size of the picture for shared links that LinkedIn, WhatsApp, Telegram and the others ask for. */
+export const SHARE = { width: 1200, height: 630 };
+
+/** Title, description and share data for <head>. @param {any} content @param {string} origin @param {{ first?: string, fonts?: string[], css?: string, share?: string }} [o] what the site opens with, or the fonts and rules of a page that is not the site itself, and where the wide picture for shared links is */
 export const renderHead = (content, origin = '', o = {}) => {
   const { site, profile, contact: x } = content;
   const base = (site.url || origin || '').replace(/\/$/, '');
   const photo = safeUrl(profile.photo);
   const image = photo && base ? (photo.startsWith('/') ? base + photo : photo) : '';
+  // Without the wide picture the photo takes its place.
+  const wide = o.share && base ? base + o.share : '';
   const person = {
     '@context': 'https://schema.org',
     '@type': 'Person',
@@ -597,8 +602,9 @@ export const renderHead = (content, origin = '', o = {}) => {
 <meta property="og:title" content="${esc(site.title)}">
 <meta property="og:description" content="${esc(site.description)}">
 ${base ? `<meta property="og:url" content="${esc(base)}/">\n<link rel="canonical" href="${esc(base)}/">` : ''}
-${image ? `<meta property="og:image" content="${esc(image)}">` : ''}
-<meta name="twitter:card" content="summary">
+${wide || image ? `<meta property="og:image" content="${esc(wide || image)}">\n<meta property="og:image:alt" content="${esc(site.title)}">` : ''}
+${wide ? `<meta property="og:image:width" content="${SHARE.width}">\n<meta property="og:image:height" content="${SHARE.height}">` : ''}
+<meta name="twitter:card" content="${wide ? 'summary_large_image' : 'summary'}">
 <script type="application/ld+json">${json(person)}</script>`;
 };
 

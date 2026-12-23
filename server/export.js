@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { esc, pdfPath, pdfUrl, SECTIONS, slugs, workItems } from '../src/shared/render.js';
 import { fillPage, fillPaper, PAPERS, policy } from './page.js';
 import { pdfOf } from './pdf.js';
+import { sharePicture } from './share.js';
 import { createSite } from './site.js';
 import { rootDir, Store } from './store.js';
 
@@ -28,34 +29,43 @@ export async function exportSite({ store = new Store(), dist = join(rootDir, 'di
   /** A plain file cannot have headers, so the page says itself what it may load. */
   const guard = (html, rules, more = '') => html.replace('<head>', () => `<head>\n    <meta http-equiv="Content-Security-Policy" content="${rules}" />${more}`);
   const plain = ({ html, css }) => guard(html, policy({ css }));
-  const page = (path) => plain(fillPage(template, content, origin, path));
   const put = async (name, text) => {
     const file = join(out, name);
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, text);
   };
+
+  // The PDF and the picture for shared links are made from the finished site.
+  const linked = Boolean(content.site.url || origin);
+  // When the owner gives out a file of their own, nobody needs the PDF.
+  const own = pdfUrl(content) !== pdfPath(content);
+  const { server } = await createSite({ store, dist, home: origin });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  const at = `http://127.0.0.1:${server.address().port}/`;
+  const [pdf, picture] = await Promise.all([
+    own ? null : pdfOf(store)(`${at}print/`),
+    // An app only finds a picture by its full address.
+    linked ? sharePicture(at).catch((err) => void console.warn(`The picture for shared links was not made: ${String(err.message).split('\n')[0]}. The photo takes its place.`)) : null,
+  ]);
+  server.close();
+  server.closeAllConnections();
+  if (pdf) await put(pdfPath(content), pdf);
+  if (picture) await put('share.jpg', picture);
+  // Apps keep a picture for long. Another one gets another address, so they take it.
+  const share = picture ? `/share.jpg?v=${createHash('sha1').update(picture).digest('hex').slice(0, 8)}` : '';
+
+  const page = (path) => plain(fillPage(template, content, origin, path, share));
   const paths = ['/', ...SECTIONS.flatMap((id) => [`/${id}`, ...(id === 'experience' ? slugs(workItems(content)) : Array.isArray(content[id]) ? slugs(content[id]) : []).map((key) => `/${id}/${key}`)])];
   await Promise.all([
     ...paths.map((path) => put(join(path, 'index.html'), page(path))),
     put('projects/index.html', page('/experience')),
-    ...Object.entries({ simple, print }).map(([kind, html]) => put(`${kind}/index.html`, plain(fillPaper(html, kind, content, origin)))),
+    ...Object.entries({ simple, print }).map(([kind, html]) => put(`${kind}/index.html`, plain(fillPaper(html, kind, content, origin, share)))),
     put('404.html', page('/')),
     // The name git gives to this content. The admin panel looks here to see when a save is online.
     put('version.txt', createHash('sha1').update(`blob ${source.length}\0`).update(source).digest('hex')),
     ...(repo ? [put('admin/index.html', guard(admin, policy({ connect: 'https://api.github.com' }), `\n    <meta name="github" content="${esc(`${repo} ${branch}`)}" />`)), put('content.json', source)] : []),
   ]);
-  // The PDF is printed from the finished site. When the owner gives out a file of their own, nobody needs it.
-  let pdf = pdfUrl(content) !== pdfPath(content);
-  if (!pdf) {
-    const { server } = await createSite({ store, dist, home: origin });
-    await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
-    const file = await pdfOf(store)(`http://127.0.0.1:${server.address().port}/print/`);
-    server.close();
-    server.closeAllConnections();
-    if (file) await put(pdfPath(content), file);
-    pdf = Boolean(file);
-  }
-  return { pages: paths.length + Object.keys(PAPERS).length, linked: Boolean(content.site.url || origin), pdf };
+  return { pages: paths.length + Object.keys(PAPERS).length, linked, pdf: own || Boolean(pdf), picture: Boolean(picture) };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

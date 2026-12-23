@@ -14,13 +14,13 @@ const fill = (template, content, head, app, css) => ({
     .replace('<!--content-->', () => `<script id="content" type="application/json">${json(content)}</script>`),
   css,
 });
-/** The site at one of its addresses. */
-export const fillPage = (template, content, origin, path = '/') => fill(template, content, renderHead(content, origin, { first: sceneOf(path) }), renderApp(content, sceneOf(path)), lookCss(content.look));
+/** The site at one of its addresses. `share` is where the wide picture for shared links is, if there is one. */
+export const fillPage = (template, content, origin, path = '/', share = '') => fill(template, content, renderHead(content, origin, { first: sceneOf(path), share }), renderApp(content, sceneOf(path)), lookCss(content.look));
 /** @param {string} template @param {'simple'|'print'} kind */
-export const fillPaper = (template, kind, content, origin) => {
+export const fillPaper = (template, kind, content, origin, share = '') => {
   // The colours that a visitor chose are there from the first moment on, so the script goes first.
   const page = template.replace(/ data-(?:paper|top)="\w+"/, () => ` ${PAPER[kind].mark(content)}`).replace('<script type="module"', '<script type="module" blocking="render"');
-  return fill(page, content, paperHead(kind, content, origin), renderPaper(content, { paper: kind === 'print', home: content.site.url || origin }), PAPER[kind].css(content));
+  return fill(page, content, paperHead(kind, content, origin, share), renderPaper(content, { paper: kind === 'print', home: content.site.url || origin }), PAPER[kind].css(content));
 };
 
 /** What a page may load. @param {{ css?: string, connect?: string }} [o] the rules in the one style element of a page, and another address it may talk to */
