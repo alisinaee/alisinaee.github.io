@@ -2,6 +2,16 @@ import { h } from '../shared/dom';
 import { glyph } from '../shared/icons';
 import { blank, type Field } from './types';
 
+/**
+ * A field for a key of another service. It is no password field: a browser that keeps passwords
+ * would save the key as the password of this panel, and then fill it in where it does not belong.
+ */
+export const keyField = (id: string) =>
+  h('input', { type: 'text', id, className: 'is-key', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, required: true, 'data-1p-ignore': true, 'data-lpignore': 'true', 'data-bwignore': true, 'data-form-type': 'other' });
+
+/** Keys of GitHub start like this. */
+export const isGithubKey = (text: string) => /^\s*(github_pat_|gh[a-z]_)/.test(text);
+
 export interface FormContext {
   /** called after every edit, with the place on the site that shows it */
   changed: (open?: string) => void;

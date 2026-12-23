@@ -6,7 +6,7 @@ import { logo, logoOf, logoSheet } from '../shared/logos.js';
 import { cleanField } from '../shared/schema.js';
 import type { ApiError } from './api';
 import { bars, dayChart, number, type Bar } from './chart';
-import { control, type FormContext } from './form';
+import { control, isGithubKey, keyField, type FormContext } from './form';
 import { readReport, type Line, type Report, type Sum } from './stats.ts';
 import type { Field } from './types';
 
@@ -52,7 +52,7 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
 
   function guide(): Node[] {
     const name = h('input', { type: 'text', id: 'gc-name', autocomplete: 'off', spellcheck: false, required: true, value: site().counter ?? '', placeholder: 'my-name' });
-    const token = h('input', { type: 'password', id: 'gc-token', autocomplete: 'off', required: true });
+    const token = keyField('gc-token');
     const error = h('p', { className: 'error', role: 'alert' });
     const button = h('button', { type: 'submit', className: 'button is-main' }, 'Show my visitors');
     const tokenPage = h('a', { target: '_blank', rel: 'noopener' }, 'the page for tokens');
@@ -68,6 +68,8 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
         const counter = cleanField(ctx.field as any, name.value, 'site.counter');
         if (!counter) throw new Error('Write the name of your counter first.');
         const key = token.value.trim();
+        // A key never goes to somebody else than who made it.
+        if (isGithubKey(key)) throw new Error('This is your GitHub token. GoatCounter needs its own one, from step 3.');
         known = { key: `${counter} ${days}`, report: await readReport(counter, key, days) };
         localStorage.setItem(TOKEN, key);
         const fresh = site().counter !== counter;

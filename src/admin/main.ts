@@ -9,7 +9,7 @@ import type { Look } from '../shared/look.js';
 import { slugs, workItems } from '../shared/render.js';
 import { cleanLook } from '../shared/schema.js';
 import { ApiError, server } from './api';
-import { cards, control, list, type FormContext } from './form';
+import { cards, control, isGithubKey, keyField, list, type FormContext } from './form';
 import { repository } from './github';
 import { GROUPS, type Field } from './types';
 import { visitors } from './visitors';
@@ -142,6 +142,7 @@ const signIn = () =>
           stay: true,
           action: 'Sign in',
           run: async ({ username, password, stay }) => {
+            if (isGithubKey(password)) throw new Error('Your browser filled in your GitHub token here. Type the password of this panel.');
             const out = await api('POST', '/api/login', { username, password, stay: stay !== '' });
             githubConnected = Boolean(out.github);
             await open();
@@ -451,7 +452,7 @@ function connect() {
   const edited = hasLocalChanges || dirty();
   const action = connectLabel();
   const dialog = h('dialog', { className: 'dialog is-wide', 'aria-labelledby': 'connect-title' });
-  const key = h('input', { type: 'password', id: 'gh-token', autocomplete: 'off', required: true });
+  const key = keyField('gh-token');
   const stay = h('input', { type: 'checkbox', checked: true });
   const error = h('p', { className: 'error', role: 'alert' });
   const button = h('button', { type: 'submit', className: 'button is-main' }, action);

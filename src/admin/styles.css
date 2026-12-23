@@ -153,6 +153,10 @@ textarea {
   color: inherit;
   font: inherit;
 }
+/* A key looks like a password, but no browser may take it for one, see keyField. */
+input.is-key {
+  -webkit-text-security: disc;
+}
 :is(input:not([type='range'], [type='radio'], [type='checkbox'], [type='file']), textarea):focus-visible {
   outline-width: 2px;
   outline-offset: -2px;
