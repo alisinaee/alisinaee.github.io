@@ -56,6 +56,8 @@ try {
   field = null;
 }
 root.classList.add('js', stage ? 'gl' : 'no-gl');
+/** The rows, as long as the browser lets them draw. */
+const rows = () => (stage?.lost ? null : field);
 
 let scenes: Scenes = buildScenes(content);
 let scene: SceneId = 'home';
@@ -621,7 +623,7 @@ function bindMenu() {
   let skipClick = 0;
 
   const open = (lane: number, focus: boolean) => goto({ scene: SECTIONS[MENU_LANES.indexOf(lane as (typeof MENU_LANES)[number])], item: null }, { from: lane, focus });
-  const at = (e: PointerEvent) => field?.laneAt(e.clientX, e.clientY) ?? null;
+  const at = (e: PointerEvent) => rows()?.laneAt(e.clientX, e.clientY) ?? null;
 
   nav.addEventListener('pointerdown', (e) => {
     touch = e.pointerType !== 'mouse';
@@ -636,12 +638,12 @@ function bindMenu() {
   nav.addEventListener('pointercancel', () => field?.point(null));
   nav.addEventListener('pointerup', (e) => {
     // On touch a finger may slide over the lanes; the one it leaves from opens.
-    if (!touch || !field) return;
+    if (!touch || !rows()) return;
     const lane = at(e);
     if (lane !== null) {
       skipClick = performance.now();
       open(lane, false);
-    } else field.point(null);
+    } else field!.point(null);
   });
   nav.addEventListener('click', (e) => {
     if (e.target !== nav) return;
@@ -672,8 +674,8 @@ let guide = 0;
 /** For the settings in the panel: the rows of the menu get big one after the other, as if a pointer went over them. */
 function showHover(left: number = MENU_LANES.length) {
   clearTimeout(guide);
-  if (scene !== 'menu' || !field) return;
-  const f = field;
+  const f = rows();
+  if (scene !== 'menu' || !f) return;
   if (f.active === null) f.point(MENU_LANES[1]);
   guide = window.setTimeout(() => {
     if (left === 1) return f.point(null);
@@ -684,10 +686,11 @@ function showHover(left: number = MENU_LANES.length) {
 
 /** Keeps the real links exactly on top of the drawn lanes. */
 function trackLinks() {
-  if (!field || scene !== 'menu') return;
-  const deg = (field.angle * 180) / Math.PI;
+  const f = rows();
+  if (!f || scene !== 'menu') return;
+  const deg = (f.angle * 180) / Math.PI;
   MENU_LANES.forEach((lane, i) => {
-    const l = field!.lane(lane);
+    const l = f.lane(lane);
     const a = links[i];
     a.style.height = `${l.h.toFixed(1)}px`;
     a.style.transform = `translate(-50%,-50%) rotate(${deg.toFixed(2)}deg) translateY(${l.v.toFixed(1)}px)`;
@@ -758,9 +761,10 @@ const track = (e: PointerEvent) => {
   pointer.k.target = calm.matches ? 0 : 1;
   if (e.pointerType === 'mouse') {
     turned = e.clientX / innerWidth - 0.5;
-    if (scene === 'menu' && field) {
-      const lane = field.laneAt(e.clientX, e.clientY);
-      field.point(lane);
+    const f = rows();
+    if (scene === 'menu' && f) {
+      const lane = f.laneAt(e.clientX, e.clientY);
+      f.point(lane);
       $('#menu').style.cursor = lane === null ? '' : 'pointer';
     }
     if (!calm.matches) {
@@ -795,19 +799,23 @@ if (!('requestPermission' in (window.DeviceOrientationEvent ?? {}))) {
 
 /** Where the mouse is on the rows, when it is not on a box. */
 let onRows: { x: number; y: number } | null = null;
-const canvas = $<HTMLCanvasElement>('#stage');
-canvas.addEventListener('pointermove', (e) => (onRows = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null), { passive: true });
-canvas.addEventListener('pointerleave', () => (onRows = null));
-canvas.addEventListener('click', (e) => {
-  const url = scene !== 'simple' && scenes.links.get(field?.textAt(e.clientX, e.clientY)?.text ?? '');
-  if (url) follow(url);
-});
+function bindRows(canvas: HTMLCanvasElement) {
+  canvas.addEventListener('pointermove', (e) => (onRows = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null), { passive: true });
+  canvas.addEventListener('pointerleave', () => (onRows = null));
+  canvas.addEventListener('click', (e) => {
+    const url = scene !== 'simple' && scenes.links.get(rows()?.textAt(e.clientX, e.clientY)?.text ?? '');
+    if (url) follow(url);
+  });
+}
+if (stage) bindRows(stage.canvas);
 /** A row waits while the mouse is on a text that leads somewhere, also when the text comes to the mouse. */
 function holdRow() {
-  const hit = onRows && field && scene !== 'simple' ? field.textAt(onRows.x, onRows.y) : null;
+  const f = rows();
+  if (!f) return;
+  const hit = onRows && scene !== 'simple' ? f.textAt(onRows.x, onRows.y) : null;
   const leads = hit !== null && scenes.links.has(hit.text);
-  if (field) field.held = leads ? hit.lane : null;
-  canvas.classList.toggle('is-link', leads);
+  f.held = leads ? hit.lane : null;
+  stage!.canvas.classList.toggle('is-link', leads);
 }
 
 window.addEventListener(
@@ -965,7 +973,9 @@ function frame(now: number) {
     field.near = { x: pointer.x.value, y: pointer.y.value, k: pointer.k.value };
   }
   holdRow();
-  const lanes = field?.update(dt) ?? [];
+  // Without graphics the rows stand still, and go on when they are back.
+  const live = rows();
+  const lanes = live?.update(dt) ?? [];
   if (!calm.matches) orbit = (orbit + o.lightSpin * dt) % 360;
   numbers.step(now);
   aimLight();
@@ -976,11 +986,12 @@ function frame(now: number) {
   const shown = boxes(scene);
   if (puller && shown.includes(puller)) for (const b of shown) if (b !== puller) puller.pushAside(b);
   for (const b of bodies.values()) b.paint();
-  bar.update(dt, calm.matches, o.flex / 100, Math.max(0, ...shown.map((b) => b.into(bar.bottom))), (x, y, reach) => (field ? through(o, field.brightness(x, y, reach)) : 0));
+  bar.update(dt, calm.matches, o.flex / 100, Math.max(0, ...shown.map((b) => b.into(bar.bottom))), (x, y, reach) => (live ? through(o, live.brightness(x, y, reach)) : 0));
   trackLinks();
   if (waiting) focusOn(waiting);
 
-  if (stage && field) {
+  if (stage?.lost) rescue(now);
+  else if (stage && field) {
     const view: View = { look: o, box: hero.size, lane: field.big, time: calm.matches ? 0 : now / 1000, pointer: { x: pointer.x.value, y: pointer.y.value, k: pointer.k.value } };
     const glass: GlassDraw[] = [];
     for (const b of bodies.values()) if (b.visible) glass.push(b.shape(view));
@@ -990,7 +1001,43 @@ function frame(now: number) {
   }
 
   // Texts of the next scenes are drawn ahead, one per quiet frame.
-  if (warm.length && !field?.busy && warm[0]()) warm.shift();
+  if (warm.length && live && !live.busy && warm[0]()) warm.shift();
+}
+
+/** When to ask for new graphics (0 while they are there), how long to wait for that, and when they came back the last time. */
+const wait = { until: 0, time: 0, back: -Infinity };
+/**
+ * A browser can take the graphics away at any time. Most of the time it gives them back after a
+ * second. If not, the rows ask for new ones, and wait longer after each try. Until they are there
+ * the site has its plain look, because empty rows without a box are hard to read.
+ */
+function rescue(now: number) {
+  const longer = () => Math.min(wait.time * 2, 60_000);
+  if (!wait.until) {
+    wait.time = now - wait.back > 60_000 ? 1200 : longer();
+    wait.until = stage!.lostAt + wait.time;
+  }
+  if (now >= wait.until) {
+    try {
+      stage!.renew();
+      return bindRows(stage!.canvas);
+    } catch {
+      // The browser has none to give now.
+      wait.until = now + wait.time;
+      wait.time = longer();
+    }
+  }
+  if (root.classList.replace('gl', 'no-gl')) for (const a of links) a.removeAttribute('style');
+}
+/** The graphics are there again, and everything has to be drawn anew. */
+function revived() {
+  wait.until = 0;
+  wait.back = performance.now();
+  field!.strips.reset();
+  root.classList.replace('no-gl', 'gl');
+  layout();
+  if (!calm.matches) stage!.canvas.animate([{ opacity: 0 }, { opacity: 1 }], 450);
+  preheat();
 }
 
 function preheat() {
@@ -1065,10 +1112,7 @@ async function start() {
   bind();
   if (stage) {
     await loadFonts();
-    stage.onRestore = () => {
-      field!.strips.reset();
-      layout();
-    };
+    stage.onRestore = revived;
   }
   const route = here();
   if (past().menu) history.replaceState({}, '', location.href);

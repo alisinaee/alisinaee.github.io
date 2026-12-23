@@ -118,13 +118,19 @@ type Program = { id: WebGLProgram; u: Record<string, WebGLUniformLocation | null
  * texture (only as soft as it is needed, only around the glass), then lanes plus glass on screen.
  */
 export class Stage {
-  readonly gl: WebGL2RenderingContext;
+  canvas!: HTMLCanvasElement;
+  gl!: WebGL2RenderingContext;
   width = 1;
   height = 1;
   scale = 1;
+  /** The browser took the graphics away. It does that when the computer sleeps, when the memory gets short, or when too many pages want them. */
   lost = false;
+  /** when that was, by performance.now() */
+  lostAt = 0;
   onRestore: (() => void) | null = null;
 
+  /** The texts that the present graphics hold. After a loss there are none. */
+  private held = new WeakSet<WebGLTexture>();
   private lane!: Program;
   private copy!: Program;
   private down!: Program;
@@ -143,7 +149,19 @@ export class Stage {
   private aniso = 0;
   maxTexture = 4096;
 
-  constructor(readonly canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement) {
+    this.take(canvas);
+  }
+
+  /** Not every browser gives the graphics back. A new canvas gets new ones, and takes the place of the old one. */
+  renew() {
+    const old = this.canvas;
+    this.take(old.cloneNode() as HTMLCanvasElement);
+    old.replaceWith(this.canvas);
+    this.revive();
+  }
+
+  private take(canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl2', {
       alpha: false,
       antialias: false,
@@ -152,22 +170,35 @@ export class Stage {
       powerPreference: 'default',
       preserveDrawingBuffer: false,
     });
-    if (!gl) throw new Error('WebGL2 is not available');
+    if (!gl || gl.isContextLost()) throw new Error('WebGL2 is not available');
     this.gl = gl;
     this.setup();
+    this.canvas = canvas;
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
-      this.lost = true;
+      if (canvas === this.canvas) this.lose();
     });
     canvas.addEventListener('webglcontextrestored', () => {
-      this.scene = null;
-      this.chain = [];
-      this.soft = [];
+      if (canvas !== this.canvas) return;
+      this.gl = gl;
       this.setup();
-      this.resize(this.width, this.height, this.scale);
-      this.lost = false;
-      this.onRestore?.();
+      this.revive();
     });
+  }
+
+  private lose() {
+    if (!this.lost) this.lostAt = performance.now();
+    this.lost = true;
+  }
+
+  /** Nothing that was drawn before is there any more. */
+  private revive() {
+    this.scene = null;
+    this.chain = [];
+    this.soft = [];
+    this.lost = false;
+    this.resize(this.width, this.height, this.scale);
+    this.onRestore?.();
   }
 
   private setup() {
@@ -190,6 +221,7 @@ export class Stage {
     const ext = gl.getExtension('EXT_texture_filter_anisotropic');
     this.aniso = ext ? Math.min(4, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number) : 0;
     this.maxTexture = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE) as number, 8192);
+    this.held = new WeakSet();
     this.icons = null;
     this.room = 0;
     this.makeRoom(16);
@@ -306,16 +338,19 @@ export class Stage {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     if (this.aniso > 1) gl.texParameterf(gl.TEXTURE_2D, 0x84fe, this.aniso);
+    if (tex) this.held.add(tex);
     return { tex, icons, mid, spans, key, aspect: source.width / source.height, bytes: source.width * source.height * 1.33, used: 0 };
   }
 
   free(strip: Strip) {
-    if (!this.lost) this.gl.deleteTexture(strip.tex);
+    if (strip.tex && this.held.has(strip.tex)) this.gl.deleteTexture(strip.tex);
     strip.tex = null;
   }
 
   render(lanes: LaneDraw[], angle: number, clear: RGB, glasses: GlassDraw[], light: [number, number]) {
     const gl = this.gl;
+    // Some phones take the graphics away without a word.
+    if (gl.isContextLost()) this.lose();
     if (this.lost || !this.scene) return;
     gl.bindVertexArray(this.vao);
 

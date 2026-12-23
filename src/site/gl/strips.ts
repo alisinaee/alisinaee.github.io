@@ -62,8 +62,8 @@ const fontOf = (t: Type, em: number) => `${t.weight} ${em}px "${t.family}", "Lan
  */
 export class StripCache {
   private map = new Map<string, Strip>();
-  private canvas = document.createElement('canvas');
-  private ctx = this.canvas.getContext('2d', { alpha: false })!;
+  private canvas!: HTMLCanvasElement;
+  private ctx!: CanvasRenderingContext2D;
   /** the app icons by address; their place in the list is their layer on the GPU */
   private icons = new Map<string, { layer: number; img: HTMLImageElement; ready: boolean; broken: boolean }>();
   private caps = new Map<string, number>();
@@ -72,7 +72,15 @@ export class StripCache {
   /** called when rows have to be drawn again */
   onchange: (() => void) | null = null;
 
-  constructor(private stage: Stage, private budget: number) {}
+  constructor(private stage: Stage, private budget: number) {
+    this.paper();
+  }
+
+  /** The canvas that texts are drawn on, before the GPU gets them. */
+  private paper() {
+    this.canvas = document.createElement('canvas');
+    this.ctx = this.canvas.getContext('2d', { alpha: false })!;
+  }
 
   /**
    * The layer an app icon has, or -1 without one. A row keeps the place for an icon that is
@@ -180,10 +188,13 @@ export class StripCache {
     this.map.clear();
     this.caps.clear();
     this.bytes = 0;
+    // What takes the graphics away takes this canvas too, and then every new text would be blank.
+    this.paper();
     this.place(true);
   }
 
   private draw({ items, px, angle, once, type }: StripWish) {
+    if (this.ctx.isContextLost?.()) this.paper();
     const { ctx, canvas } = this;
     let em = px * this.em(type);
     let cap = px * CAPS * type.size;
