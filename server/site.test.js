@@ -329,6 +329,27 @@ describe('templates', () => {
     assert.doesNotMatch(renderApp(sample), /class="(installs|stores)"/, 'nothing is shown without stores');
   });
 
+  test('stores without a number and without a mark are only named, below the others', () => {
+    const markets = [{ store: 'Myket', downloads: '', url: '' }, { store: 'Somewhere', downloads: '5K+', url: '' }, { store: 'One <b>', downloads: '', url: 'https://one.example/a' }, { store: 'Two', downloads: '', url: '' }];
+    const html = renderApp({ ...sample, experience: [{ ...sample.experience[0], markets }] });
+    const box = /<article class="detail[\s\S]*?<\/article>/.exec(html.slice(html.indexOf('id="experience"')))[0];
+    assert.equal(box.match(/<li><(?:a|div)[^>]*><svg class="logo"/g).length, 2);
+    assert.match(box, /<p class="also">Also on <a href="https:\/\/one\.example\/a"[^>]*>One &lt;b&gt;<\/a> and Two<\/p>/);
+    const about = html.slice(html.indexOf('id="about"'), html.indexOf('id="skills"'));
+    assert.match(about, /Somewhere/);
+    assert.doesNotMatch(about, /class="also"/);
+  });
+
+  test('the parts of the second box of About take turns, and services alone have no buttons', () => {
+    const about = (a) => ((html) => html.slice(html.indexOf('id="about"'), html.indexOf('id="skills"')))(renderApp({ ...sample, about: { ...sample.about, ...a } }));
+    assert.match(about({}), /<h3 class="lead">How I can help<\/h3><ul class="services" data-part="0"/);
+    assert.doesNotMatch(about({}), /class="filter"/);
+    const more = about({ more: [{ title: 'Right now', items: [{ title: 'First Job', text: 'Goes on.' }] }, { title: 'Empty', items: [] }] });
+    assert.deepEqual([...more.matchAll(/class="filter" data-part="(\d)" aria-pressed="(\w+)"/g)].map((m) => m.slice(1)), [['0', 'true'], ['1', 'false']]);
+    assert.match(more, /data-part="1" aria-label="Right now" hidden><li><a [^>]*href="\/experience\/first-job"/);
+    assert.doesNotMatch(more, /Empty/);
+  });
+
   test('only a number of installs is counted', () => {
     for (const [text, number] of [['1.1M+', 1_100_000], ['500K', 500_000], ['5,000+', 5000], ['12,500 installs', 12_500], ['iOS', 0], ['5.0★ · Live', 0], ['', 0], [undefined, 0]]) assert.equal(parseDownloads(text), number, String(text));
     assert.deepEqual([0, 950, 5000, 959_999, 1_000_000, 2_310_000].map(formatDownloads), ['', '950+', '5K+', '959K+', '1M+', '2.3M+']);
@@ -379,10 +400,43 @@ describe('the simple page and the paper', () => {
   });
 
   test('only the first project is told in full on paper', () => {
-    const [first, second] = at('projects', renderPaper(sample, { paper: true })).split('id="two"');
+    const c = { ...sample, projects: sample.projects.map((x) => ({ ...x, points: ['One', 'Two'] })) };
+    const [first, second] = at('projects', renderPaper(c, { paper: true })).split('id="two"');
     assert.match(first, /<ul class="points">/);
     assert.doesNotMatch(second, /<ul class="points">/);
-    assert.match(at('projects', renderPaper(sample)).split('id="two"')[1], /<ul class="points">/);
+    assert.match(at('projects', renderPaper(c)).split('id="two"')[1], /<ul class="points">/);
+  });
+
+  test('details open on the simple page, and are not on paper', () => {
+    const c = { ...sample, experience: [{ ...sample.experience[0], platforms: ['iOS', 'Android'], details: [{ title: 'Security', text: 'Encrypted <b>.' }] }], about: { ...sample.about, more: [{ title: 'Right now', items: [{ title: 'This', text: 'And that.' }] }] } };
+    const page = renderPaper(c);
+    assert.match(at('experience', page), /<details class="more"><summary>More about First Job<\/summary><ul class="notes"><li><h4>Security<\/h4><p>Encrypted &lt;b&gt;\.<\/p>/);
+    assert.match(at('experience', page), /iOS, Android/);
+    assert.match(at('right-now', page), /And that\./);
+    const paper = renderPaper(c, { paper: true });
+    assert.doesNotMatch(paper, /Security|And that|<details/);
+    assert.match(at('help', paper), /From start to end\./);
+  });
+
+  test('a long list of skills opens on the simple page, and on paper it is counted, with all packages in one row', () => {
+    const many = (word, n) => Array.from({ length: n }, (_, i) => `${word}_${i}`);
+    const c = { ...sample, skills: [{ name: 'Mobile', note: '', items: many('skill', 20) }, { name: 'Flutter packages', note: '', items: many('first', 40) }, { name: 'UI packages', note: '', items: many('other', 40) }] };
+    const page = at('skills', renderPaper(c));
+    assert.equal(page.match(/<details class="more"><summary>22 more<\/summary>/g).length, 2);
+    for (const word of ['skill_19', 'first_39', 'other_39']) assert.ok(page.includes(word), word);
+    const paper = at('skills', renderPaper(c, { paper: true }));
+    assert.equal(paper.match(/<dt>/g).length, 2);
+    const [, shown, left] = /<dt>Flutter packages<\/dt><dd>(.*?) and (\d+) more<\/dd>/.exec(paper);
+    assert.equal(shown.split(', ').length + Number(left), 80);
+  });
+
+  test('on paper a single highlight ends the text, and a small job needs one line for its head', () => {
+    const c = { ...sample, experience: [{ ...sample.experience[0], points: ['One prize'] }, { ...sample.experience[1], icon: '', points: [], links: [], summary: '', stack: [] }] };
+    const paper = at('experience', renderPaper(c, { paper: true }));
+    assert.match(paper, /What First Job is\. One prize\.<\/p>/);
+    assert.doesNotMatch(paper, /class="points"/);
+    assert.match(paper, /<article class="entry is-short" id="second-job">\s*<header class="is-line"><h3>Second Job<\/h3><p class="entry-job">/);
+    assert.match(at('experience', renderPaper(c)), /<ul class="points"><li>One prize<\/li>/);
   });
 
   test('parts without content are left out', () => {

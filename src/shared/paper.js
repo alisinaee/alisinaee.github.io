@@ -1,9 +1,9 @@
 // The résumé as one plain page that is read from top to bottom. The simple mode shows it on
 // the screen, and the PDF puts the same text on paper.
-import { factLink, linksOf, mapLink } from './links.js';
+import { factLink, isPackages, linksOf, mapLink } from './links.js';
 import { logo, logoOf, logoSheet } from './logos.js';
 import { familyOf, headVars, rootCss, weightOf } from './look.js';
-import { bar, esc, factIcon, formatDownloads, icon, inlineIcon, itemDownloads, link, linker, mark, marketTotals, moreLinks, paragraphs, picture, points, projectLink, renderHead, safeUrl, slugs, span, to, ways, whole, workItems } from './render.js';
+import { aboutParts, alsoOn, bar, esc, factIcon, formatDownloads, icon, inlineIcon, itemDownloads, link, linker, mark, marketTotals, month, moreLinks, notes, paragraphs, picture, points, products, projectLink, renderHead, safeUrl, slug, slugs, span, storesOf, to, ways, whole, workItems } from './render.js';
 
 /** "https://www.linkedin.com/in/alisinaee/" is "linkedin.com/in/alisinaee" on paper. @param {string} url */
 const plain = (url) => String(url).replace(/^(https?:\/\/(www\.)?|mailto:|tel:)/i, '').replace(/\/$/, '');
@@ -31,14 +31,26 @@ const installs = (c, paper) => {
   return `<ul class="installs" aria-label="Installs by app store">${all.map((n) => `<li>${to(paper ? '' : '#experience', `<strong>${esc(formatDownloads(n.value))}</strong> <span>${n.pic}${esc(n.name)}</span>`)}</li>`).join('')}</ul>`;
 };
 
+/** How many of these texts fit into a line of so many letters. @param {string[]} texts @param {number} letters */
+const fitting = (texts, letters) => {
+  let n = 0;
+  for (let used = 0; n < texts.length && (used += texts[n].length + 2) <= letters; ) n++;
+  return n;
+};
+
 /** One job or project. @param {any} c @param {any} x @param {string} key @param {boolean} paper @param {boolean} [short] without its highlights */
 const entry = (c, x, key, paper, short = false) => {
   const own = x.kind === 'project';
   const write = writer(c, paper, key);
   const code = /^[\w.-]+\/[\w.-]+$/.test(x.repo ?? '') && !paper ? `https://github.com/${x.repo}/stargazers` : '';
-  const when = own ? (Number(x.stars) > 0 ? to(code, `${icon.star}${esc(x.stars)} ${Number(x.stars) === 1 ? 'star' : 'stars'} on GitHub`) : '') : esc(paper ? span(x, ' – ', 'Present') : span(x));
-  const by = [...[x.company, x.type].filter(Boolean).map(whole), ...(x.place ? [to(paper ? '' : mapLink('Location', x.place), whole(x.place))] : [])].join(' · ');
-  const stores = (x.markets ?? []).map((/** @type {any} */ m) => {
+  const stars = Number(x.stars) > 0 ? to(code, `${icon.star}${esc(x.stars)} ${Number(x.stars) === 1 ? 'star' : 'stars'} on GitHub`) : '';
+  const when = own ? stars || (x.start && !paper ? `Since ${esc(month(x.start))}` : '') : esc(paper ? span(x, ' – ', 'Present') : span(x));
+  const all = (x.platforms ?? []).join(', ');
+  const long = [x.role, x.company, x.type, x.place, all, ...moreLinks(x).map((l) => plain(l.url))].join(' · ').length > 116;
+  const where = paper && long ? '' : all;
+  const by = [...[x.company, x.type].filter(Boolean).map(whole), ...(x.place ? [to(paper ? '' : mapLink('Location', x.place), whole(x.place))] : []), ...(where ? [esc(where)] : [])].join(' · ');
+  const [main, also] = storesOf(x.markets);
+  const stores = main.map((/** @type {any} */ m) => {
     const body = `${logo(logoOf(m.store, m.url) || 'store')}<strong>${esc(m.downloads || 'Live')}</strong> ${esc(m.store)}`;
     const href = safeUrl(m.url);
     return href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${body}</a>` : `<span>${body}</span>`;
@@ -47,16 +59,36 @@ const entry = (c, x, key, paper, short = false) => {
   const links = [...(own && safeUrl(x.url) ? [{ label: projectLink(x.url), url: x.url }] : []), ...moreLinks(x)].map((l) => link(l.url, paper ? plain(l.url) : l.label, 'link', paper ? '' : mark(l.label, l.url)));
   // Paper is short: a single address stands behind the company, and those of a project behind its name.
   const job = [x.role && `<strong>${esc(x.role)}</strong>`, by && `<span>${by}</span>`, ...(paper && !own && !stores.length && links.length === 1 ? links.splice(0) : [])].filter(Boolean).join(' ');
-  const finds = stores.length || links.length ? `<ul class="entry-finds">${[...stores, ...links].map((f) => `<li>${f}</li>`).join('')}</ul>` : '';
-  const line = paper && own;
-  return `<article class="entry${short ? ' is-short' : ''}" id="${esc(key)}">
-      ${picture(x.icon, x.name, 'entry-icon', 48).replace(' loading="lazy"', paper ? '' : ' loading="lazy"')}
-      <header${line ? ' class="is-line"' : ''}><h3>${esc(x.name)}</h3>${line ? finds : ''}${when ? `<p class="entry-when">${when}</p>` : ''}${job ? `<p class="entry-job">${job}</p>` : ''}</header>
+  const finds = stores.length || links.length ? `<ul class="entry-finds">${[...stores, ...links].map((f) => `<li>${f}</li>`).join('')}</ul>${paper ? '' : alsoOn(also, stores.length > 0)}` : '';
+  // On paper a project, and a job with little to say, need one line for their head.
+  const little = paper && !own && !finds && !x.points?.length;
+  const line = (paper && own) || little;
+  const about = job ? `<p class="entry-job">${job}</p>` : '';
+  // A single highlight is no list, so on paper it ends the text.
+  const alone = paper && !short && x.summary && x.points?.length === 1;
+  const text = alone ? `${x.summary} ${x.points[0].replace(/[.!?]?$/, '.')}` : x.summary;
+  // What a small entry is made with stands in the last line of its text, as far as there is room.
+  const room = short || little ? 110 - (String(x.summary).length % 120) : 104;
+  const stack = (x.stack ?? []).slice(0, (paper && fitting(x.stack ?? [], room)) || undefined);
+  return `<article class="entry${short || little ? ' is-short' : ''}" id="${esc(key)}">
+      ${little && !x.icon ? '' : picture(x.icon, x.name, 'entry-icon', 48).replace(' loading="lazy"', paper ? '' : ' loading="lazy"')}
+      <header${line ? ' class="is-line"' : ''}><h3>${esc(x.name)}</h3>${line ? finds : ''}${little ? about : ''}${when ? `<p class="entry-when">${when}</p>` : ''}${little ? '' : about}</header>
       ${line ? '' : finds}
-      <div class="prose">${paragraphs(x.summary, write)}</div>
-      ${short ? '' : points(x.points, write)}
-      ${x.stack?.length ? `<p class="entry-stack"><strong>Made with</strong> ${x.stack.map(esc).join(', ')}</p>` : ''}
+      ${text ? `<div class="prose">${paragraphs(text, write)}</div>` : ''}
+      ${short || alone ? '' : points(x.points, write)}
+      ${paper || !x.details?.length ? '' : `<details class="more"><summary>More about ${esc(x.name)}</summary>${notes(x.details, write)}</details>`}
+      ${stack.length ? `<p class="entry-stack"><strong>Made with</strong> ${stack.map(esc).join(', ')}</p>` : ''}
     </article>`;
+};
+
+/** A long list only shows its beginning. The rest opens on the simple page, and on paper it is counted: two lines are enough there.
+ * @param {string[]} words @param {boolean} paper @param {(word: string) => string} write */
+const brief = (words, paper, write) => {
+  const first = paper ? fitting(words, 176) : words.length > 30 ? 18 : words.length;
+  const items = words.map(write);
+  const rest = items.slice(first);
+  if (rest.length < 2) return items.join(', ');
+  return `${items.slice(0, first).join(', ')}${paper ? ` and ${rest.length} more` : `<details class="more"><summary>${rest.length} more</summary><p>${rest.join(', ')}</p></details>`}`;
 };
 
 /** Everything inside #app. @param {any} c @param {{ paper?: boolean, home?: string }} [o] on paper, and the address of the site */
@@ -74,7 +106,12 @@ export const renderPaper = (c, { paper = false, home = '' } = {}) => {
   /** A package leads to its page, and a skill with its own entry to that. @param {any} g @param {string} text */
   const skill = (g, text) => to(paper || linksOf(c).skill(g, text).count ? '' : here(linksOf(c).skill(g, text).url), esc(text));
   const total = work.reduce((sum, x) => sum + itemDownloads(x), 0);
-  const jobs = c.experience?.length ?? 0;
+  const jobs = products(c);
+  // On paper all packages share one row.
+  const [pack, ...packs] = (c.skills ?? []).filter(isPackages);
+  const skills = paper && packs.length ? c.skills.filter((/** @type {any} */ g) => !packs.includes(g)).map((/** @type {any} */ g) => (g === pack ? { ...g, items: [g, ...packs].flatMap((x) => x.items) } : g)) : (c.skills ?? []);
+  // Paper only has room for what is offered.
+  const parts = aboutParts(a).slice(0, paper ? 1 : undefined);
   const [mail, phone, ...rest] = ways(c);
   const reach = paper && /^https:/.test(home) ? [mail, phone, { label: 'Website', url: home }, ...rest].filter(Boolean) : ways(c);
   return `${logoSheet()}${paper ? '' : bar(c, true)}<main class="paper" id="top" tabindex="-1">
@@ -90,8 +127,8 @@ export const renderPaper = (c, { paper = false, home = '' } = {}) => {
       .join('')}${paper ? only(a.facts, LEARNED, false).map((f) => `<li><span class="reach-label">${esc(f.label)}</span> <span>${esc(f.value)}</span></li>`).join('') : ''}</ul>
   </header>
   ${part('about', paper ? 'Summary' : c.menu.about, `${p.intro ? `<p class="lead">${whole(p.intro)}</p>` : ''}<div class="prose">${paragraphs(text, writer(c, paper))}</div>${installs(c, paper)}${paper ? '' : factList(a.facts ?? [])}`)}
-  ${part('help', a.servicesTitle || 'Services', a.services?.length ? `<ul class="services">${a.services.map((/** @type {any} */ s) => `<li><h3>${esc(s.title)}</h3><p>${esc(s.text)}</p></li>`).join('')}</ul>` : '')}
-  ${part('skills', c.menu.skills, c.skills?.length ? `<dl class="skills">${c.skills.map((/** @type {any} */ s) => `<div><dt>${esc(s.name)}${s.note && !paper ? ` <span>${esc(s.note)}</span>` : ''}</dt><dd>${s.items.map((/** @type {string} */ t) => skill(s, t)).join(', ')}</dd></div>`).join('')}</dl>` : '')}
+  ${parts.map((x, i) => part(i || !a.services?.length ? slug(x.title) : 'help', x.title, `<ul class="services">${x.items.map((s) => `<li><h3>${esc(s.title)}</h3><p>${writer(c, paper)(s.text)}</p></li>`).join('')}</ul>`)).join('')}
+  ${part('skills', c.menu.skills, skills.length ? `<dl class="skills">${skills.map((/** @type {any} */ s) => `<div><dt>${esc(s.name)}${s.note && !paper ? ` <span>${esc(s.note)}</span>` : ''}</dt><dd>${brief(s.items, paper, (t) => skill(s, t))}</dd></div>`).join('')}</dl>` : '')}
   ${paper ? part('education', 'Education and languages', factList(only(a.facts, LEARNED), true)) : ''}
   ${part('experience', paper ? 'Experience' : c.menu.experience, entries('experience'), paper ? '' : [`${jobs} ${jobs === 1 ? 'product' : 'products'}`, total ? `${formatDownloads(total)} installs` : ''].filter(Boolean).map((s) => s.replaceAll(' ', '\u00a0')).join(', '))}
   ${part('projects', paper ? 'Open-source projects' : 'Open source', entries('project'))}

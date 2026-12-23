@@ -2,7 +2,7 @@
 // browser (live preview in the admin panel). Every value is escaped here.
 import { logo, logoOf, logoSheet } from './logos.js';
 import { fontFile, lookCss } from './look.js';
-import { factLink, linksOf, mapLink, SECTIONS, slug, slugs, storeLink, workItems } from './links.js';
+import { factLink, linksOf, mapLink, placeOf, SECTIONS, slug, slugs, storeLink, workItems } from './links.js';
 
 export { SECTIONS, slug, slugs, workItems };
 
@@ -47,7 +47,7 @@ export const brief = (s) =>
     .trim();
 
 /** @param {{start: string, end: string}} x @param {string} [to] @param {string} [now] */
-export const span = (x, to = ' to ', now = 'now') => (x.start ? `${month(x.start)}${to}${x.end ? month(x.end) : now}` : '');
+export const span = (x, to = ' to ', now = 'now') => (!x.start ? '' : x.start === x.end ? month(x.start) : `${month(x.start)}${to}${x.end ? month(x.end) : now}`);
 /** @param {{start: string, end: string}} x */
 const years = (x) => {
   const a = year(x.start);
@@ -74,7 +74,7 @@ export const linker = (names, here = '') => {
   const run = (text) => {
     for (const { name, url } of names) {
       if (used.has(url)) continue;
-      const at = text.search(new RegExp(`(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u'));
+      const at = placeOf(text, name);
       if (at < 0) continue;
       used.add(url);
       return run(text.slice(0, at)) + to(url, esc(name)) + run(text.slice(at + name.length));
@@ -117,12 +117,17 @@ export const icon = {
   spark: svg('<path d="m12 3.5 1.9 5.6L19.5 11l-5.6 1.9L12 18.5l-1.9-5.6L4.5 11l5.6-1.9Z"/>', 'i-inline ic-amber'),
   phone: svg('<rect x="6.5" y="3.2" width="11" height="17.6" rx="2.4"/><path d="M10.8 17.4h2.4"/>', 'ic-sky'),
   cpu: svg('<rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M10 10h4v4h-4ZM9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/>', 'ic-violet'),
+  apple: svg('<path d="M12 8c1.300-.8 2.600-1.200 3.900-1.100 2.300.2 3.700 2 3.700 4.600 0 3.900-2.500 8.700-4.900 8.700-1 0-1.700-.6-2.700-.6s-1.700.6-2.700.6c-2.400 0-4.900-4.800-4.900-8.700 0-2.600 1.400-4.400 3.700-4.600C9.400 6.800 10.700 7.200 12 8Z"/><path d="M12 8c0-2.300 1-4 2.900-4.800"/>', 'ic-grey'),
+  brush: svg('<path d="M19.800 4.200c-1.500-1.200-7.700 4-9.800 7.200l2.600 2.600c3.200-2.100 8.400-8.300 7.200-9.800Z"/><path d="M9 13c-2.300 0-3.300 1.500-3.500 3.300-.1 1.300-.8 2.200-1.700 2.700 3 1.300 7.200.7 7.200-3"/>', 'ic-teal'),
   layers: svg('<path d="m12 4 8.5 4.5L12 13 3.5 8.5Z"/><path d="m3.5 12.6 8.5 4.5 8.5-4.5M3.5 16.5 12 21l8.5-4.5"/>', 'ic-indigo'),
   branch: svg('<circle cx="6.8" cy="6.5" r="2.2"/><circle cx="6.8" cy="17.5" r="2.2"/><circle cx="17.2" cy="9.2" r="2.2"/><path d="M6.8 8.7v6.6M17.2 11.4c0 3.2-3.4 4-10.4 4"/>', 'ic-green'),
   wrench: svg('<path d="M14.6 6.2a4.6 4.6 0 0 0-5.4 5.4L4.2 16.6a2.1 2.1 0 0 0 3 3l5-5a4.6 4.6 0 0 0 5.4-5.4l-2.6 2.6-2.8-.6-.6-2.8Z"/>', 'ic-amber'),
   pkg: svg('<path d="m12 3.2 8 4.2v9.2l-8 4.2-8-4.2V7.4Z"/><path d="m4 7.4 8 4.2 8-4.2M12 11.6v9.2"/>', 'ic-orange'),
   bluetooth: svg('<path d="m7.2 7.5 9.6 9L12 20.8V3.2l4.8 4.3-9.6 9"/>', 'ic-sky'),
   rocket: svg('<path d="M12 3.5c3.5 2.4 5 6.4 5 10.2l-5 3.6-5-3.6c0-3.8 1.5-7.8 5-10.2Z"/><path d="M7 13.7 4.2 16.5l2.8.8M17 13.7l2.8 2.8-2.8.8M12 17.3v3.2"/><circle cx="12" cy="10" r="1.6"/>', 'ic-orange'),
+  device: svg('<rect x="3.2" y="5" width="12.6" height="9.600" rx="1.800"/><path d="M6.500 18.800h6M9.500 14.600v4.200"/><rect x="15.200" y="9" width="5.800" height="10.200" rx="1.500"/>', 'i-inline ic-violet'),
+  shield: svg('<path d="M12 3.400 18.800 6v5.300c0 4.300-2.800 7.700-6.800 9.300-4-1.600-6.800-5-6.800-9.300V6Z"/><path d="m9 11.800 2.200 2.200 4-4.200"/>', 'i-inline ic-green'),
+  chart: svg('<path d="M5.500 19v-6.500M12 19V5M18.500 19v-9.500"/>', 'i-inline ic-sky'),
   copy: svg('<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M5.5 15.5h-1a1.5 1.5 0 0 1-1.5-1.5V5.5A1.5 1.5 0 0 1 4.5 4h8.5a1.5 1.5 0 0 1 1.5 1.5v1"/>', 'i-inline'),
   grid: svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>', 'i-inline ic-sky'),
   download: svg('<path d="M12 4.2v10.2m0 0-3.8-3.8M12 14.4l3.8-3.8M5 18.8h14"/>', 'i-inline ic-green'),
@@ -139,19 +144,30 @@ export const factIcon = (/** @type {string} */ label) => {
   if (/stack|tech|tool/.test(s)) return icon.code;
   if (/star/.test(s)) return icon.star;
   if (/type|kind/.test(s)) return icon.pkg;
+  if (/platform/.test(s)) return icon.device;
   if (/now|current/.test(s)) return icon.spark;
   return '';
 };
 export const serviceIcon = (/** @type {string} */ title) => {
   const s = String(title ?? '').toLowerCase();
-  if (/mvp|scratch|launch/.test(s)) return icon.rocket;
-  if (/ai|llm|agent|model/.test(s)) return icon.cpu;
-  if (/rescue|refactor|sdui|clean/.test(s)) return icon.wrench;
-  if (/blue|ble|iot|track/.test(s)) return icon.bluetooth;
+  if (/mvp|scratch|launch|freelanc/.test(s)) return icon.rocket;
+  if (/bank|secur|verif|trust/.test(s)) return icon.shield;
+  if (/achiev|award|cultur/.test(s)) return icon.star;
+  if (/measur|cost|number/.test(s)) return icon.chart;
+  if (/school|educat|knowledge/.test(s)) return icon.edu;
+  if (/store|platform|palette/.test(s)) return icon.device;
+  if (/vpn|global/.test(s)) return icon.globe;
+  if (/\bai\b|llm|agent|model/.test(s)) return icon.cpu;
+  if (/rescue|refactor|clean/.test(s)) return icon.wrench;
+  if (/blue|\bble\b|iot|track/.test(s)) return icon.bluetooth;
+  if (/now|sdui/.test(s)) return icon.clock;
+  if (/logspy|debug|source/.test(s)) return icon.code;
   return icon.spark;
 };
 export const skillIcon = (/** @type {string} */ name) => {
   const s = String(name ?? '').toLowerCase();
+  if (/\bios\b|swift|apple/.test(s)) return icon.apple;
+  if (/design|\bux\b/.test(s)) return icon.brush;
   if (/mobile|app|flutter/.test(s) && !/package/.test(s)) return icon.phone;
   if (/ai|llm|agent/.test(s)) return icon.cpu;
   if (/arch|sdui|system/.test(s)) return icon.layers;
@@ -202,22 +218,33 @@ export const marketTotals = (c) => {
 export const normUrl = (/** @type {unknown} */ u) => String(u ?? '').trim().replace(/\/+$/, '').toLowerCase();
 /** Says where a link leads: up and away to another site, or along to another part of this one. @param {string} url */
 const arrow = (url) => (/^https?:/i.test(url) ? icon.out : icon.go);
+/** Stores with a number or a mark of their own, and the others, which are only named. @param {any[]} items @returns {[any[], any[]]} */
+export const storesOf = (items) => {
+  const main = (items ?? []).filter((m) => parseDownloads(m.downloads) || logoOf(m.store, m.url));
+  return [main, (items ?? []).filter((m) => !main.includes(m))];
+};
+/** "Also on Sibirani, iTips and App-Star". @param {any[]} items @param {boolean} [more] there are others before them */
+export const alsoOn = (items, more = true) =>
+  items.length ? `<p class="also">${more ? 'Also on' : 'On'} ${items.map((m, i) => `${!i ? '' : i === items.length - 1 ? ' and ' : ', '}${to(m.url, esc(m.store))}`).join('')}</p>` : '';
 /** Where an app can be found: the mark of each store, its number of installs and its name. @param {any[]} items @param {number} total @param {string} [tag] */
 const stores = (items, total, tag = 'h4') => {
   if (!items?.length) return '';
+  const [main, also] = storesOf(items);
   return `<div class="stores"><${tag}>${icon.download}<span>App stores</span>${total > 0 ? `<strong>${esc(formatDownloads(total))} installs</strong>` : ''}</${tag}>
-        <ul>${items
+        ${main.length ? `<ul>${main
           .map((m) => {
             const href = safeUrl(m.url);
             const body = `${logo(logoOf(m.store, m.url) || 'store')}<span><strong>${esc(m.downloads || 'Live')}</strong><span>${esc(m.store)}${href ? arrow(href) : ''}</span></span>`;
             return `<li>${href ? to(href, body, 'tap') : `<div>${body}</div>`}</li>`;
           })
-          .join('')}</ul></div>`;
+          .join('')}</ul>` : ''}${alsoOn(also, main.length > 0)}</div>`;
 };
 /** The real mark of a site, or a globe for any other address. @param {string} label @param {string} url */
 export const mark = (label, url) => logo(logoOf(label, url)) || icon.globe;
 export const skillTone = (/** @type {string} */ name) => {
   const s = String(name ?? '').toLowerCase();
+  if (/\bios\b|swift|apple/.test(s)) return 'ic-grey';
+  if (/design|\bux\b/.test(s)) return 'ic-teal';
   if (/mobile|app|flutter/.test(s) && !/package/.test(s)) return 'ic-sky';
   if (/ai|llm|agent/.test(s)) return 'ic-violet';
   if (/arch|sdui|system/.test(s)) return 'ic-indigo';
@@ -299,6 +326,12 @@ const section = (id, title, main, detail, o = {}) => `<section class="section${o
   </div>
 </section>`;
 
+/** What the second box of About shows: the services first, then everything else that has a title and points. @param {any} a @returns {{ title: string, items: any[] }[]} */
+export const aboutParts = (a) => [{ title: a.servicesTitle || 'Services', items: a.services ?? [] }, ...(a.more ?? [])].filter((part) => part.title && part.items.length);
+/** Short texts with titles, next to each other where there is room. @param {any[]} items @param {(text: string) => string} [write] */
+export const notes = (items, write = esc) =>
+  items?.length ? `<ul class="notes">${items.map((d) => `<li>${d.title ? `<h4>${esc(d.title)}</h4>` : ''}<p>${write(d.text)}</p></li>`).join('')}</ul>` : '';
+
 /** @param {any} c */
 const about = (c) => {
   const a = c.about;
@@ -307,14 +340,23 @@ const about = (c) => {
   const byStore = installs.stores.map((x) => ({ store: x.store, url: storeLink(x.store), downloads: x.total > 0 ? formatDownloads(x.total) : `${x.apps} ${x.apps === 1 ? 'app' : 'apps'}` }));
   const main = `<div class="prose">${paragraphs(a.summary, linker(links.names))}</div>
       ${facts((a.facts ?? []).map((/** @type {any} */ f) => [f.label, f.value, factLink(f.label, f.value)]))}
-      ${stores(byStore, installs.total, 'h3')}`;
-  const detail = `<h3 class="lead">${esc(a.servicesTitle)}</h3>
-      <ul class="services">${(a.services ?? [])
-        .map((/** @type {any} */ s) => {
-          const url = links.topic(`${s.title}, ${s.text}`) || '/contact';
-          return `<li>${to(url, `<h4>${inlineIcon(serviceIcon(s.title))}<span>${esc(s.title)}</span>${icon.go}</h4><p>${esc(s.text)}</p>`, 'tap')}</li>`;
-        })
-        .join('')}</ul>`;
+      ${stores(storesOf(byStore)[0], installs.total, 'h3')}`;
+  const parts = aboutParts(a);
+  /** @param {{ title: string, items: any[] }} part @param {number} i */
+  const list = (part, i) => `<ul class="services" data-part="${i}" aria-label="${esc(part.title)}"${i ? ' hidden' : ''}>${part.items
+    .map((s) => {
+      const url = (i ? links.about(`${s.title}, ${s.text}`) || links.topic(part.title) : links.topic(`${s.title}, ${s.text}`)) || '/contact';
+      return `<li>${to(url, `<h4>${inlineIcon(serviceIcon(s.title))}<span>${esc(s.title)}</span>${icon.go}</h4><p>${esc(s.text)}</p>`, 'tap')}</li>`;
+    })
+    .join('')}</ul>`;
+  // With several parts, each has a button, and they take turns in the box.
+  const head =
+    parts.length > 1
+      ? `<h3 class="sr">More about me</h3><div class="filters" role="group" aria-label="More about me">${parts
+          .map((part, i) => `<button type="button" class="filter" data-part="${i}" aria-pressed="${i === 0}">${inlineIcon(i ? serviceIcon(part.title) : icon.rocket)}<span>${esc(part.title)}</span></button>`)
+          .join('')}</div>`
+      : `<h3 class="lead">${esc(a.servicesTitle)}</h3>`;
+  const detail = `${head}${parts.map(list).join('')}`;
   return section('about', c.menu.about, main, detail, { glyph: icon.about });
 };
 
@@ -370,6 +412,9 @@ export const rowInstalls = (x, there = '') => {
   return `<span class="row-installs">${body}</span>`;
 };
 
+/** Jobs that say what was made there. The others only have a name, a company and dates. @param {any} c */
+export const products = (c) => (c.experience ?? []).filter((/** @type {any} */ x) => x.summary).length;
+
 /** Experience products and open-source projects merged into one section with filters. @param {any} c */
 const experience = (c) => {
   const exp = c.experience ?? [];
@@ -387,7 +432,7 @@ const experience = (c) => {
       if (x.kind === 'project') {
         const code = /^https:\/\/github\.com\/[^/]+\/[^/]+\/?$/i.test(x.url) ? `${x.url.replace(/\/$/, '')}/stargazers` : '';
         const stars = Number(x.stars) > 0 ? ` ${to(code, `${icon.star}${esc(x.stars)}<span class="sr"> stars on GitHub</span>`)}` : '';
-        return `<header class="detail-head">${picture(x.icon, x.name, 'detail-icon', 64)}<div><h3 tabindex="-1">${esc(x.name)}</h3><p>Open source${stars}</p></div></header>
+        return `<header class="detail-head">${picture(x.icon, x.name, 'detail-icon', 64)}<div><h3 tabindex="-1">${esc(x.name)}</h3><p>Open source${x.start ? ` since ${esc(month(x.start))}` : ''}${stars}</p></div></header>
         <div class="prose">${paragraphs(x.summary, write)}</div>${points(x.points, write)}
         ${foot(
           x.stack,
@@ -396,9 +441,9 @@ const experience = (c) => {
         )}`;
       }
       return `<header class="detail-head">${picture(x.icon, x.name, 'detail-icon', 64)}<div><h3 tabindex="-1">${esc(x.name)}</h3><p>${[x.role, x.type].filter(Boolean).map(whole).join(' · ')}</p></div></header>
-        ${facts([['Company', x.company], ['Dates', span(x)], ['Location', x.place, mapLink('Location', x.place)]])}
+        ${facts([['Company', x.company], ['Dates', span(x)], ['Location', x.place, mapLink('Location', x.place)], ['Platforms', (x.platforms ?? []).join(', ')]])}
         ${stores((x.markets ?? []).map((/** @type {any} */ m) => ({ ...m, url: links.market(m) })), itemDownloads(x))}
-        <div class="prose">${paragraphs(x.summary, write)}</div>${points(x.points, write)}
+        ${x.summary ? `<div class="prose">${paragraphs(x.summary, write)}</div>` : ''}${points(x.points, write)}${notes(x.details, write)}
         ${foot(x.stack, moreLinks(x).map((/** @type {any} */ l) => link(l.url, l.label, 'link', mark(l.label, l.url))).join(''), links.group)}`;
     },
   );
@@ -419,7 +464,8 @@ const experience = (c) => {
     (x) => picture(x.icon, x.name, 'row-icon', 40),
   )}`;
   const parts = [];
-  if (exp.length) parts.push(`${exp.length} ${exp.length === 1 ? 'product' : 'products'}`);
+  const made = products(c);
+  if (made) parts.push(`${made} ${made === 1 ? 'product' : 'products'}`);
   if (proj.length) parts.push(`${proj.length} open source`);
   if (installs.total > 0) parts.push(`${formatDownloads(installs.total)} installs`);
   return section('experience', c.menu.experience, main, detail, {

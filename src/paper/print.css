@@ -173,11 +173,11 @@ h1 {
 /* ------------------------------------------------------------------- parts */
 
 .part {
-  margin-top: 5mm;
+  margin-top: 4.4mm;
 }
 .part-head {
-  margin-bottom: 2.2mm;
-  padding-bottom: 1.1mm;
+  margin-bottom: 1.9mm;
+  padding-bottom: 1mm;
   border-bottom: 0.3mm solid #000;
   break-after: avoid;
 }
@@ -214,7 +214,7 @@ h2 {
 .services {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1.6mm 8mm;
+  gap: 1.3mm 8mm;
 }
 .services li {
   break-inside: avoid;
@@ -227,7 +227,7 @@ h3 {
   display: grid;
   grid-template-columns: 35mm minmax(0, 1fr);
   gap: 4mm;
-  padding: 0.55mm 0;
+  padding: 0.4mm 0;
   break-inside: avoid;
 }
 .skills dt,
@@ -235,11 +235,14 @@ h3 {
   font-weight: var(--w-bold);
   color: #000;
 }
+.facts {
+  break-inside: avoid;
+}
 .facts > div {
   display: grid;
   grid-template-columns: 35mm minmax(0, 1fr);
   gap: 4mm;
-  padding: 0.55mm 0;
+  padding: 0.4mm 0;
 }
 
 /* One job or project. Nothing in it is positioned, because a PDF keeps its text in the order in
@@ -254,7 +257,7 @@ h3 {
   grid-column: 2;
 }
 .entry + .entry {
-  margin-top: 2.7mm;
+  margin-top: 2.2mm;
 }
 .entry > .entry-icon {
   grid-area: 1 / 1 / span 9;
@@ -329,6 +332,12 @@ h3 {
 }
 .is-line .entry-finds {
   margin: 0;
+}
+.is-line .entry-job {
+  grid-column: auto;
+}
+.is-short + .is-short {
+  margin-top: 1.7mm;
 }
 /* All projects but the first are short. */
 .entry.is-short {

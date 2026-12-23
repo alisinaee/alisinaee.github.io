@@ -56,6 +56,27 @@ describe('edits and updates', () => {
     assert.deepEqual(names(carry(from, edited, but((c) => c.projects.splice(1, 2), from)).projects), ['a', 'b', 'd']);
   });
 
+  test('what an update adds to an entry is there, also when it was edited in a panel that did not know it', () => {
+    const older = (c) => {
+      for (const x of c.experience) (delete x.platforms, delete x.details);
+      for (const x of c.projects) delete x.start;
+      delete c.about.more;
+      return c;
+    };
+    const mine = older(but((c) => ((c.look.white = 60), (c.experience[0].summary = 'Mine'), (c.about.summary = 'Mine'))));
+    const now = but((c) => {
+      Object.assign(c.experience[0], { platforms: ['iOS'], details: [{ title: 'Security', text: 'Encrypted.' }] });
+      c.experience.push({ ...c.experience[0], name: 'New Job' });
+      c.projects[0].start = '2026-04';
+      c.about.more = [{ title: 'Right now', items: [{ title: 'This', text: 'And that.' }] }];
+    });
+    const out = onTop({ edits: mine, from: older(structuredClone(sample)) }, now, []);
+    assert.equal(out.look.white, 60);
+    assert.deepEqual([out.experience[0].summary, out.about.summary], ['Mine', 'Mine']);
+    assert.deepEqual([out.experience[0].platforms, out.experience[0].details, out.projects[0].start, out.about.more], [now.experience[0].platforms, now.experience[0].details, '2026-04', now.about.more]);
+    assert.deepEqual(names(out.experience), names(now.experience));
+  });
+
   test('lists: two entries with the same name are not mixed up', () => {
     const from = but((c) => (c.experience[1].name = c.experience[0].name));
     const out = carry(from, but((c) => (c.experience[1].role = 'Mine'), from), but((c) => ((c.experience[0].role = 'Newer'), (c.experience[1].summary = 'Newer')), from)).experience;

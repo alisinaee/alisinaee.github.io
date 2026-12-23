@@ -100,6 +100,7 @@ function bind() {
   }
   bindMenu();
   bindLists();
+  bindParts();
   bindBar();
   for (const b of $$<HTMLButtonElement>('[data-copy]')) {
     b.addEventListener('click', async () => {
@@ -357,6 +358,23 @@ function sift(el: HTMLElement, wanted: string) {
   }
 }
 
+/** Puts the white plate behind the open entry of a list, and keeps that entry in sight. */
+function mark(el: HTMLElement, quiet = false) {
+  const row = $$('.row[aria-current]', el)[0];
+  if (!row) return;
+  const thumb = $('.thumb', el);
+  thumb.style.transform = `translateY(${row.offsetTop}px)`;
+  thumb.style.height = `${row.offsetHeight}px`;
+  thumb.classList.toggle('is-quiet', quiet);
+  const box = $('.pane-main .scroll', el);
+  const at = $('.list', el).offsetTop + row.offsetTop;
+  // The text fades out at both ends of the box, so a row there is not in sight yet.
+  const from = at - 40;
+  const to = at + row.offsetHeight + 48;
+  const top = from < box.scrollTop ? from : to > box.scrollTop + box.clientHeight ? to - box.clientHeight : box.scrollTop;
+  if (top !== box.scrollTop) box.scrollTo({ top, behavior: quiet || calm.matches ? 'auto' : 'smooth' });
+}
+
 /** Shows one entry of a list section. On a phone an entry slides over the list. */
 function pick(el: HTMLElement, id: string | null, quiet = false) {
   const allRows = $$<HTMLButtonElement>('.row', el);
@@ -376,10 +394,7 @@ function pick(el: HTMLElement, id: string | null, quiet = false) {
     if (fresh && !quiet && wide.matches && !calm.matches) textIn(lines(d), thisTime(look(), 'textIn'));
   }
   fitSection(el);
-  const thumb = $('.thumb', el);
-  thumb.style.transform = `translateY(${chosen.offsetTop}px)`;
-  thumb.style.height = `${chosen.offsetHeight}px`;
-  thumb.classList.toggle('is-quiet', quiet);
+  mark(el, quiet);
   const showing = id !== null && !wide.matches;
   el.dataset.view = showing ? 'detail' : 'list';
   if (!wide.matches) {
@@ -388,6 +403,29 @@ function pick(el: HTMLElement, id: string | null, quiet = false) {
   } else for (const p of $$('.pane', el)) p.inert = false;
   // Another entry needs another size, and the glass glides there.
   for (const b of slabs(el.id as SectionId)) b.measure(!quiet);
+}
+
+/** The part of the second box of About that is open. */
+let part = 0;
+/** The parts of that box take turns, and it gets the size that the next one needs. */
+function showPart(next: number, quiet = false) {
+  const el = sectionEl('about');
+  const lists = $$('.services[data-part]', el);
+  part = lists[next] ? next : 0;
+  lists.forEach((list, i) => (list.hidden = i !== part));
+  $$('.filter[data-part]', el).forEach((b, i) => b.setAttribute('aria-pressed', String(i === part)));
+  if (quiet) return;
+  if (wide.matches) $('.pane-detail .scroll', el).scrollTop = 0;
+  if (!app.classList.contains('is-snug')) {
+    fitted.delete(el);
+    fitSection(el);
+  }
+  for (const b of slabs('about')) b.measure(true);
+  if (!calm.matches) textIn(lines(lists[part]), thisTime(look(), 'textIn'));
+}
+function bindParts() {
+  $$('#about .filter[data-part]').forEach((b, i) => b.addEventListener('click', () => i !== part && showPart(i)));
+  showPart(part, true);
 }
 
 function bindLists() {
@@ -699,7 +737,11 @@ function layout() {
   app.classList.toggle('is-snug', look().boxFit === 'need');
   fitHero();
   fitted.clear();
-  if (isSection(scene)) fitSection(sectionEl(scene));
+  if (isSection(scene)) {
+    const el = sectionEl(scene);
+    fitSection(el);
+    if (el.classList.contains('is-list')) mark(el, true);
+  }
   for (const b of bodies.values()) b.measure();
   bar.measure();
 }
@@ -742,7 +784,13 @@ function fitSection(el: HTMLElement) {
     const widen = (k: number) => el.style.setProperty('--room', k.toFixed(3));
     widen(most);
     // A text that is too long for its box is scrolled, and then it keeps the size that is set.
-    if (list) for (const p of parts) fitText([p], () => over(p), most, 0.88, 1);
+    if (list) {
+      // The plate still stands where the last text had it. It must not count as text that is too long.
+      const rows = $('.list', el);
+      rows.style.overflow = 'clip';
+      for (const p of parts) fitText([p], () => over(p), most, 0.88, 1);
+      rows.style.overflow = '';
+    }
     else if (snug) {
       for (const p of parts) p.style.setProperty('--fit', most.toFixed(3));
       // Lines that are easy to read, and longer ones only where the screen is too low for them.

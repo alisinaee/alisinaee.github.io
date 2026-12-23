@@ -26,6 +26,12 @@ const market = [
   { key: 'url', label: 'Store address', type: 'url', placeholder: 'https://' },
 ];
 
+/** A short text with a title. @type {Field[]} */
+const note = [
+  { key: 'title', label: 'Title', type: 'text', max: 80 },
+  { key: 'text', label: 'Text', type: 'long', max: 600 },
+];
+
 /** @type {Group[]} */
 export const GROUPS = [
   {
@@ -75,6 +81,17 @@ export const GROUPS = [
           { key: 'text', label: 'Description', type: 'long', max: 400 },
         ],
       },
+      {
+        key: 'more',
+        label: 'More parts of the second box',
+        type: 'list',
+        noun: 'part',
+        title: 'title',
+        fields: [
+          { key: 'title', label: 'Title', type: 'text', max: 40, hint: 'Short. It is the word on the button above the box.' },
+          { key: 'items', label: 'Points', type: 'list', noun: 'point', title: 'title', fields: note },
+        ],
+      },
     ],
   },
   {
@@ -110,12 +127,14 @@ export const GROUPS = [
         { key: 'company', label: 'Company', type: 'text', max: 100, half: true, hint: 'Shown in the companies row.' },
         { key: 'role', label: 'Role', type: 'text', max: 80, half: true },
         { key: 'type', label: 'Kind of job', type: 'text', max: 40, half: true, placeholder: 'Full-time, freelance, project…' },
-        { key: 'place', label: 'Location', type: 'text', max: 60 },
+        { key: 'place', label: 'Location', type: 'text', max: 60, half: true },
+        { key: 'platforms', label: 'Platforms', type: 'tags', half: true, hint: 'Separate with commas.' },
         { key: 'start', label: 'From', type: 'month', half: true },
         { key: 'end', label: 'Until', type: 'month', half: true, hint: 'Leave empty if you still work there.' },
         { key: 'summary', label: 'Summary', type: 'long', max: 900 },
         { key: 'points', label: 'Highlights', type: 'lines', hint: 'One per line.' },
         { key: 'stack', label: 'Stack', type: 'tags', hint: 'Separate with commas.' },
+        { key: 'details', label: 'More details', type: 'list', noun: 'detail', title: 'title', fields: note },
         { key: 'markets', label: 'App markets', type: 'list', noun: 'market', title: 'store', fields: market },
         { key: 'links', label: 'Links', type: 'list', noun: 'link', title: 'label', fields: link },
       ],
@@ -137,6 +156,7 @@ export const GROUPS = [
         { key: 'url', label: 'Address', type: 'url', half: true, placeholder: 'https://' },
         { key: 'repo', label: 'GitHub repository', type: 'text', max: 120, half: true, placeholder: 'owner/name', hint: 'Used to update the stars.' },
         { key: 'stars', label: 'Stars', type: 'count', half: true },
+        { key: 'start', label: 'Since', type: 'month', half: true },
         { key: 'summary', label: 'Summary', type: 'long', max: 600 },
         { key: 'points', label: 'Highlights', type: 'lines', hint: 'One per line. The PDF only shows those of the first project.' },
         { key: 'stack', label: 'Stack', type: 'tags', hint: 'Separate with commas.' },
@@ -250,7 +270,7 @@ export function cleanField(f, v, at) {
     case 'tags':
     case 'lines': {
       const list = Array.isArray(v) ? v : String(v ?? '').split(f.type === 'tags' ? /[,\n]/ : /\n/);
-      return list.map((x) => oneLine(x, f.type === 'tags' ? 60 : 300)).filter(Boolean).slice(0, 60);
+      return list.map((x) => oneLine(x, f.type === 'tags' ? 60 : 300)).filter(Boolean).slice(0, 100);
     }
     case 'range': {
       const n = Number(v);

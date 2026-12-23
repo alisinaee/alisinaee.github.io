@@ -61,6 +61,14 @@ describe('what belongs together', () => {
     assert.deepEqual(links.skill(group('State'), 'Unused'), { url: '', count: 0 });
   });
 
+  test('a point about the owner leads to the first work it names, to the contact, or to the skills it is about', () => {
+    assert.equal(links.about('Banking, I built Bank SDUI after Bank.'), '/experience/bank-sdui');
+    assert.equal(links.about('Banking, first Bank and then Bank SDUI.'), '/experience/bank');
+    assert.equal(links.about('Banks, bankers and Banking.'), '');
+    assert.equal(links.about('Freelance work, open to projects.'), '/contact');
+    assert.equal(links.about('Agents plan, a human decides'), '/skills/ai-engineer');
+  });
+
   test('an address can ask for a part of Work, and nonsense asks for nothing', () => {
     assert.deepEqual(links.only('?store=google-play'), { kind: 'store', key: 'google-play', name: 'Google Play', entries: ['bank', 'school'] });
     assert.deepEqual(links.only('with=bluetooth-low-energy&preview'), { kind: 'with', key: 'bluetooth-low-energy', name: 'Bluetooth Low Energy', entries: ['bank'] });

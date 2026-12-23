@@ -42,7 +42,7 @@ function about(x: any): string {
       : 'repo' in x
         ? [x.repo, x.stars ? count(x.stars, 'star') : '']
         : 'items' in x
-          ? [x.note, count(x.items.length, 'skill')]
+          ? [x.note, count(x.items.length, 'note' in x ? 'skill' : 'point')]
           : [x.value ?? x.text ?? x.downloads ?? (x.note || String(x.url ?? '').replace(/^https?:\/\/(www\.)?/, ''))];
   return all.filter(Boolean).join(' · ');
 }
@@ -89,7 +89,9 @@ export function control(field: Field, target: any, path: string, ctx: FormContex
     case 'list':
       return list(field, target, path, ctx, open);
     default: {
-      const type = { email: 'email', url: 'url', month: 'month', count: 'number' }[field.type as string] ?? 'text';
+      // A year without its month cannot be shown in the field for months.
+      const year = field.type === 'month' && /^\d{4}$/.test(target[field.key]);
+      const type = year ? 'text' : ({ email: 'email', url: 'url', month: 'month', count: 'number' }[field.type as string] ?? 'text');
       const input = h('input', {
         ...common,
         type,

@@ -30,6 +30,12 @@ export const slugs = (items) => {
   });
 };
 
+/** A group of packages, where every name leads to pub.dev. @param {{ name: string }} group */
+export const isPackages = (group) => /packag|librar|pub\.dev/i.test(group.name);
+
+/** Where a name stands in a text, as a word of its own. -1 when it does not. @param {string} text @param {string} name */
+export const placeOf = (text, name) => text.search(new RegExp(`(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u'));
+
 /** Two names for one thing. @type {Record<string, string>} */
 const SAME = { ble: 'bluetooth low energy', 'flutter blue plus': 'bluetooth low energy', 'flutter bloc': 'bloc', sdui: 'server driven ui', js: 'javascript', ts: 'typescript' };
 /** Small letters, one space between words, and no plurals. @param {string} text */
@@ -117,20 +123,31 @@ function connect(c) {
     return at === undefined ? '' : `/skills/${groupKeys[at]}`;
   };
 
+  /** The group of skills that a text is mostly about. @param {string} text */
+  const topic = (text) => {
+    const said = plain(text)
+      .split(' ')
+      .map((word) => SAME[word] ?? word)
+      .join(' ');
+    const count = (/** @type {string} */ t) => namesIn(t).filter((n) => !n.whole && holds(said, n.name)).length;
+    const marks = groups.map((g) => count(g.name) * 2 + (g.items ?? []).filter(count).length);
+    const most = Math.max(0, ...marks);
+    return most ? `/skills/${groupKeys[marks.indexOf(most)]}` : '';
+  };
+
   return {
     entry,
     group,
     usedIn,
-    /** The group of skills that a text is mostly about. @param {string} text */
-    topic(text) {
-      const said = plain(text)
-        .split(' ')
-        .map((word) => SAME[word] ?? word)
-        .join(' ');
-      const count = (/** @type {string} */ t) => namesIn(t).filter((n) => !n.whole && holds(said, n.name)).length;
-      const marks = groups.map((g) => count(g.name) * 2 + (g.items ?? []).filter(count).length);
-      const most = Math.max(0, ...marks);
-      return most ? `/skills/${groupKeys[marks.indexOf(most)]}` : '';
+    topic,
+    /** Where a point about the owner leads: to the first work it names, to the contact when it is about an order, else to the skills it is about. @param {string} text */
+    about(text) {
+      const named = work
+        .map((x, i) => ({ at: placeOf(text, String(x.name)), size: String(x.name).length, url: `/experience/${keys[i]}` }))
+        .filter((x) => x.at >= 0)
+        // "ToBank SDUI" is not "ToBank".
+        .sort((a, b) => a.at - b.at || b.size - a.size);
+      return named[0]?.url ?? (/freelanc|contract/i.test(text) ? '/contact' : topic(text));
     },
     /** The page of an app in a store. Without one it is the list of all apps there, when there are more. @param {any} m */
     market: (m) => (m.url || work.filter((x) => (x.markets ?? []).some((/** @type {any} */ o) => slug(o.store) === slug(m.store))).length < 2 ? m.url : storeLink(m.store)),
@@ -148,7 +165,7 @@ function connect(c) {
       const own = entry(text);
       if (own) return { url: own, count: 0 };
       const name = text.replace(/\s*\(.*?\)/g, '').trim().toLowerCase().replace(/\s+/g, '_');
-      if (/packag|librar|pub\.dev/i.test(g.name) && /^[a-z][a-z0-9_]*$/.test(name)) return { url: `https://pub.dev/packages/${name}`, count: 0 };
+      if (isPackages(g) && /^[a-z][a-z0-9_]*$/.test(name)) return { url: `https://pub.dev/packages/${name}`, count: 0 };
       const count = usedIn(text).length;
       return { url: count ? `/experience?with=${slug(text)}` : '', count };
     },

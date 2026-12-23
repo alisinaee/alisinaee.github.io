@@ -11,7 +11,7 @@ const blend = (id, colours, to = 'x2="0" y2="1"') =>
 const LOGOS = [
   {
     name: 'bazaar',
-    is: /bazaa?r|بازار/,
+    is: /(^|[^b])bazaa?r|بازار/,
     art: `${blend('c-bazaar', ['#a2dd00', '#5bbf21', '#009b4d'])}<path fill="url(#c-bazaar)" d="M7.3 6.95C8.5 4.2 9.5 1.2 12 1.2s3.5 3 4.7 5.75c2.1.3 4 .8 5.7 1.45-.3 4-.9 7.3-2.3 9.9-1.6 2.9-4.6 4.5-8.1 4.5s-6.5-1.6-8.1-4.5c-1.4-2.6-2-5.9-2.3-9.9 1.7-.65 3.6-1.15 5.7-1.45Zm2.1-.15c1.7-.1 3.5-.1 5.2 0C13.8 4.8 13.2 3.1 12 3.1S10.2 4.8 9.4 6.8Z"/>`,
   },
   {
@@ -27,7 +27,7 @@ const LOGOS = [
   },
   {
     name: 'app-store',
-    is: /app\s*store|apps\.apple|testflight/,
+    is: /app\s*store(?!\.itips)|apps\.apple|testflight/,
     art: `${blend('c-app-store', ['#1ac4fb', '#2072f3'])}${plate('url(#c-app-store)')}<path fill="none" stroke="#fff" stroke-width="2.14" stroke-linecap="round" d="M13.46 5.19 8.16 14.4M10.62 5.19l1.28 2.22"/><path fill="#fff" d="M13.6 8.3 19.1 17.77a1.07 1.07 0 0 1-1.86 1.07L13.04 11.6c-.5-1.1-.3-2.3.56-3.3ZM4.53 13.74h8.6c1 0 1.7.9 1.25 2.14H4.53a1.07 1.07 0 0 1 0-2.14ZM16.78 13.74h2.77a1.07 1.07 0 0 1 0 2.14h-1.53ZM5.74 16.47c.8-.2 1.6 0 2.18.52l-1.08 1.86a1.07 1.07 0 0 1-1.85-1.07Z"/>`,
   },
   {

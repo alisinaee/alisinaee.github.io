@@ -216,6 +216,11 @@ svg {
 }
 .ic-teal {
   --ic: #2dd4bf;
+  --plate: #14b0a0;
+}
+.ic-grey {
+  --ic: #c7c7cc;
+  --plate: #6e6e73;
 }
 svg[class*='ic-'] {
   color: var(--ic);
@@ -808,6 +813,7 @@ html:not(.is-ready) .menu {
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y pinch-zoom;
+  position: relative;
   padding: var(--pad);
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
@@ -845,6 +851,9 @@ html:not(.is-ready) .menu {
 
 .services {
   margin-top: calc(var(--u) * 0.625);
+}
+.services[hidden] {
+  display: none;
 }
 .services li {
   padding: calc(var(--u) * 0.375) 0;
@@ -884,6 +893,20 @@ html:not(.is-ready) .menu {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11em), 1fr));
   gap: calc(var(--u) * 0.875) calc(var(--u) * 1.5);
+}
+
+/* of an entry: company, dates, location and platforms in one row */
+.detail > .facts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5em), 1fr));
+}
+/* Four of them stand in one row or in two, never three and one. */
+.detail > .facts:has(> :nth-child(4)) {
+  grid-template-columns: 1fr 1fr;
+}
+@container (min-width: 540px) {
+  .detail > .facts:has(> :nth-child(4)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 /* filter pills in the merged Work section */
@@ -1005,7 +1028,7 @@ html:not(.is-ready) .menu {
 .is-letter {
   display: grid;
   place-items: center;
-  background: var(--black);
+  background: linear-gradient(color-mix(in srgb, var(--black) 72%, #fff), color-mix(in srgb, var(--black) 84%, #fff));
   color: var(--white);
   font-weight: var(--w-heavy);
 }
@@ -1135,6 +1158,14 @@ html:not(.is-ready) .menu {
   margin-inline: -0.5em;
   padding-inline: 0.5em;
 }
+/* stores without a mark of their own */
+.also {
+  margin-top: 0.6em;
+  font-size: calc(var(--u) * 0.875 * var(--note-k));
+  line-height: 1.5;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
 .pane-main .stores {
   margin-top: calc(var(--u) * 1.5);
   padding-top: calc(var(--u) * 1.125);
@@ -1206,6 +1237,24 @@ html:not(.is-ready) .menu {
   height: 0.42em;
   border-radius: 32%;
   background: currentColor;
+}
+/* more about an entry: short texts with titles, next to each other */
+.notes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17em), 1fr));
+  gap: calc(var(--u) * 1) calc(var(--u) * 2);
+}
+.notes h4 {
+  font-weight: var(--w-bold);
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+.notes p {
+  margin-top: 0.15em;
+  font-size: calc(var(--u) * 0.9375 * var(--note-k));
+  line-height: calc(var(--leading) - 0.04);
+  color: var(--ink-2);
+  text-wrap: pretty;
 }
 .detail-foot {
   display: flex;
@@ -1387,6 +1436,11 @@ html:not(.is-ready) .menu {
   .detail > :has(+ .detail-foot) {
     margin-bottom: calc(var(--u) * 1.375);
   }
+  .detail > .notes {
+    grid-template-columns: 1fr 1fr;
+    padding-top: calc(var(--u) * 1.375);
+    border-top: 1px solid var(--line);
+  }
   .detail-foot {
     margin-top: auto;
     padding-top: calc(var(--u) * 1.125);
@@ -1468,7 +1522,7 @@ html:not(.is-ready) .menu {
   .pane-main > .scroll > .prose {
     margin-bottom: calc(var(--u) * 1.5);
   }
-  .pane-detail > .scroll > .services {
+  .pane-detail > .scroll > .services:not([hidden]) {
     flex: 1;
     display: flex;
     flex-direction: column;

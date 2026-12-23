@@ -524,6 +524,57 @@ strong {
   border-radius: 50%;
   background: var(--full);
 }
+.notes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18em), 1fr));
+  gap: 14px 36px;
+  margin-top: 18px;
+}
+.notes h4 {
+  font-weight: var(--w-bold);
+  color: var(--full);
+}
+/* what is only there for those who want to know more */
+.more {
+  margin-top: 14px;
+}
+.skills .more {
+  margin-top: 4px;
+}
+.more > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  min-height: 32px;
+  font-weight: var(--w-bold);
+  color: var(--full);
+  list-style: none;
+  cursor: pointer;
+}
+.more > summary::-webkit-details-marker {
+  display: none;
+}
+.more > summary::after {
+  content: '';
+  width: 0.42em;
+  height: 0.42em;
+  margin-top: -0.2em;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.more[open] > summary::after {
+  margin-top: 0.2em;
+  transform: rotate(225deg);
+}
+.more > .notes {
+  margin-top: 6px;
+}
+.also {
+  margin-top: 8px;
+  font-size: 0.9375em;
+  color: var(--ink-2);
+}
 .entry-stack {
   margin-top: 14px;
   color: var(--ink-2);
