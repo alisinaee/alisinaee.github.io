@@ -14,6 +14,10 @@ export interface Field {
   half?: boolean;
   /** This field starts a new card, with this title. */
   card?: string;
+  /** Finds the part of the text that is needed. */
+  take?: RegExp;
+  /** It has a place of its own, and is not in the form of its group. */
+  apart?: boolean;
 }
 
 export interface Group {

@@ -5,6 +5,7 @@ import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { ANY_COUNTER } from '../src/shared/counter.js';
 import { baseOf, pathsOf, robots, sitemap } from '../src/shared/head.js';
 import { esc, pdfPath, pdfUrl } from '../src/shared/render.js';
 import { fillPage, fillPaper, PAPERS, policy } from './page.js';
@@ -31,7 +32,7 @@ export async function exportSite({ store = new Store(), dist = join(rootDir, 'di
 
   /** A plain file cannot have headers, so the page says itself what it may load. */
   const guard = (html, rules, more = '') => html.replace('<head>', () => `<head>\n    <meta http-equiv="Content-Security-Policy" content="${rules}" />${more}`);
-  const plain = ({ html, css }) => guard(html, policy({ css }));
+  const plain = ({ html, ...rules }) => guard(html, policy(rules));
   const put = async (name, text) => {
     const file = join(out, name);
     await mkdir(dirname(file), { recursive: true });
@@ -69,7 +70,7 @@ export async function exportSite({ store = new Store(), dist = join(rootDir, 'di
     ...(linked ? [put('sitemap.xml', sitemap(content, base, changed))] : []),
     // The name git gives to this content. The admin panel looks here to see when a save is online.
     put('version.txt', createHash('sha1').update(`blob ${source.length}\0`).update(source).digest('hex')),
-    ...(repo ? [put('admin/index.html', guard(admin, policy({ connect: 'https://api.github.com' }), `\n    <meta name="github" content="${esc(`${repo} ${branch}`)}" />`)), put('content.json', source)] : []),
+    ...(repo ? [put('admin/index.html', guard(admin, policy({ connect: `https://api.github.com ${ANY_COUNTER}` }), `\n    <meta name="github" content="${esc(`${repo} ${branch}`)}" />`)), put('content.json', source)] : []),
   ]);
   return { pages: paths.length + Object.keys(PAPERS).length, linked, pdf: own || Boolean(pdf), picture: Boolean(picture) };
 }

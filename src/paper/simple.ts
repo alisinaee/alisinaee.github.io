@@ -1,12 +1,15 @@
 import '../shared/again';
 import '../shared/fonts.css';
 import './simple.css';
+import { counter } from '../shared/count';
 import { onSite } from '../shared/links.js';
 import type { Look } from '../shared/look.js';
 import { chosenPaper, isDark, paperColour } from '../shared/night';
 import { renderPaper, simpleVars } from '../shared/paper.js';
 import { bindSwitch, setSwitch } from '../shared/switch';
-import { app, inside, live, preview, root } from './live';
+import { app, inside, live, online, preview, root } from './live';
+
+counter(online.site, inside).page('/simple');
 
 /** What a visitor chose on this device goes before the setting of the site. */
 let chosen = preview ? null : chosenPaper();

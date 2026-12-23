@@ -3,6 +3,7 @@ import '../shared/fonts.css';
 import './styles.css';
 import { familyOf, lookVars, weightOf, type Look } from '../shared/look.js';
 import { lend, ownEdits, ownFiles } from '../shared/own';
+import { counter } from '../shared/count';
 import { pageOf } from '../shared/head.js';
 import { linksOf, onSite } from '../shared/links.js';
 import { chosenPaper, isDark, paperColour } from '../shared/night';
@@ -33,6 +34,9 @@ if (own) {
   app.innerHTML = lend(renderApp(content), ownFiles());
   for (const [key, value] of Object.entries(lookVars(content.look))) root.style.setProperty(key, value);
 } else if (!app.firstElementChild) app.innerHTML = renderApp(content);
+
+/** For the owner to see what people look at, see shared/count.ts */
+const count = counter(content.site);
 
 const isSection = (id: SceneId): id is SectionId => (SECTIONS as readonly string[]).includes(id);
 const wide = matchMedia('(min-width: 820px)');
@@ -218,6 +222,7 @@ function tell(r: Route) {
   document.title = page.title;
   const one = $<HTMLLinkElement>('link[rel="canonical"]');
   if (one) one.href = new URL(page.path, one.href).href;
+  if (r.scene !== 'menu') count.page(pathOf(r));
 }
 
 /** Opens a place. `how` only matters for the lanes; glass and focus follow by themselves. `again` plays it from the start. */
@@ -384,6 +389,7 @@ function focusOn(el: HTMLElement) {
 }
 
 function openMenu(focus: boolean) {
+  count.happens('menu');
   keepPlace();
   history.pushState({ menu: true }, '', location.href);
   enter({ scene: 'menu', item: null }, { how: 'menu', focus });

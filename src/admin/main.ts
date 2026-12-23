@@ -9,9 +9,10 @@ import type { Look } from '../shared/look.js';
 import { slugs, workItems } from '../shared/render.js';
 import { cleanLook } from '../shared/schema.js';
 import { ApiError, server } from './api';
-import { cards, list, type FormContext } from './form';
+import { cards, control, list, type FormContext } from './form';
 import { repository } from './github';
-import { GROUPS } from './types';
+import { GROUPS, type Field } from './types';
+import { visitors } from './visitors';
 
 interface Repo {
   repo: string;
@@ -280,7 +281,7 @@ function paintNav() {
     return h('a', { href: `#${key}`, 'aria-current': key === current ? 'page' : undefined }, h('span', { className: `tile is-${key}` }, glyph(key as Glyph)), label, n ? h('span', { className: 'count', 'aria-hidden': 'true' }, String(n)) : null);
   };
   const links = (ofSite: boolean) => GROUPS.filter((g) => ABOUT_SITE.includes(g.key) === ofSite).map((g) => link(g.key, g.label));
-  nav.replaceChildren(h('p', { className: 'nav-title' }, 'Content'), ...links(false), h('p', { className: 'nav-title' }, 'Site'), ...links(true), link('account', 'Account'));
+  nav.replaceChildren(h('p', { className: 'nav-title' }, 'Content'), ...links(false), h('p', { className: 'nav-title' }, 'Site'), ...links(true), link('visitors', 'Visitors'), link('account', 'Account'));
   nav.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 let current = GROUPS[0].key;
@@ -299,7 +300,7 @@ const card = (title: string, ...body: (Node | null)[]) => h('section', { classNa
 
 function show(key: string) {
   const g = GROUPS.find((x) => x.key === key);
-  current = g ? g.key : 'account';
+  current = g || key === 'visitors' ? key : 'account';
   // The address always names the part on screen, so every link in the list works.
   if (location.hash.slice(1) !== current) history.replaceState(null, '', `#${current}`);
   paintNav();
@@ -307,6 +308,9 @@ function show(key: string) {
   // The playground has the settings in place of the form, and its preview is a large one.
   const playing = current === 'look';
   app.classList.toggle('is-look', playing);
+  // The numbers get all the room, because there is nothing to preview.
+  app.classList.toggle('is-visitors', current === 'visitors');
+  if (current === 'visitors') previewing(false);
   play.tabs(playing);
   if (playing) {
     previewing(false);
@@ -315,7 +319,7 @@ function show(key: string) {
     return touched();
   }
   if (!g) {
-    main.replaceChildren(...account());
+    main.replaceChildren(...(current === 'visitors' ? [visitors({ ...ctx, content: () => draft, field: apart('counter'), save: saveCounter })] : account()));
     return touched();
   }
   place = g.place;
@@ -333,15 +337,47 @@ function show(key: string) {
     };
     parts.push(list(g.list, draft, '', ctx, () => g.place, previewPlace));
   }
-  else parts.push(...cards(g.fields ?? [], draft[g.key], g.key, ctx, () => g.place));
+  else parts.push(...cards((g.fields ?? []).filter((f) => !f.apart), draft[g.key], g.key, ctx, () => g.place));
+  if (g.key === 'site') parts.push(google());
   main.replaceChildren(...parts);
   touched();
+}
+
+/** A field that has a place of its own, with help around it. */
+const apart = (key: string): Field => GROUPS.find((g) => g.key === 'site')!.fields!.find((f) => f.key === key)!;
+
+/** The way to the numbers of Google: what people searched for before they found the site. */
+function google() {
+  const at = `${(draft.site.url || location.origin).replace(/\/$/, '')}/`;
+  return card(
+    'Google',
+    h('p', { className: 'intro' }, 'Google Search Console shows what people searched for before they found you. It also tells Google about all your pages.'),
+    h(
+      'ol',
+      { className: 'steps' },
+      h('li', {}, outside('https://search.google.com/search-console/welcome', 'Open Google Search Console'), '. Under “URL prefix” write ', h('strong', {}, at), ' and press “Continue”.'),
+      h('li', {}, 'Open “HTML tag” there and copy the line. Paste it here, and press Save.', control(apart('google'), draft.site, 'site', ctx)),
+      h('li', {}, 'When your site is updated, press “Verify” there.'),
+      h('li', {}, 'Then open “Sitemaps” there, write ', h('strong', {}, 'sitemap.xml'), ' and press “Submit”.'),
+    ),
+  );
+}
+
+/** Puts the name of a new counter online at once, but not together with edits that the owner did not save yet. */
+function saveCounter() {
+  if (repo && !githubConnected) return false;
+  const before = JSON.parse(saved);
+  before.site.counter = draft.site.counter;
+  if (JSON.stringify(before) !== JSON.stringify(draft)) return false;
+  store();
+  return true;
 }
 
 /** Brings the field that the server refused into view. */
 function pointAt(path: string, message: string) {
   const parts = path.split('.');
-  if (parts[0] !== current) show(parts[0]);
+  const page = path === 'site.counter' ? 'visitors' : parts[0];
+  if (page !== current) show(page);
   parts.forEach((part, i) => {
     if (/^\d+$/.test(part)) main.querySelector<any>(`.list[data-path="${parts.slice(0, i).join('.')}"]`)?.reveal(Number(part));
   });
@@ -838,6 +874,12 @@ async function open() {
     }
   }
   isSaved(draft);
+  try {
+    // The visits of the owner do not count, see shared/count.ts.
+    localStorage.setItem('skipgc', 't');
+  } catch {
+    // This browser keeps nothing.
+  }
   const left = unsavedLook();
   if (left) draft.look = left;
   progress = '';

@@ -102,6 +102,11 @@ export function control(field: Field, target: any, path: string, ctx: FormContex
         min: type === 'number' ? '0' : undefined,
         autocomplete: 'off',
         oninput: () => set(field.type === 'count' ? Number(input.value) || 0 : input.value),
+        // Of a whole line that was pasted, only the part that is needed stays.
+        onchange: () => {
+          const found = field.take?.exec(input.value.trim());
+          if (found && found[1] !== input.value) set((input.value = found[1]));
+        },
       });
       return wrap(input);
     }

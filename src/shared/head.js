@@ -162,6 +162,7 @@ export const renderHead = (content, origin = '', o = {}) => {
 <title>${esc(page.title)}</title>
 <meta name="description" content="${esc(page.text)}">
 <meta name="robots" content="${o.hidden ? 'noindex' : 'max-image-preview:large'}">
+${site.google && page.path === '/' ? `<meta name="google-site-verification" content="${esc(site.google)}">` : ''}
 ${url && !o.hidden ? `<link rel="canonical" href="${esc(url)}">` : ''}
 <meta property="og:type" content="${page.path === '/' ? 'profile' : 'website'}">
 <meta property="og:site_name" content="${esc(profile.name)}">

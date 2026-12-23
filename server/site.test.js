@@ -1040,12 +1040,12 @@ describe('the export', () => {
     assert.match(page, /<meta property="og:image" content="https:\/\/sam\.github\.io\/share\.jpg\?v=[0-9a-f]{8}">/);
   });
 
-  test('pages load only what belongs to them, and only the panel talks to GitHub', async () => {
+  test('pages load only what belongs to them, and only the panel talks to GitHub and the counters', async () => {
     const page = await read('index.html');
     const [, css] = /<style>([^<]*)<\/style>/.exec(page);
     assert.ok(rules(page).includes(`style-src 'self' 'sha256-${createHash('sha256').update(css).digest('base64')}'`));
     assert.match(rules(page), /default-src 'none'.*connect-src 'self';/);
-    assert.match(rules(await read('admin/index.html')), /connect-src 'self' https:\/\/api\.github\.com;/);
+    assert.match(rules(await read('admin/index.html')), /connect-src 'self' https:\/\/api\.github\.com https:\/\/\*\.goatcounter\.com;/);
     for (const html of [page, await read('admin/index.html'), await read('simple/index.html')]) assert.doesNotMatch(rules(html), /unsafe|frame-ancestors/);
     for (const name of ['simple/index.html', 'print/index.html']) {
       const html = await read(name);

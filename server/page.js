@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { counterAt } from '../src/shared/counter.js';
 import { lookCss } from '../src/shared/look.js';
 import { renderHead } from '../src/shared/head.js';
 import { PAPER, paperHead, renderPaper } from '../src/shared/paper.js';
@@ -7,13 +8,14 @@ import { json, renderApp } from '../src/shared/render.js';
 /** Pages besides the site itself, by their address: the one to read, and the one that the PDF is made of. */
 export const PAPERS = { '/simple': 'simple', '/print': 'print' };
 
-/** Puts the content into a built page: head, readable HTML and the data for the script. `css` is what its style element has inside. */
+/** Puts the content into a built page: head, readable HTML and the data for the script. `css` is what its style element has inside, and `connect` where it counts visits. */
 const fill = (template, content, head, app, css) => ({
   html: template
     .replace('<!--head-->', () => head)
     .replace('<!--app-->', () => app)
     .replace('<!--content-->', () => `<script id="content" type="application/json">${json(content)}</script>`),
   css,
+  connect: content.site.counter && counterAt(content.site.counter),
 });
 /** The site at one of its addresses. @param {string} template @param {any} content @param {string} origin @param {string} [path] @param {import('../src/shared/head.js').HeadOptions} [o] */
 export const fillPage = (template, content, origin, path = '/', o = {}) => fill(template, content, renderHead(content, origin, { path, ...o }), renderApp(content, path), lookCss(content.look));

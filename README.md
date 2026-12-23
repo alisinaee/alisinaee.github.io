@@ -77,6 +77,18 @@ You never set these by hand. They follow from the content:
 
 A skill finds its work through **Made with**: use the same word there as under **Skills**.
 
+## See who visits
+
+Open **Visitors** in the admin panel. It shows how many people came each day, which pages they opened, what they clicked, and where they came from. [GoatCounter](https://www.goatcounter.com) counts them. It is free and uses no cookies.
+
+1. Make an account there. Its account name is the name of your counter.
+2. Make a token there that may only read statistics.
+3. Put both into the panel. The name becomes a part of the site, and the token stays in your browser.
+
+Without a name the site counts nothing and talks to nobody else. Your own visits, previews and copies of the site on your computer are never counted. To see if one company opened your site, send them a link like `https://your-site/?ref=acme`.
+
+**Search** in the panel has the way to Google Search Console: what people searched for before they found you.
+
 ## Put it online
 
 **With Node** (22.18 or newer), so the admin panel works online:

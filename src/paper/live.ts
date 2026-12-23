@@ -6,6 +6,8 @@ import { lend, ownEdits, ownFiles } from '../shared/own';
 
 export const root = document.documentElement;
 export const app = document.getElementById('app')!;
+/** The content that is online. */
+export const online = JSON.parse(document.getElementById('content')!.textContent!);
 /** In a frame of the admin panel or the test page. */
 export const preview = new URLSearchParams(location.search).has('preview') && window.parent !== window;
 /** In the frame that the site has for the simple page. */
@@ -13,7 +15,7 @@ export const inside = window.frameElement?.id === 'simple-page';
 
 /** `painted` runs after the first showing, and after every change of the text or the settings. */
 export async function live(page: string, render: (content: any) => string, vars: (look: Look) => Record<string, string>, painted: (look: Look, fresh: boolean) => void) {
-  let content = JSON.parse(document.getElementById('content')!.textContent!);
+  let content = online;
   let files: Record<string, string> = {};
   let shown = '';
   const paint = () => {

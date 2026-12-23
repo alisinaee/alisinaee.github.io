@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { brotliCompress, constants, gzip } from 'node:zlib';
+import { ANY_COUNTER } from '../src/shared/counter.js';
 import { baseOf, pageOf, robots, sitemap } from '../src/shared/head.js';
 import { pdfPath, sceneOf } from '../src/shared/render.js';
 import { createApi } from './api.js';
@@ -14,7 +15,7 @@ import { rootDir, Store } from './store.js';
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8' };
 /** Only as a header can a page also say who may show it in a frame. */
-const rules = (css) => `${policy({ css })}; frame-ancestors 'self'`;
+const rules = (page) => `${policy(page)}; frame-ancestors 'self'`;
 const SECURITY = {
   'Content-Security-Policy': rules(),
   'X-Content-Type-Options': 'nosniff',
@@ -84,8 +85,8 @@ export async function createSite({ store = new Store(), dist = join(rootDir, 'di
     const key = `${tag}|${origin}|${kind ?? pageOf(content, path).path}|${hidden}`;
     if (!pages.has(key)) {
       if (pages.size > 60) pages.clear();
-      const { html, css } = kind ? fillPaper(template(kind), kind, content, origin) : fillPage(template('index'), content, origin, path, { hidden });
-      pages.set(key, { ...(await pack(Buffer.from(html), TYPES['.html'])), policy: rules(css) });
+      const { html, ...may } = kind ? fillPaper(template(kind), kind, content, origin) : fillPage(template('index'), content, origin, path, { hidden });
+      pages.set(key, { ...(await pack(Buffer.from(html), TYPES['.html'])), policy: rules(may) });
     }
     return pages.get(key);
   }
@@ -98,7 +99,7 @@ export async function createSite({ store = new Store(), dist = join(rootDir, 'di
         return res.end();
       }
       const path = decodeURIComponent(new URL(req.url, 'http://local').pathname).replace(/(?<=.)\/$/, '');
-      if (path === '/admin') return send(req, res, files.get('/admin.html'), 'no-cache');
+      if (path === '/admin') return send(req, res, { ...files.get('/admin.html'), policy: rules({ connect: ANY_COUNTER }) }, 'no-cache');
       if (path === '/robots.txt' || path === '/sitemap.xml') {
         const { content } = await store.read();
         const base = baseOf(content, home ?? originOf(req));

@@ -8,8 +8,11 @@ import { SETTINGS, upgradeLook } from './settings.js';
  *   type: 'text'|'long'|'url'|'email'|'month'|'image'|'file'|'tags'|'lines'|'list'|'range'|'choice'|'count',
  *   hint?: string, max?: number, required?: boolean, placeholder?: string,
  *   fields?: Field[], title?: string, noun?: string,
- *   min?: number, step?: number, unit?: string, options?: [string, string][], fallback?: any, half?: boolean, card?: string
+ *   min?: number, step?: number, unit?: string, options?: [string, string][], fallback?: any, half?: boolean, card?: string,
+ *   take?: RegExp, wrong?: string, apart?: boolean
  * }} Field
+ * `take` finds the part of a text that is needed, and `wrong` says what is wrong when there is none.
+ * A field that is `apart` has a place of its own in the admin panel, with help around it.
  * @typedef {{ key: string, label: string, place: string, intro?: string, fields?: Field[], list?: Field }} Group
  */
 
@@ -212,6 +215,8 @@ export const GROUPS = [
       { key: 'title', label: 'Title in search results', type: 'text', max: 90, required: true },
       { key: 'description', label: 'Description in search results', type: 'long', max: 300 },
       { key: 'url', label: 'Address of the site', type: 'url', placeholder: 'https://', hint: 'Used for link previews. Leave empty until the site is online.' },
+      { key: 'google', label: 'Line or code from Google', type: 'text', max: 300, apart: true, take: /^(?:<meta\s[^>]*?content=["'])?([\w-]{20,100})(?:["'][^<]*)?$/i, wrong: 'copy the whole line from Google, or only the code in it.' },
+      { key: 'counter', label: 'Name at GoatCounter', type: 'text', max: 120, apart: true, take: /^(?:https?:\/\/)?([a-z\d][a-z\d-]{0,60})(?:\.goatcounter\.com(?:\/.*)?)?$/i, wrong: 'write only the name, like "my-name".', hint: 'Leave it empty to stop counting.' },
     ],
   },
 ];
@@ -240,8 +245,13 @@ export function cleanField(f, v, at) {
     throw new ContentError(at, `${f.label} is empty.`);
   };
   switch (f.type) {
-    case 'text':
-      return need(oneLine(v, f.max));
+    case 'text': {
+      const s = need(oneLine(v, f.max));
+      if (!s || !f.take) return s;
+      const found = f.take.exec(s);
+      if (!found) throw new ContentError(at, `${f.label}: ${f.wrong}`);
+      return found[1];
+    }
     case 'long':
       return need(text(v, f.max ?? 1000).replace(/\r\n?/g, '\n').trim());
     case 'email': {
