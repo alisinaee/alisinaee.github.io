@@ -1,5 +1,6 @@
 import './styles.css';
 import { h } from '../shared/dom';
+import { glyph, type Glyph } from '../shared/icons';
 import { FACES, familyOf, weightOf, type Look } from '../shared/look.js';
 import { AREAS, DEFAULT_LOOK, LOOK, PRESETS, SETTINGS, withPreset, type Setting } from '../shared/settings.js';
 
@@ -64,6 +65,8 @@ const PAGES: [string, string][] = [['/', 'Start'], ['menu', 'Menu'], ['/about', 
 const OWN: Partial<Record<Area, string>> = { Simple: '/simple', PDF: '/print' };
 const pageOf = (place: string) => Object.values(OWN).find((page) => place.startsWith(page)) ?? '/';
 const SCREENS: [string, string][] = [['desktop', 'Desktop'], ['tablet', 'Tablet'], ['phone', 'Phone']];
+/** The signs of the parts and of the screens. */
+const SIGNS: Record<string, Glyph> = { Glass: 'glass', Boxes: 'boxes', Text: 'text', Rows: 'rows', Motion: 'motion', Simple: 'simple', PDF: 'paper', desktop: 'desktop', tablet: 'tablet', phone: 'phone' };
 const SIZES: Record<string, [number, number]> = { tablet: [820, 1180], phone: [390, 844] };
 
 /** Random glass, but within limits where text can still be read. */
@@ -97,6 +100,12 @@ const ENTRANCE = new Set(['boxIn', 'boxSpeed', 'boxBounce', 'boxDelay', 'textIn'
 const shownBy = (what: string) => new Set(LOOK.filter((p) => p.shows === what).flatMap((p) => p.fields.map((f) => f.key)));
 const MENU = shownBy('menu');
 const HOVER = shownBy('hover');
+
+/** Many choices stand in two or three columns, by their longest word. A few fill one line. */
+const columns = (labels: string[]) => {
+  const longest = Math.max(...labels.map((l) => l.length));
+  return labels.length < 5 ? '' : longest > 12 ? ' is-2' : ' is-3';
+};
 
 export function playground(host: Host): Playground {
   /** What is open, kept in this browser tab so a reload changes nothing. */
@@ -154,8 +163,12 @@ export function playground(host: Host): Playground {
     });
   };
 
-  const tabs = (label: string, options: [string, string][], isOpen: (key: string) => boolean, pick: (key: string) => void) => {
-    const buttons = options.map(([key, name]) => h('button', { type: 'button', onclick: () => (pick(key), remember(), paint()) }, name));
+  const tabs = (label: string, options: [string, string][], isOpen: (key: string) => boolean, pick: (key: string) => void, signs?: 'with the word' | 'alone') => {
+    const buttons = options.map(([key, name]) => {
+      const onclick = () => (pick(key), remember(), paint());
+      if (signs === 'alone') return h('button', { type: 'button', title: name, 'aria-label': name, onclick }, glyph(SIGNS[key]));
+      return h('button', { type: 'button', onclick }, signs ? glyph(SIGNS[key]) : null, name);
+    });
     const el = h('div', { className: 'play-tabs', role: 'group', 'aria-label': label }, ...buttons);
     const paint = () =>
       buttons.forEach((b, i) => {
@@ -171,7 +184,7 @@ export function playground(host: Host): Playground {
   const screens = tabs('Screen', SCREENS, (key) => key === at.screen, (key) => {
     at.screen = key;
     fit();
-  });
+  }, 'alone');
   screens.el.classList.add('is-screens');
   const top = h('div', { className: 'play-top' }, pages.el, screens.el);
 
@@ -270,7 +283,7 @@ export function playground(host: Host): Playground {
     const id = `s-${f.key}`;
     const range = h('input', { type: 'range', id, min: String(f.min), max: String(f.max), step: String(f.step), 'aria-describedby': f.hint ? `${id}-hint` : undefined });
     const number = h('input', { type: 'number', className: 'play-number', min: String(f.min), max: String(f.max), step: String(f.step), 'aria-label': `${f.label}, exact value` });
-    const back = h('button', { type: 'button', className: 'play-back', 'aria-label': `Put ${f.label} back to the saved value`, title: 'Back to the saved value' }, '↺');
+    const back = h('button', { type: 'button', className: 'play-back', 'aria-label': `Put ${f.label} back to the saved value`, title: 'Back to the saved value' }, glyph('reset'));
     range.addEventListener('pointerdown', step);
     range.addEventListener('keydown', (e) => /^(Arrow|Page|Home|End)/.test(e.key) && !e.repeat && step());
     range.addEventListener('input', () => put(key, tidy(f, Number(range.value))));
@@ -294,8 +307,9 @@ export function playground(host: Host): Playground {
       range.style.setProperty('--to', spot(Math.max(zero, share(v))));
       range.style.setProperty('--saved', String(share(kept)));
       back.hidden = v === kept;
+      row.classList.toggle('is-changed', v !== kept);
     });
-    return h(
+    const row = h(
       'div',
       { className: 'play-row' },
       h('label', { htmlFor: id }, f.label),
@@ -304,6 +318,7 @@ export function playground(host: Host): Playground {
       range,
       f.hint ? h('p', { className: 'play-hint', id: `${id}-hint` }, f.hint) : null,
     );
+    return row;
   }
 
   function option(f: Setting, value: string, label: string, list: (() => void)[]) {
@@ -318,7 +333,7 @@ export function playground(host: Host): Playground {
   }
   function choice(f: Setting) {
     const hint = f.hint ? h('p', { className: 'play-hint', id: `s-${f.key}-hint` }, f.hint) : null;
-    return h('fieldset', { className: 'play-choice', 'aria-describedby': hint?.id }, h('legend', {}, f.label), ...f.options!.map(([value, label]) => option(f, value, label, paints)), hint);
+    return h('fieldset', { className: 'play-choice', 'aria-describedby': hint?.id }, h('legend', {}, f.label), h('div', { className: `play-options${columns(f.options!.map((o) => o[1]))}` }, ...f.options!.map(([value, label]) => option(f, value, label, paints))), hint);
   }
 
   /** One font after the other with two buttons, or all of them in a list where every font shows itself. */
@@ -359,8 +374,8 @@ export function playground(host: Host): Playground {
       'div',
       { className: 'play-font', role: 'group', 'aria-label': f.label },
       h('span', { className: 'play-font-label' }, f.label),
-      h('button', { type: 'button', 'aria-label': 'Font before', title: 'Font before', onclick: () => turn(-1) }, '‹'),
-      h('button', { type: 'button', 'aria-label': 'Next font', title: 'Next font', onclick: () => turn(1) }, '›'),
+      h('button', { type: 'button', 'aria-label': 'Font before', title: 'Font before', onclick: () => turn(-1) }, glyph('before')),
+      h('button', { type: 'button', 'aria-label': 'Next font', title: 'Next font', onclick: () => turn(1) }, glyph('next')),
       list,
     );
   }
@@ -381,8 +396,8 @@ export function playground(host: Host): Playground {
     state.textContent = n ? `${n} ${n === 1 ? 'setting' : 'settings'} changed, not on your site yet` : 'This is what your site uses';
   };
 
-  const undoButton = h('button', { type: 'button', onclick: () => undo(past, future) }, 'Undo');
-  const redoButton = h('button', { type: 'button', onclick: () => undo(future, past) }, 'Redo');
+  const undoButton = h('button', { type: 'button', onclick: () => undo(past, future) }, glyph('undo'), 'Undo');
+  const redoButton = h('button', { type: 'button', onclick: () => undo(future, past) }, glyph('redo'), 'Redo');
   const resetButton = h(
     'button',
     {
@@ -393,9 +408,10 @@ export function playground(host: Host): Playground {
         say('Reset to defaults.');
       },
     },
+    glyph('reset'),
     'Reset',
   );
-  const compare = h('button', { type: 'button', title: 'Hold it to see the saved look' }, 'Compare');
+  const compare = h('button', { type: 'button', title: 'Hold it to see the saved look' }, glyph('compare'), 'Compare');
   const hold = (on: boolean) => {
     if (comparing === on) return;
     comparing = on;
@@ -423,13 +439,13 @@ export function playground(host: Host): Playground {
       h('h3', {}, title),
       h(
         'div',
-        { className: 'play-chips' },
+        { className: `play-chips${columns(list.map(([name]) => name))}` },
         chip('Saved', back, paints, again),
         ...list.map(([name, values]) => chip(name, () => withPreset(host.look(), area, values), paints, again)),
-        dice ? h('button', { type: 'button', onclick: () => (set({ ...host.look(), ...dice() }), again?.()) }, 'Random') : null,
+        dice ? h('button', { type: 'button', onclick: () => (set({ ...host.look(), ...dice() }), again?.()) }, glyph('random'), 'Random') : null,
       ),
       hint ? h('p', { className: 'play-hint' }, hint) : null,
-      area === 'Motion' ? h('button', { type: 'button', className: 'play-again', onclick: () => replay() }, 'Play again') : null,
+      area === 'Motion' ? h('button', { type: 'button', className: 'play-again', onclick: () => replay() }, glyph('play'), 'Play again') : null,
     );
     return { area, el };
   });
@@ -472,18 +488,21 @@ export function playground(host: Host): Playground {
   paintMine([]);
   keeping(host.kept());
 
+  /** A setting that is not saved yet. Its group and its part get a dot, so it can be found again. */
+  const isNew = (f: Setting) => host.look()[f.key as Key] !== host.saved()[f.key as Key];
   const entries = LOOK.map((part) => {
     const items = part.fields.map((f) => ({
       el: f.fonts ? fonts(f) : f.type === 'choice' ? choice(f) : slider(f),
       text: `${part.area} ${part.title} ${f.label} ${f.hint ?? ''} ${f.key} ${(f.options ?? []).map((o) => o[1]).join(' ')}`.toLowerCase(),
     }));
     const name = `${part.area}: ${part.title}`;
-    const box = h('details', { className: 'play-group', open: at.groups[name] ?? part.open ?? false }, h('summary', {}, part.title), ...items.map((x) => x.el), part.shows === 'hover' ? h('button', { type: 'button', className: 'play-again', onclick: () => showMenu(true) }, 'Show it') : null);
+    const box = h('details', { className: 'play-group', open: at.groups[name] ?? part.open ?? false }, h('summary', {}, part.title), ...items.map((x) => x.el), part.shows === 'hover' ? h('button', { type: 'button', className: 'play-again', onclick: () => showMenu(true) }, glyph('play'), 'Show it') : null);
     box.addEventListener('toggle', () => {
       if (search.value.trim()) return;
       at.groups[name] = box.open;
       remember();
     });
+    paints.push(() => box.classList.toggle('is-changed', part.fields.some(isNew)));
     return { part, name, box, items };
   });
   const areas = tabs('Settings for', AREAS.map((a) => [a, a]), (key) => key === at.area, (key) => {
@@ -494,8 +513,9 @@ export function playground(host: Host): Playground {
     const page = OWN[at.area] ?? '/';
     if (pageOf(at.page) !== page) open(page === '/' ? site : page);
     paintArea();
-  });
+  }, 'with the word');
   areas.el.classList.add('play-areas');
+  paints.push(() => AREAS.forEach((a, i) => areas.el.children[i].classList.toggle('is-changed', LOOK.some((p) => p.area === a && p.fields.some(isNew)))));
   const search = h('input', { type: 'search', className: 'play-search', placeholder: 'Find a setting…', 'aria-label': 'Find a setting' });
   /** Shows the settings of the open part, or all that have the word in them. */
   function paintArea() {

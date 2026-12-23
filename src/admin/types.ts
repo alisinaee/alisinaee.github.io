@@ -12,6 +12,8 @@ export interface Field {
   title?: string;
   noun?: string;
   half?: boolean;
+  /** This field starts a new card, with this title. */
+  card?: string;
 }
 
 export interface Group {

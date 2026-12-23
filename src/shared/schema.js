@@ -8,7 +8,7 @@ import { SETTINGS, upgradeLook } from './settings.js';
  *   type: 'text'|'long'|'url'|'email'|'month'|'image'|'file'|'tags'|'lines'|'list'|'range'|'choice'|'count',
  *   hint?: string, max?: number, required?: boolean, placeholder?: string,
  *   fields?: Field[], title?: string, noun?: string,
- *   min?: number, step?: number, unit?: string, options?: [string, string][], fallback?: any, half?: boolean
+ *   min?: number, step?: number, unit?: string, options?: [string, string][], fallback?: any, half?: boolean, card?: string
  * }} Field
  * @typedef {{ key: string, label: string, place: string, intro?: string, fields?: Field[], list?: Field }} Group
  */
@@ -38,12 +38,12 @@ export const GROUPS = [
       { key: 'name', label: 'Name', type: 'text', max: 60, required: true },
       { key: 'role', label: 'Role', type: 'text', max: 60, half: true },
       { key: 'role2', label: 'Second role', type: 'text', max: 60, half: true },
-      { key: 'phone', label: 'Phone', type: 'text', max: 30, half: true, placeholder: '+98 …', hint: 'Public. Leave empty to hide it.' },
+      { key: 'phone', card: 'Phone and place', label: 'Phone', type: 'text', max: 30, half: true, placeholder: '+98 …', hint: 'Public. Leave empty to hide it.' },
       { key: 'place', label: 'Location', type: 'text', max: 60, half: true },
-      { key: 'intro', label: 'What you do, in one sentence', type: 'long', max: 160 },
+      { key: 'intro', card: 'In the first box', label: 'What you do, in one sentence', type: 'long', max: 160 },
       { key: 'skills', label: 'Main skills', type: 'tags', hint: 'Shown in the first box. Separate with commas.' },
       { key: 'status', label: 'Availability', type: 'text', max: 90 },
-      { key: 'resume', label: 'Your own résumé file', type: 'file', hint: 'PDF. The site makes one from your data by itself. This one is only used if you choose it in the Playground under PDF.' },
+      { key: 'resume', card: 'Résumé', label: 'Your own résumé file', type: 'file', hint: 'PDF. The site makes one from your data by itself. This one is only used if you choose it in the Playground under PDF.' },
     ],
   },
   {

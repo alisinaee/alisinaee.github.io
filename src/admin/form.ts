@@ -1,21 +1,6 @@
 import { h } from '../shared/dom';
+import { glyph } from '../shared/icons';
 import { blank, type Field } from './types';
-
-const ICONS: Record<string, string> = {
-  up: 'm6 14.500 6-6 6 6',
-  down: 'm6 9.500 6 6 6-6',
-  remove: 'M6.500 6.500l11 11M17.500 6.500l-11 11',
-  add: 'M12 5.500v13M5.500 12h13',
-};
-export function icon(name: keyof typeof ICONS | string) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('aria-hidden', 'true');
-  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('d', ICONS[name]);
-  svg.append(path);
-  return svg;
-}
 
 export interface FormContext {
   /** called after every edit, with the place on the site that shows it */
@@ -24,6 +9,42 @@ export interface FormContext {
   /** Where a file can be seen now. A new one may not be online yet. */
   seen: (url: string) => string;
   notice: (text: string, undo?: () => void) => void;
+}
+
+/** A form in cards: fields that belong together share one, and every list stands on its own. */
+export function cards(fields: Field[], target: any, path: string, ctx: FormContext, open?: () => string | undefined): HTMLElement[] {
+  const parts: HTMLElement[] = [];
+  let card: HTMLElement | null = null;
+  for (const f of fields) {
+    const el = control(f, target, path, ctx, open);
+    if (f.type === 'list') {
+      parts.push(el);
+      card = null;
+      continue;
+    }
+    if (!card || f.card) {
+      card = h('div', { className: 'card fields' });
+      parts.push(h('section', { className: 'part' }, f.card ? h('h3', {}, f.card) : null, card));
+    }
+    card.append(el);
+  }
+  return parts;
+}
+
+/** What tells an entry apart from the others, for the small line under its name. */
+function about(x: any): string {
+  const year = (month: unknown) => String(month ?? '').slice(0, 4);
+  const count = (n: number, what: string) => `${n} ${n === 1 ? what : `${what}s`}`;
+  const [from, to] = [year(x.start), x.end ? year(x.end) : 'now'];
+  const all: unknown[] =
+    'company' in x
+      ? [x.company, from && (from === to ? from : `${from} to ${to}`)]
+      : 'repo' in x
+        ? [x.repo, x.stars ? count(x.stars, 'star') : '']
+        : 'items' in x
+          ? [x.note, count(x.items.length, 'skill')]
+          : [x.value ?? x.text ?? x.downloads ?? (x.note || String(x.url ?? '').replace(/^https?:\/\/(www\.)?/, ''))];
+  return all.filter(Boolean).join(' · ');
 }
 
 let ids = 0;
@@ -146,6 +167,7 @@ export function list(field: Field, target: any, path: string, ctx: FormContext, 
   const items: any[] = (target[field.key] ??= []);
   const root = h('div', { className: 'list', 'data-path': join(path, field.key) });
   const rows = h('ol', {});
+  const pictures = (field.fields ?? []).some((f) => f.key === 'icon');
   let shown: any = null;
   const name = (x: any) => String(x[field.title ?? 'name'] || '').trim() || `New ${field.noun}`;
 
@@ -176,10 +198,11 @@ export function list(field: Field, target: any, path: string, ctx: FormContext, 
       ...items.map((x, i) => {
         const isOpen = shown === x;
         const title = h('span', { className: 'entry-title' }, name(x));
+        const line = h('span', { className: 'entry-line' }, about(x));
         const bodyId = `e${++ids}`;
         const place = slugOf ? () => slugOf(x) : open;
         const body = isOpen
-          ? h('div', { className: 'entry-body fields', id: bodyId }, ...(field.fields ?? []).map((f) => control(f, x, join(path, field.key, i), { ...ctx, changed: (p) => ((title.textContent = name(x)), ctx.changed(p)) }, place)))
+          ? h('div', { className: 'entry-body fields', id: bodyId }, ...(field.fields ?? []).map((f) => control(f, x, join(path, field.key, i), { ...ctx, changed: (p) => ((title.textContent = name(x)), (line.textContent = about(x)), ctx.changed(p)) }, place)))
           : null;
         return h(
           'li',
@@ -202,12 +225,13 @@ export function list(field: Field, target: any, path: string, ctx: FormContext, 
                   ctx.changed((shown ? place : open)?.());
                 },
               },
-              x.icon ? h('img', { src: ctx.seen(x.icon), alt: '' }) : null,
-              title,
+              x.icon ? h('img', { src: ctx.seen(x.icon), alt: '' }) : pictures ? h('span', { className: 'entry-letter', 'aria-hidden': 'true' }, name(x)[0]) : null,
+              h('span', { className: 'entry-text' }, title, line),
             ),
-            h('button', { type: 'button', className: 'tool', 'data-up': '', 'aria-label': `Move ${name(x)} up`, disabled: i === 0, onclick: () => move(i, -1) }, icon('up')),
-            h('button', { type: 'button', className: 'tool', 'data-down': '', 'aria-label': `Move ${name(x)} down`, disabled: i === items.length - 1, onclick: () => move(i, 1) }, icon('down')),
-            h('button', { type: 'button', className: 'tool', 'aria-label': `Remove ${name(x)}`, onclick: () => remove(i) }, icon('remove')),
+            h('button', { type: 'button', className: 'tool', 'data-up': '', 'aria-label': `Move ${name(x)} up`, disabled: i === 0, title: 'Move up', onclick: () => move(i, -1) }, glyph('up')),
+            h('button', { type: 'button', className: 'tool', 'data-down': '', 'aria-label': `Move ${name(x)} down`, disabled: i === items.length - 1, title: 'Move down', onclick: () => move(i, 1) }, glyph('down')),
+            h('button', { type: 'button', className: 'tool', 'aria-label': `Remove ${name(x)}`, title: 'Remove', onclick: () => remove(i) }, glyph('remove')),
+            h('span', { className: 'entry-sign' }, glyph('down')),
           ),
           body,
         );
@@ -228,7 +252,7 @@ export function list(field: Field, target: any, path: string, ctx: FormContext, 
         rows.lastElementChild?.querySelector<HTMLElement>('input:not([type=file]), textarea')?.focus();
       },
     },
-    icon('add'),
+    glyph('add'),
     `Add ${field.noun}`,
   );
   render();

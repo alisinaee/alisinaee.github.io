@@ -2,12 +2,13 @@ import '../shared/fonts.css';
 import './styles.css';
 import { playground, type Kept, type Playground } from '../playground/playground';
 import { h } from '../shared/dom';
+import { glyph, type Glyph } from '../shared/icons';
 import { carry } from '../shared/edits.js';
 import type { Look } from '../shared/look.js';
 import { slugs, workItems } from '../shared/render.js';
 import { cleanLook } from '../shared/schema.js';
 import { ApiError, server } from './api';
-import { control, list, type FormContext } from './form';
+import { cards, list, type FormContext } from './form';
 import { repository } from './github';
 import { GROUPS } from './types';
 
@@ -85,6 +86,13 @@ const steps = () =>
     h('li', {}, 'Press “Generate token”, copy the token and paste it here.'),
   );
 
+/** The pages before the panel: one card in the middle. */
+function door(card: HTMLElement) {
+  app.className = 'door';
+  card.prepend(h('img', { className: 'door-sign', src: '/favicon.svg', alt: '' }));
+  app.replaceChildren(card);
+}
+
 function gate(o: { title: string; text?: string; more?: Node; fields: [string, string, string, string?][]; stay?: boolean; action: string; run: (v: Record<string, string>) => Promise<void> }) {
   const error = h('p', { className: 'error', role: 'alert' });
   const inputs = o.fields.map(([name, label, auto, type]) => ({ name, label, el: h('input', { type: type ?? 'password', id: `g-${name}`, name, autocomplete: auto, required: true }) }));
@@ -115,7 +123,7 @@ function gate(o: { title: string; text?: string; more?: Node; fields: [string, s
     error,
     button,
   );
-  app.replaceChildren(form);
+  door(form);
   inputs[0]?.el.focus();
 }
 
@@ -151,7 +159,7 @@ const signIn = () =>
 function setup() {
   const code = new URLSearchParams(location.hash.slice(1)).get('setup');
   if (!code) {
-    app.replaceChildren(
+    door(
       h('div', { className: 'gate' }, h('h1', {}, 'Almost there'), h('p', {}, 'No password is set yet. Open the setup link that the server printed in the terminal. It proves that this site is yours.')),
     );
     return;
@@ -215,10 +223,11 @@ const upload: FormContext['upload'] = async (file, kind, key) => {
 
 let play: Playground;
 const state = h('p', { className: 'state', role: 'status' });
-const save = h('button', { type: 'button', className: 'button is-main', onclick: () => store() }, 'Save');
+const save = h('button', { type: 'button', className: 'button is-main', title: 'Cmd or Ctrl and S', onclick: () => store() }, 'Save');
 const discard = h('button', { type: 'button', className: 'button discard', onclick: () => revert() }, 'Discard');
 const main = h('main', { className: 'editor', tabIndex: -1 });
 const nav = h('nav', { 'aria-label': 'Parts of your site' });
+const me = h('div', { className: 'me' });
 const toggle = h('button', { type: 'button', className: 'button preview-toggle', onclick: () => previewing(!app.classList.contains('is-preview')) });
 /** On a small screen the preview takes the place of the form. */
 function previewing(on: boolean) {
@@ -240,8 +249,10 @@ let progress: string | Node = '';
 function mark() {
   const d = dirty();
   state.replaceChildren(d ? 'Unsaved changes' : progress || 'Everything is saved');
+  state.dataset.is = d ? 'new' : repo && hasLocalChanges && !githubConnected ? 'here' : 'saved';
   save.disabled = !d;
   discard.hidden = !d;
+  paintMe();
   rememberLook();
 }
 function touched(at?: string) {
@@ -253,15 +264,30 @@ function touched(at?: string) {
 
 const ctx: FormContext = { changed: (at) => touched(at), upload, seen: (url) => fresh[url] ?? url, notice };
 
+/** These are about the site itself, and all others are about its owner. */
+const ABOUT_SITE = ['menu', 'look', 'site'];
 function paintNav() {
-  nav.replaceChildren(
-    ...[...GROUPS.map((g) => [g.key, g.label] as const), ['account', 'Account'] as const].map(([key, label]) =>
-      h('a', { href: `#${key}`, 'aria-current': key === current ? 'page' : undefined }, label),
-    ),
-  );
+  const link = (key: string, label: string) => {
+    const n = GROUPS.find((g) => g.key === key)?.list ? draft[key].length : 0;
+    return h('a', { href: `#${key}`, 'aria-current': key === current ? 'page' : undefined }, h('span', { className: `tile is-${key}` }, glyph(key as Glyph)), label, n ? h('span', { className: 'count', 'aria-hidden': 'true' }, String(n)) : null);
+  };
+  const links = (ofSite: boolean) => GROUPS.filter((g) => ABOUT_SITE.includes(g.key) === ofSite).map((g) => link(g.key, g.label));
+  nav.replaceChildren(h('p', { className: 'nav-title' }, 'Content'), ...links(false), h('p', { className: 'nav-title' }, 'Site'), ...links(true), link('account', 'Account'));
   nav.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 let current = GROUPS[0].key;
+
+/** Whose site this is, above the list of its parts. */
+let shownMe = '';
+function paintMe() {
+  const { photo, name } = draft.profile;
+  if (shownMe === `${photo} ${name}`) return;
+  shownMe = `${photo} ${name}`;
+  me.replaceChildren(h('img', { src: photo ? ctx.seen(photo) : '/favicon.svg', alt: '' }), h('div', {}, h('h1', {}, name || 'Your site'), h('p', {}, location.host)));
+}
+
+const head = (title: string, text?: string) => h('header', { className: 'head' }, h('h2', {}, title), text ? h('p', { className: 'intro' }, text) : null);
+const card = (title: string, ...body: (Node | null)[]) => h('section', { className: 'part' }, h('h3', {}, title), h('div', { className: 'card' }, ...body));
 
 function show(key: string) {
   const g = GROUPS.find((x) => x.key === key);
@@ -282,10 +308,10 @@ function show(key: string) {
   }
   if (!g) {
     main.replaceChildren(...account());
-    return mark();
+    return touched();
   }
   place = g.place;
-  const parts: (Node | null)[] = [h('h2', {}, g.label), g.intro ? h('p', { className: 'intro' }, g.intro) : null];
+  const parts: Node[] = [head(g.label, g.intro)];
   if (g.key === 'projects') parts.push(github());
   if (g.list) {
     const previewPlace = (x: any) => {
@@ -299,8 +325,8 @@ function show(key: string) {
     };
     parts.push(list(g.list, draft, '', ctx, () => g.place, previewPlace));
   }
-  else parts.push(h('div', { className: 'fields' }, ...(g.fields ?? []).map((f) => control(f, draft[g.key], g.key, ctx, () => g.place))));
-  main.replaceChildren(...parts.filter((p): p is Node => p !== null));
+  else parts.push(...cards(g.fields ?? [], draft[g.key], g.key, ctx, () => g.place));
+  main.replaceChildren(...parts);
   touched();
 }
 
@@ -331,6 +357,7 @@ async function store() {
   if (!dirty() || save.disabled) return;
   save.disabled = true;
   state.textContent = 'Saving…';
+  state.dataset.is = 'busy';
   const sent = JSON.stringify(draft);
   try {
     const out = await api('PUT', '/api/content', { content: draft, tag });
@@ -521,7 +548,7 @@ function github() {
     button.disabled = false;
     button.textContent = 'Update from GitHub';
   });
-  return h('div', { className: 'github' }, button, out);
+  return h('div', { className: 'card github' }, h('div', { className: 'github-head' }, h('p', {}, h('strong', {}, 'GitHub'), ' Gets the newest number of stars, and shows what is not on your site yet.'), button), out);
 }
 
 // ------------------------------------------------------------------- account
@@ -571,25 +598,27 @@ function account(): Node[] {
     if (!repo) return [];
     if (githubConnected) {
       return [
-        h('h3', {}, 'Publish to GitHub'),
-        h('p', { className: 'intro' }, `Connected to ${repo}. Every Save commits to GitHub and updates the live site.`),
-        h(
-          'div',
-          { className: 'row' },
+        card(
+          'Publish to GitHub',
+          h('p', { className: 'intro' }, `Connected to ${repo}. Every Save commits to GitHub and updates the live site.`),
           h(
-            'button',
-            {
-              type: 'button',
-              className: 'button',
-              onclick: async () => {
-                await api('DELETE', '/api/github-token');
-                githubConnected = false;
-                progress = '';
-                show('account');
-                notice('Disconnected from GitHub. Saves now stay in this browser.');
+            'div',
+            { className: 'row' },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'button',
+                onclick: async () => {
+                  await api('DELETE', '/api/github-token');
+                  githubConnected = false;
+                  progress = '';
+                  show('account');
+                  notice('Disconnected from GitHub. Saves now stay in this browser.');
+                },
               },
-            },
-            'Disconnect GitHub',
+              'Disconnect GitHub',
+            ),
           ),
         ),
       ];
@@ -597,7 +626,7 @@ function account(): Node[] {
     const tokenInput = h('input', { type: 'password', id: 'gh-token', autocomplete: 'off', required: true });
     const stayBox = h('input', { type: 'checkbox' });
     const tokenError = h('p', { className: 'error', role: 'alert' });
-    const connectBtn = h('button', { type: 'submit', className: 'button' }, 'Connect GitHub');
+    const connectBtn = h('button', { type: 'submit', className: 'button is-main' }, 'Connect GitHub');
     const connectForm = h(
       'form',
       {
@@ -636,10 +665,7 @@ function account(): Node[] {
       h('div', { className: 'field' }, tokenError, connectBtn),
     );
     return [
-      h('h3', {}, 'Publish to GitHub'),
-      h('p', { className: 'intro' }, 'Right now, saves stay only in this browser. Connect a GitHub token if you want Save to publish changes live to GitHub.'),
-      steps(),
-      connectForm,
+      card('Publish to GitHub', h('p', { className: 'intro' }, 'Right now, saves stay only in this browser. Connect a GitHub token if you want Save to publish changes live to GitHub.'), steps(), connectForm),
     ];
   };
   /** Loads something from the earlier edits. Only when it was all of them, the next save lets go of them. */
@@ -666,85 +692,91 @@ function account(): Node[] {
     );
   /** Edits of this browser that are not in use. */
   const earlier = (): Node[] => [
-    h('h3', {}, 'Your earlier edits'),
-    h('p', { className: 'intro' }, 'You saved these in this browser some time ago. They are not in use. "The look" is everything in the Playground, and "everything" also brings the texts of that time back.'),
-    h(
-      'div',
-      { className: 'row' },
-      loader('Load the look', false, () => ({ ...draft, look: { ...older.look } })),
-      loader('Load everything', true, () => structuredClone(older)),
+    card(
+      'Your earlier edits',
+      h('p', { className: 'intro' }, 'You saved these in this browser some time ago. They are not in use. "The look" is everything in the Playground, and "everything" also brings the texts of that time back.'),
       h(
-        'button',
-        {
-          type: 'button',
-          className: 'button',
-          onclick: async () => {
-            if (!confirm('Delete your earlier edits? They cannot be brought back.')) return;
-            await api('DELETE', '/api/old');
-            older = null;
-            show('account');
+        'div',
+        { className: 'row' },
+        loader('Load the look', false, () => ({ ...draft, look: { ...older.look } })),
+        loader('Load everything', true, () => structuredClone(older)),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'button',
+            onclick: async () => {
+              if (!confirm('Delete your earlier edits? They cannot be brought back.')) return;
+              await api('DELETE', '/api/old');
+              older = null;
+              show('account');
+            },
           },
-        },
-        'Delete them',
+          'Delete them',
+        ),
       ),
     ),
   ];
   return [
-    h('h2', {}, 'Account'),
+    head('Account'),
     ...(older && !olderUsed ? earlier() : []),
-    ...(repo ? githubAccount() : [h('h3', {}, 'Password'), form]),
-    h('h3', {}, 'Backup'),
-    h('p', { className: 'intro' }, `${repo ? (githubConnected ? 'GitHub keeps every version' : 'Saves stay in this browser until you connect GitHub') : 'The server keeps your last 20 versions'}. You can also keep a copy yourself.`),
-    h(
-      'div',
-      { className: 'row' },
+    ...(repo ? githubAccount() : [card('Password', form)]),
+    card(
+      'Backup',
+      h('p', { className: 'intro' }, `${repo ? (githubConnected ? 'GitHub keeps every version' : 'Saves stay in this browser until you connect GitHub') : 'The server keeps your last 20 versions'}. You can also keep a copy yourself.`),
       h(
-        'button',
-        {
-          type: 'button',
-          className: 'button',
-          onclick: () => {
-            const url = URL.createObjectURL(new Blob([JSON.stringify(draft, null, 2)], { type: 'application/json' }));
-            h('a', { href: url, download: `resume-${new Date().toISOString().slice(0, 10)}.json` }).click();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-          },
-        },
-        'Download a copy',
-      ),
-      h('button', { type: 'button', className: 'button', onclick: () => file.click() }, 'Load a copy'),
-      file,
-      repo && !githubConnected && hasLocalChanges
-        ? h(
-            'button',
-            {
-              type: 'button',
-              className: 'button',
-              onclick: async () => {
-                if (!confirm('Go back to the site as it is online? Your edits in this browser are deleted.')) return;
-                await api('DELETE', '/api/local');
-                for (const k of Object.keys(fresh)) delete fresh[k];
-                const out = await api('GET', '/api/content');
-                draft = out.content;
-                tag = out.tag;
-                startFrom(out);
-                older = null;
-                olderUsed = false;
-                hasLocalChanges = false;
-                progress = '';
-                isSaved(draft);
-                play.paint();
-                show('account');
-                notice('Reset to the published site.');
-              },
+        'div',
+        { className: 'row' },
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'button',
+            onclick: () => {
+              const url = URL.createObjectURL(new Blob([JSON.stringify(draft, null, 2)], { type: 'application/json' }));
+              h('a', { href: url, download: `resume-${new Date().toISOString().slice(0, 10)}.json` }).click();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
             },
-            'Reset browser changes',
-          )
-        : null,
-      repo ? h('a', { className: 'button', href: `https://github.com/${repo}/commits/${branch}/data/content.json`, target: '_blank', rel: 'noopener' }, 'All versions') : null,
+          },
+          'Download a copy',
+        ),
+        h('button', { type: 'button', className: 'button', onclick: () => file.click() }, 'Load a copy'),
+        file,
+        repo && !githubConnected && hasLocalChanges
+          ? h(
+              'button',
+              {
+                type: 'button',
+                className: 'button',
+                onclick: async () => {
+                  if (!confirm('Go back to the site as it is online? Your edits in this browser are deleted.')) return;
+                  await api('DELETE', '/api/local');
+                  for (const k of Object.keys(fresh)) delete fresh[k];
+                  const out = await api('GET', '/api/content');
+                  draft = out.content;
+                  tag = out.tag;
+                  startFrom(out);
+                  older = null;
+                  olderUsed = false;
+                  hasLocalChanges = false;
+                  progress = '';
+                  isSaved(draft);
+                  play.paint();
+                  show('account');
+                  notice('Reset to the published site.');
+                },
+              },
+              'Reset browser changes',
+            )
+          : null,
+        repo ? h('a', { className: 'button', href: `https://github.com/${repo}/commits/${branch}/data/content.json`, target: '_blank', rel: 'noopener' }, 'All versions') : null,
+      ),
     ),
-    h('h3', {}, 'This device'),
-    ...(repo ? [h('p', { className: 'intro' }, 'Signing out forgets your session and any saved token on this device. To switch a GitHub token off everywhere, ', outside('https://github.com/settings/personal-access-tokens', 'delete it on GitHub'), '.')] : []),
-    h('div', { className: repo ? 'row' : '' }, h('button', { type: 'button', className: 'button', onclick: async () => (await api('POST', '/api/logout', {}), (draft = undefined), location.reload()) }, 'Sign out')),
+    card(
+      'This device',
+      repo ? h('p', { className: 'intro' }, 'Signing out forgets your session and any saved token on this device. To switch a GitHub token off everywhere, ', outside('https://github.com/settings/personal-access-tokens', 'delete it on GitHub'), '.') : null,
+      h('div', { className: repo ? 'row' : '' }, h('button', { type: 'button', className: 'button', onclick: async () => (await api('POST', '/api/logout', {}), (draft = undefined), location.reload()) }, 'Sign out')),
+    ),
   ];
 }
 
@@ -792,8 +824,8 @@ async function open() {
   });
   app.className = 'panel';
   app.replaceChildren(
-    h('header', { className: 'bar' }, h('h1', {}, 'Your site'), state, toggle, h('a', { className: 'button view', href: '/', target: '_blank', rel: 'noopener' }, 'View site'), discard, save),
-    nav,
+    h('div', { className: 'side' }, me, nav),
+    h('header', { className: 'bar' }, state, toggle, h('a', { className: 'button view', href: '/', target: '_blank', rel: 'noopener' }, glyph('open'), 'View site'), discard, save),
     main,
     h('aside', { className: 'preview', 'aria-label': 'Preview' }, play.stage),
   );
@@ -827,7 +859,7 @@ async function start() {
 }
 start().catch((err: ApiError) => {
   if (err.status === 401) return signIn();
-  app.replaceChildren(
+  door(
     h(
       'div',
       { className: 'gate' },
