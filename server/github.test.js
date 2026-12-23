@@ -2,8 +2,10 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, test } from 'node:test';
+import { gzipSync } from 'node:zlib';
 import { repository } from '../src/admin/github.ts';
 import { contentHash } from '../src/shared/look.js';
+import { settled } from '../src/shared/own.ts';
 import { cleanContent } from '../src/shared/schema.js';
 import { DEFAULT_LOOK } from '../src/shared/settings.js';
 import { fakeGitHub, nameOf } from './fake-github.js';
@@ -39,8 +41,9 @@ describe('the admin panel on GitHub', () => {
   function browser(content = sample) {
     globalThis.sessionStorage = storage();
     globalThis.localStorage = storage();
-    const site = { online: content, calls: [] };
+    const site = { online: content, calls: [], earlier: null };
     globalThis.fetch = async (url, init) => {
+      if (String(url) === '/earlier.bin') return site.earlier ? new Response(gzipSync(JSON.stringify(site.earlier))) : new Response('', { status: 404 });
       if (String(url) !== '/content.json') return site.github ? git.fetch(url, init) : assert.fail(`Nothing should be asked: ${url}`);
       site.calls.push(url);
       return new Response(text(site.online), { headers: { 'Content-Type': 'application/json' } });
@@ -59,7 +62,7 @@ describe('the admin panel on GitHub', () => {
     assert.deepEqual(await panel('GET', '/api/session'), { signedIn: true, needsSetup: false, github: false });
 
     const loaded = await panel('GET', '/api/content');
-    assert.deepEqual(loaded, { content: sample, tag: 'published', local: false, online: sample, base: contentHash(sample), old: null });
+    assert.deepEqual(loaded, { content: sample, tag: 'published', local: false, online: sample, base: contentHash(sample), old: null, back: false });
     assert.deepEqual(site.calls, ['/content.json']);
 
     loaded.content.profile.role = 'Edited here';
@@ -117,27 +120,91 @@ describe('the admin panel on GitHub', () => {
     assert.deepEqual([...localStorage.all.keys()].sort(), ['demo-content', 'demo-from']);
   });
 
-  test('edits of an older panel that started from something unknown wait until they are loaded', async () => {
-    browser();
-    const from = (white) => {
-      localStorage.setItem('demo-content', JSON.stringify(before({ ...sample, look: { ...sample.look, white } })));
-      localStorage.setItem('demo-base', 'unknown');
-    };
-    from(72);
-    for (const turn of ['first', 'second']) {
-      const now = await open()('GET', '/api/content');
-      assert.deepEqual([now.local, now.content, now.old.look.white], [false, sample, 72], turn);
-    }
-    // New edits do not touch the ones that wait.
-    await open()('PUT', '/api/content', { content: { ...sample, look: { ...sample.look, white: 90 } } });
+  /** Everything that is new in the texts of the site. */
+  const newer = cleanContent({ ...sample, profile: { ...sample.profile, status: 'Newer' }, experience: [{ ...sample.experience[0], name: 'New job' }, ...sample.experience] });
+  /** What an older panel kept: the edits, and only a name for the version they started from. */
+  const older = (white, base = contentHash(before(sample))) => {
+    localStorage.setItem('demo-content', JSON.stringify(before({ ...sample, profile: { ...sample.profile, role: 'Mine' }, look: { ...sample.look, white } })));
+    if (base) localStorage.setItem('demo-base', base);
+  };
+  const mine = ({ content: c }) => [c.look.white, c.profile.role, c.profile.status, c.experience.length];
+  const both = [72, 'Mine', 'Newer', newer.experience.length];
+
+  test('edits of an older panel stay in use when an update changes the texts of the site', async () => {
+    const site = browser(newer);
+    site.earlier = [{ base: 'other', content: { ...sample, skills: [] } }, { base: contentHash(before(sample)), content: before(sample) }];
+    older(72);
     const now = await open()('GET', '/api/content');
-    assert.deepEqual([now.content.look.white, now.old.look.white], [90, 72]);
-    // When others have to wait, the look of the first ones is among the kept looks.
-    from(60);
-    assert.equal((await open()('GET', '/api/content')).old.look.white, 60);
-    assert.deepEqual((await open()('GET', '/api/looks')).kept.map((k) => [k.name, k.look.white]), [['Mine 1', 72]]);
+    assert.deepEqual([now.local, now.old, now.back, mine(now)], [true, null, false, both]);
+    // From now on this browser knows what they started from.
+    assert.deepEqual([...localStorage.all.keys()].sort(), ['demo-content', 'demo-from']);
+    site.earlier = null;
+    site.online = cleanContent({ ...newer, profile: { ...newer.profile, status: 'Newest' } });
+    assert.deepEqual(mine(await open()('GET', '/api/content')), [72, 'Mine', 'Newest', newer.experience.length]);
+  });
+
+  test('edits stay in use when nothing says what they started from', async () => {
+    for (const base of ['unknown', null]) {
+      const site = browser(newer);
+      site.earlier = [{ base: 'other', content: { ...sample, skills: [], about: { ...sample.about, summary: 'Other' } } }, { base: 'one', content: before(sample) }];
+      older(72, base);
+      assert.deepEqual(mine(await open()('GET', '/api/content')), both, base);
+      // Without the earlier versions what was saved wins, and the next visit tries again.
+      browser(newer);
+      older(72, base);
+      const kept = new Map(localStorage.all);
+      const now = await open()('GET', '/api/content');
+      assert.deepEqual([now.local, ...mine(now).slice(0, 2)], [true, 72, 'Mine'], base);
+      assert.deepEqual(localStorage.all, kept, base);
+    }
+  });
+
+  test('edits that an update had put aside are in use again', async () => {
+    for (const from of [null, sample]) {
+      const site = browser(newer);
+      site.earlier = [{ base: 'one', content: before(sample) }];
+      older(72, null);
+      localStorage.setItem('demo-old', localStorage.getItem('demo-content'));
+      localStorage.removeItem('demo-content');
+      if (from) localStorage.setItem('demo-old-from', JSON.stringify(from));
+      const now = await open()('GET', '/api/content');
+      assert.deepEqual([now.local, now.old, now.back, mine(now)], [true, null, true, both]);
+      const again = await open()('GET', '/api/content');
+      assert.deepEqual([again.back, mine(again), [...localStorage.all.keys()].sort()], [false, both, ['demo-content', 'demo-from']]);
+    }
+  });
+
+  test('newer edits do not touch the ones that were put aside, and those can still be loaded', async () => {
+    const site = browser(newer);
+    localStorage.setItem('demo-old', JSON.stringify(before({ ...sample, look: { ...sample.look, white: 60 } })));
+    localStorage.setItem('demo-content', JSON.stringify({ ...sample, look: { ...sample.look, white: 90 } }));
+    localStorage.setItem('demo-from', JSON.stringify(sample));
+    const now = await open()('GET', '/api/content');
+    assert.deepEqual([now.content.look.white, now.content.profile.status, now.old.look.white, now.back], [90, 'Newer', 60, false]);
+    assert.equal(site.calls.length, 1);
     await open()('DELETE', '/api/old');
     assert.equal((await open()('GET', '/api/content')).old, null);
+  });
+
+  test('while GitHub is connected the edits of this browser wait, and after that they are in use again', async () => {
+    const site = browser();
+    older(72);
+    site.github = true;
+    const panel = open();
+    await panel('POST', '/api/github-token', { token: 'may-write' });
+    const remote = await panel('GET', '/api/content');
+    assert.deepEqual([remote.content.look.white, remote.old.look.white], [sample.look.white, 72]);
+    assert.equal(await settled(sample), null);
+    await panel('DELETE', '/api/github-token');
+    site.earlier = [];
+    const now = await panel('GET', '/api/content');
+    assert.deepEqual([now.content.look.white, now.old, now.back], [72, null, true]);
+    // When others have to wait, the look of the first ones is among the kept looks.
+    for (const white of [60, 50]) {
+      older(white);
+      await panel('POST', '/api/github-token', { token: 'may-write' });
+    }
+    assert.deepEqual(JSON.parse(localStorage.getItem('demo-looks')).map((k) => [k.name, k.look.white]), [['Mine 1', 60]]);
   });
 
   test('a save that this browser has no room for leaves the last one as it was', async () => {

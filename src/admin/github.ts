@@ -2,6 +2,7 @@ import { onTop } from '../shared/edits.js';
 import { dropLook, joinLooks, keepLook, readKept } from '../shared/kept.js';
 import { contentHash } from '../shared/look.js';
 import { mediaName } from '../shared/media.js';
+import { settled } from '../shared/own.ts';
 import { listRepos } from '../shared/repos.js';
 import { cleanContent, ContentError, GROUPS } from '../shared/schema.js';
 import { ApiError, type Api } from './api.ts';
@@ -28,6 +29,8 @@ const DEMO_MEDIA = 'demo-media';
 /** edits that are not in use now, and what they started from */
 const DEMO_OLD = 'demo-old';
 const DEMO_OLD_FROM = 'demo-old-from';
+/** says that they are not in use because GitHub is, see shared/own.ts */
+const DEMO_WAIT = 'demo-wait';
 /** "name:password", hashed */
 const ACCOUNT = '36c8ee0270a91d0d2dea3893c9ec3c1e538ea85675974e5af520294f369d77e1';
 const CONTENT = 'data/content.json';
@@ -76,11 +79,10 @@ function readable(key: string): any {
   }
 }
 
-/** Edits that this browser keeps, on top of the version that is online. Nothing when it is not known what they started from. */
-function edited(online: any, key: string, from: string, base: string | null = null): any {
+/** Edits on top of the version that is online. Nothing when there are none, or when they cannot be read. */
+function edited(kept: { edits: any; from?: any } | null, online: any): any {
   try {
-    const edits = readJsonStorage<any>(key);
-    return edits && onTop({ edits, from: readJsonStorage(from), base }, online);
+    return kept?.edits ? onTop(kept, online) : null;
   } catch {
     return null;
   }
@@ -97,9 +99,10 @@ function keepAll(values: Record<string, string>) {
   }
 }
 
-/** Edits that are not in use wait until they are loaded or deleted. Of the ones that waited before, the look goes to the kept looks. */
+/** With GitHub the site is what is there. Edits of this browser wait until they are loaded or deleted. Of the ones that waited before, the look goes to the kept looks. */
 function setAside() {
-  const [edits, from] = [DEMO_CONTENT, DEMO_FROM].map((key) => localStorage.getItem(key));
+  const [edits, from, old] = [DEMO_CONTENT, DEMO_FROM, DEMO_OLD].map((key) => localStorage.getItem(key));
+  if (edits || old) localStorage.setItem(DEMO_WAIT, '1');
   if (!edits || !readable(DEMO_CONTENT)) return;
   const before = readable(DEMO_OLD);
   for (const key of [DEMO_CONTENT, DEMO_FROM, DEMO_BASE, DEMO_SHOWN, DEMO_OLD_FROM]) localStorage.removeItem(key);
@@ -212,11 +215,11 @@ export function repository(repo: string, branch: string, account = ACCOUNT): Api
 
   /** Deletes the edits of this browser. Looks that were kept stay, they have their own buttons. */
   function clearLocal() {
-    for (const key of [DEMO_CONTENT, DEMO_FROM, DEMO_BASE, DEMO_SHOWN, DEMO_OLD, DEMO_OLD_FROM, DEMO_MEDIA]) localStorage.removeItem(key);
+    for (const key of [DEMO_CONTENT, DEMO_FROM, DEMO_BASE, DEMO_SHOWN, DEMO_OLD, DEMO_OLD_FROM, DEMO_WAIT, DEMO_MEDIA]) localStorage.removeItem(key);
   }
 
   /** Edits that are not in use, as they would look on the version that is online. */
-  const waitingEdits = (online: any) => edited(online, DEMO_OLD, DEMO_OLD_FROM) ?? readable(DEMO_OLD);
+  const waitingEdits = (online: any) => edited({ edits: readJsonStorage(DEMO_OLD), from: readJsonStorage(DEMO_OLD_FROM) }, online);
 
   async function readPublishedContent() {
     const res = await fetch('/content.json', { cache: 'no-store' }).catch(() => {
@@ -263,12 +266,13 @@ export function repository(repo: string, branch: string, account = ACCOUNT): Api
     },
     'DELETE /api/github-token': async () => {
       forgetToken();
+      localStorage.removeItem(DEMO_WAIT);
       return { ok: true, github: false };
     },
     'POST /api/logout': async () => (forgetAll(), { ok: true }),
     'DELETE /api/local': async () => (clearLocal(), { ok: true }),
     'DELETE /api/old': async () => {
-      for (const key of [DEMO_OLD, DEMO_OLD_FROM]) localStorage.removeItem(key);
+      for (const key of [DEMO_OLD, DEMO_OLD_FROM, DEMO_WAIT]) localStorage.removeItem(key);
       if (!localStorage.getItem(DEMO_CONTENT)) localStorage.removeItem(DEMO_MEDIA);
       return { ok: true };
     },
@@ -282,9 +286,9 @@ export function repository(repo: string, branch: string, account = ACCOUNT): Api
       }
       const online = cleanContent(await readPublishedContent());
       published = JSON.stringify(online);
-      const mine = edited(online, DEMO_CONTENT, DEMO_FROM, localStorage.getItem(DEMO_BASE));
-      if (!mine) setAside();
-      return { content: structuredClone(mine ?? online), tag: mine ? 'local' : 'published', local: mine !== null, online, base: contentHash(online), old: waitingEdits(online) };
+      const kept = await settled(online).catch(() => null);
+      const mine = edited(kept, online);
+      return { content: structuredClone(mine ?? online), tag: mine ? 'local' : 'published', local: mine !== null, online, base: contentHash(online), old: waitingEdits(online), back: mine !== null && kept!.back };
     },
     'PUT /api/content': async ({ content, tag }) => {
       const clean = cleanContent(content);

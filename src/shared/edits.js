@@ -62,17 +62,38 @@ function mergeList(was, mine, now) {
 export const carry = (was, mine, now) =>
   Object.fromEntries(Object.keys(now).map((k) => [k, k === 'look' && !same(was.look, mine.look) ? mine.look : merge(was[k], mine[k], now[k])]));
 
+/** Every single value of a content with its place, without the look. @param {any} v @param {string} [at] @returns {Generator<string>} */
+function* values(v, at = '') {
+  if (Array.isArray(v) && v.every(isObject)) for (const [key, x] of named(v)) yield* values(x, `${at}/${key}`);
+  else if (isObject(v)) for (const key of Object.keys(v)) yield* values(v[key], `${at}/${key}`);
+  else yield `${at} ${JSON.stringify(v)}`;
+}
+/** In how many places two contents differ. @param {any} a @param {any} b */
+const apart = (a, b) => {
+  const [x, y] = [a, b].map((v) => new Set(values({ ...cleanContent(v), look: null })));
+  return [...x].filter((v) => !y.has(v)).length + [...y].filter((v) => !x.has(v)).length;
+};
+
 /**
- * What a browser keeps, on top of the version that is online. Nothing when it is not known
- * what the edits started from.
- * @param {{ edits: any, from?: any, base?: string | null }} kept `from` is the version that was
- * online when they were saved. Older panels only kept its fingerprint, `base`.
- * @param {any} online
+ * What a browser keeps. `from` is the version that was online when the edits were saved. Older
+ * panels only kept its fingerprint, `base`.
+ * @typedef {{ edits: any, from?: any, base?: string | null }} Kept
  */
-export function onTop({ edits, from, base }, online) {
+
+/**
+ * The version that edits started from. When nothing says which one it was, it is the one that they
+ * differ the least from: edits are never left out because of that.
+ * @param {Kept} kept @param {any} online @param {{ base: string, content: any }[]} [earlier] versions that were online before
+ */
+export function startOf({ edits, from, base }, online, earlier = []) {
   // Those panels did not know the settings that came later.
   const print = (/** @type {any} */ v) => contentHash({ ...v, look: Object.fromEntries(Object.keys(edits.look).map((k) => [k, v.look[k]])) });
   // With both, an older panel in another tab was the last one to save.
-  const start = base ? [from, online].find((v) => v && print(v) === base) : from;
-  return start ? carry(cleanContent(start), cleanContent(edits), online) : null;
+  if (from && (!base || print(from) === base)) return from;
+  const all = [online, ...(from ? [from] : []), ...earlier.map((v) => v.content)];
+  const known = base && (earlier.find((v) => v.base === base)?.content ?? all.find((v) => print(v) === base));
+  return known || all.map((v) => ({ v, n: apart(v, edits) })).reduce((a, b) => (b.n < a.n ? b : a)).v;
 }
+
+/** What a browser keeps, on top of the version that is online. @param {Kept} kept @param {any} online @param {{ base: string, content: any }[]} [earlier] */
+export const onTop = (kept, online, earlier) => carry(cleanContent(startOf(kept, online, earlier)), cleanContent(kept.edits), online);

@@ -186,10 +186,10 @@ function setup() {
 const notices = h('div', { className: 'notices', role: 'status' });
 document.body.append(notices);
 let noticeTimer = 0;
-function notice(text: string, undo?: () => void) {
+function notice(text: string, undo?: () => void, label = 'Undo') {
   clearTimeout(noticeTimer);
   const close = () => notices.replaceChildren();
-  notices.replaceChildren(h('div', { className: 'notice' }, h('span', {}, text), undo ? h('button', { type: 'button', onclick: () => (undo(), close()) }, 'Undo') : null));
+  notices.replaceChildren(h('div', { className: 'notice' }, h('span', {}, text), undo ? h('button', { type: 'button', onclick: () => (undo(), close()) }, label) : null));
   noticeTimer = window.setTimeout(close, undo ? 8000 : 4000);
 }
 
@@ -837,7 +837,8 @@ async function open() {
       draft.look = { ...savedLook };
       show(current);
     });
-  else if (older) notice('This browser has earlier edits that are not in use. They are kept under Account.');
+  else if (out.back) notice('Your saved changes are in use again. An update had put them aside.');
+  else if (older && current !== 'account') notice('You saved another look in this browser before. It is not in use now.', () => show('account'), 'Show it');
   if (repo && githubConnected && (await nameOnline()) !== tag) publish('Your site is being updated');
 }
 

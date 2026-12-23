@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
+import { gunzipSync } from 'node:zlib';
 import { carry, onTop } from '../src/shared/edits.js';
 import { contentHash } from '../src/shared/look.js';
 import { cleanContent, cleanLook } from '../src/shared/schema.js';
@@ -67,10 +68,29 @@ describe('edits and updates', () => {
     assert.equal(role({ from: sample }), 'Newer');
     assert.equal(role({ from: newer }), sample.profile.role);
     assert.equal(role({ from: sample, base: contentHash(sample) }), 'Newer');
-    assert.equal(role({ from: newer, base: contentHash(sample) }), undefined);
     assert.equal(role({ base: contentHash(newer) }), sample.profile.role);
-    assert.equal(role({ base: contentHash(sample) }), undefined);
-    assert.equal(role({}), undefined);
+    // It was saved by an older panel and then the site changed: the version it started from is one of the earlier ones.
+    const before = [{ base: contentHash(sample), content: sample }];
+    for (const kept of [{ from: newer, base: contentHash(sample) }, { base: contentHash(sample) }]) assert.equal(onTop({ edits: mine, ...kept }, newer, before).profile.role, 'Newer');
+  });
+
+  test('edits are never left out, and without a sign they start from the version that is closest', () => {
+    const newer = but((c) => ((c.profile.role = 'Newer'), (c.about.summary = 'Newer'), c.projects.push({ ...c.projects[0], name: 'New' })));
+    const mine = but((c) => ((c.look.white = 72), (c.profile.place = 'Mine')));
+    const versions = [but((c) => (c.skills = [])), sample, but((c) => ((c.skills = []), (c.profile.role = 'Old')))].map((content, i) => ({ base: `v${i}`, content }));
+    for (const kept of [{}, { base: 'unknown' }, { base: 'v1' }]) {
+      const out = onTop({ edits: mine, ...kept }, newer, versions);
+      assert.deepEqual([out.look.white, out.profile.place, out.profile.role, out.about.summary, out.projects.length], [72, 'Mine', 'Newer', 'Newer', newer.projects.length]);
+      // Even without those versions, everything that was saved is there.
+      const alone = onTop({ edits: mine, ...kept }, newer);
+      assert.deepEqual([alone.look.white, alone.profile.place, alone.profile.role], [72, 'Mine', sample.profile.role]);
+    }
+  });
+
+  test('the versions that older panels saved from are all there', () => {
+    const earlier = JSON.parse(gunzipSync(readFileSync(new URL('../public/earlier.bin', import.meta.url))));
+    assert.deepEqual(earlier.map((v) => v.base), ['96frme', 'rm79s4', '17kb224', '70j131']);
+    for (const { content } of earlier) assert.ok(cleanContent(content).look.white);
   });
 
   // A new setting goes into the file. Nothing in it may ever be taken out, or a look that somebody
