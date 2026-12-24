@@ -221,6 +221,32 @@ textarea {
 .steps strong {
   overflow-wrap: anywhere;
 }
+/* A finished step has a tick in the place of its number. */
+.steps .is-done {
+  position: relative;
+  list-style: none;
+  color: var(--ink-2);
+}
+.steps .is-done > svg {
+  position: absolute;
+  top: 0.15em;
+  left: -1.4em;
+  width: 1.2em;
+  height: 1.2em;
+  color: #30b158;
+}
+.steps .is-done strong {
+  color: var(--ink);
+}
+.is-text {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.steps .is-text,
 .steps a,
 .hint a,
 .intro a,
@@ -887,6 +913,7 @@ nav a[aria-current] {
 .with-end input {
   flex: 1;
   min-width: 0;
+  color: var(--ink);
 }
 /* Until the first numbers are here, their place is kept. */
 .numbers-body:empty {

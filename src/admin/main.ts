@@ -320,7 +320,7 @@ function show(key: string) {
     return touched();
   }
   if (!g) {
-    main.replaceChildren(...(current === 'visitors' ? [visitors({ ...ctx, content: () => draft, field: apart('counter'), save: saveCounter })] : account()));
+    main.replaceChildren(...(current === 'visitors' ? [visitors({ ...ctx, content: () => draft, saved: () => JSON.parse(saved), field: apart('counter'), save: saveCounter })] : account()));
     return touched();
   }
   place = g.place;

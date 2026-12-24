@@ -18,6 +18,8 @@ const RANGES = [7, 30, 90];
 
 export interface VisitorsContext extends FormContext {
   content: () => any;
+  /** what the site uses now, without edits that wait to be saved */
+  saved: () => any;
   /** the field of the counter in the content */
   field: Field;
   /** Saves when nothing else waits to be saved, and says if it did. */
@@ -46,16 +48,20 @@ function sign(name: string) {
 export function visitors(ctx: VisitorsContext): HTMLElement {
   const root = h('div', { className: 'visitors' });
   const site = () => ctx.content().site;
-  const show = () => root.replaceChildren(...(site().counter && read() ? numbers() : guide()));
+  /** The site counts already, so all that can be missing is the token in this browser. */
+  const counts = () => !!site().counter && site().counter === ctx.saved().site.counter;
+  const show = () => root.replaceChildren(...(site().counter && read() ? numbers() : guide(counts())));
 
   // ------------------------------------------------------------- the way there
 
-  function guide(): Node[] {
+  /** With `ready` the steps for the account and the site are done, and it says so. */
+  function guide(ready: boolean): Node[] {
     const name = h('input', { type: 'text', id: 'gc-name', autocomplete: 'off', spellcheck: false, required: true, value: site().counter ?? '', placeholder: 'my-name' });
     const token = keyField('gc-token');
     const error = h('p', { className: 'error', role: 'alert' });
     const button = h('button', { type: 'submit', className: 'button is-main' }, 'Show my visitors');
     const tokenPage = h('a', { target: '_blank', rel: 'noopener' }, 'the page for tokens');
+    const done = (...text: (Node | string)[]) => h('li', { className: 'is-done' }, glyph('done'), h('span', { className: 'sr' }, 'Done: '), ...text);
     const lead = () => (tokenPage.href = /^[\w-]+$/.test(name.value.trim()) ? `${counterAt(name.value.trim())}/user/api` : 'https://www.goatcounter.com/help/api');
     name.addEventListener('input', lead);
     lead();
@@ -69,7 +75,7 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
         if (!counter) throw new Error('Write the name of your counter first.');
         const key = token.value.trim();
         // A key never goes to somebody else than who made it.
-        if (isGithubKey(key)) throw new Error('This is your GitHub token. GoatCounter needs its own one, from step 3.');
+        if (isGithubKey(key)) throw new Error('This is your GitHub token. GoatCounter needs its own one, from the page for tokens.');
         known = { key: `${counter} ${days}`, report: await readReport(counter, key, days) };
         localStorage.setItem(TOKEN, key);
         const fresh = site().counter !== counter;
@@ -91,9 +97,19 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
         h(
           'ol',
           { className: 'steps' },
-          h('li', {}, outside('https://www.goatcounter.com/signup', 'Make a free account at GoatCounter'), '. The “account name” there is the name of your counter. Then confirm the email that you get.'),
-          h('li', {}, 'Write this name here.', h('div', { className: 'field' }, h('label', { htmlFor: 'gc-name', className: 'sr' }, 'Account name'), h('div', { className: 'with-end' }, name, h('span', {}, '.goatcounter.com')))),
-          h('li', {}, 'Open ', tokenPage, ', tick only “Read statistics”, and press “Add new”. Then copy the token and paste it here.', h('div', { className: 'field' }, h('label', { htmlFor: 'gc-token', className: 'sr' }, 'Token'), token, h('p', { className: 'hint' }, 'It stays in this browser. It can only read numbers.'))),
+          ...(ready
+            ? [
+                done('Your account at GoatCounter is ', h('strong', {}, site().counter), '. ', h('button', { type: 'button', className: 'is-text', onclick: () => root.replaceChildren(...guide(false)) }, 'Use another one')),
+                done('Your site counts its visitors.'),
+                // Its own step, because GoatCounter forgets where somebody wanted to go before the sign-in.
+                h('li', {}, outside(counterAt(site().counter), 'Sign in at GoatCounter'), '.'),
+              ]
+            : [
+                h('li', {}, outside('https://www.goatcounter.com/signup', 'Make a free account at GoatCounter'), '. The “account name” there is the name of your counter. Then confirm the email that you get.'),
+                h('li', {}, 'Write this name here.', h('div', { className: 'field' }, h('label', { htmlFor: 'gc-name', className: 'sr' }, 'Account name'), h('div', { className: 'with-end' }, name, h('span', {}, '.goatcounter.com')))),
+              ]),
+          h('li', {}, 'Open ', tokenPage, '. Write any name there, tick only “Read statistics”, and press “Add new”.', ready ? h('p', { className: 'hint' }, 'If it asks you to verify your email, press the link in GoatCounter’s email first.') : null),
+          h('li', {}, 'Press “show” next to your new token, copy it, and paste it here.', h('div', { className: 'field' }, h('label', { htmlFor: 'gc-token', className: 'sr' }, 'Token'), token, h('p', { className: 'hint' }, 'It stays in this browser. It can only read numbers.'))),
         ),
         error,
         button,
