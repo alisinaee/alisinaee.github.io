@@ -31,15 +31,30 @@ const DRAWN = `(async () => {
 /** @param {string} url the first page of the site @returns {Promise<Buffer>} a JPEG */
 export async function sharePicture(url) {
   const browser = await findBrowser();
-  const dir = await mkdtemp(join(tmpdir(), 'resume-'));
-  // It gets its orders over two pipes, so nobody else can talk to it. A server has no graphics card, so the processor draws the glass.
+  // Try software WebGL first for the refracting glass; fall back to CSS rows if GPU init fails on headless Linux.
   const angle = process.platform === 'linux' ? 'swiftshader-webgl' : 'swiftshader';
-  const args = ['--headless=new', '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-dev-shm-usage', '--hide-scrollbars', '--use-gl=angle', `--use-angle=${angle}`, '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', `--user-data-dir=${dir}`];
-  const child = spawn(browser, args, { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+  try {
+    return await capture(browser, url, ['--use-gl=angle', `--use-angle=${angle}`, '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']);
+  } catch (err) {
+    if (String(err?.message) === 'the browser stopped') throw err;
+    console.warn(`sharePicture WebGL attempt failed (${String(err?.message).split('\n')[0]}), retrying with --disable-gpu`);
+    return await capture(browser, url, ['--disable-gpu']);
+  }
+}
+
+async function capture(browser, url, gpu) {
+  const dir = await mkdtemp(join(tmpdir(), 'resume-'));
+  // It gets its orders over two pipes, so nobody else can talk to it.
+  const args = ['--headless=new', '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-dev-shm-usage', '--hide-scrollbars', ...gpu, `--user-data-dir=${dir}`];
+  const child = spawn(browser, args, { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
   const gone = new Promise((ok) => child.once('error', ok).once('close', ok));
+  let stderr = '';
+  child.stderr.setEncoding('utf8').on('data', (chunk) => {
+    if (stderr.length < 1000) stderr += chunk;
+  });
   let late;
   const trouble = new Promise((_, no) => {
-    child.once('error', no).once('exit', () => no(new Error('the browser stopped')));
+    child.once('error', no).once('exit', () => no(new Error(stderr.trim() ? `the browser stopped: ${stderr.trim().split('\n')[0]}` : 'the browser stopped')));
     late = setTimeout(() => no(new Error('the browser took too long')), 60_000);
   });
   try {
