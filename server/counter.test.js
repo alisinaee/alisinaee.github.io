@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, mock, test } from 'node:test';
 import { setImmediate as breath } from 'node:timers/promises';
-import { hourReader, readReport } from '../src/admin/stats.ts';
+import { hourReader, readCounts, readReport } from '../src/admin/stats.ts';
 import { counterAt, shortUrl } from '../src/shared/counter.js';
 import { carry } from '../src/shared/edits.js';
 import { renderHead } from '../src/shared/head.js';
@@ -224,4 +224,61 @@ describe('the numbers in the panel', () => {
   });
 
   test('the address is always the one of GoatCounter', () => assert.equal(counterAt('my-name'), 'https://my-name.goatcounter.com'));
+});
+
+describe('numbers without a token', () => {
+  const now = new Date('2026-12-24T10:00Z');
+  const PAGES = { pages: ['/', '/about', '/nobody'], clicks: ['pdf', 'link/github.com/sam'] };
+  /** A counter that knows on which days people came, like { visit: { '2026-12-24': 3 } }. */
+  const stage = (hits, { allowed = true } = {}) => {
+    const asked = [];
+    const get = async (url) => {
+      const u = new URL(url);
+      // The real one says no without the header that lets a page read it, and the browser throws.
+      if (!allowed) throw new TypeError('Failed to fetch');
+      const path = decodeURIComponent(u.pathname.slice('/counter/'.length)).replace(/\.json$/, '');
+      const from = u.searchParams.get('start') ?? '';
+      asked.push(`${path} ${from}`.trim());
+      const count = Object.entries(hits[path] ?? {}).reduce((n, [day, m]) => (day >= from ? n + m : n), 0);
+      return Response.json({ count: count.toLocaleString('en').replace(',', '\u202f') }, { status: hits[path] ? 200 : 404 });
+    };
+    return { asked, read: (days = 7) => readCounts('my-name', days, PAGES, { now, get }) };
+  };
+
+  test('people for every day, pages and clicks, and the days before', async () => {
+    const s = stage({
+      visit: { '2026-12-24': 3, '2026-12-22': 1200, '2026-12-18': 4, '2026-12-17': 5, '2026-12-11': 6, '2026-12-10': 100 },
+      pdf: { '2026-12-22': 2, '2026-12-12': 1 },
+      'stay/30s': { '2026-12-24': 1 },
+      '/': { '2026-12-24': 3, '2026-12-01': 50 },
+      '/about': { '2026-12-22': 7 },
+    });
+    const r = await s.read();
+    assert.equal(r.open, true);
+    assert.deepEqual(r.days.map((d) => [d.day.slice(8), d.visitors]), [['18', 4], ['19', 0], ['20', 0], ['21', 0], ['22', 1200], ['23', 0], ['24', 3]]);
+    assert.deepEqual(r.now, { visitors: 1207, pages: 10, links: 0, pdf: 2, stayed: 1 });
+    assert.deepEqual(r.before, { visitors: 11, pages: 0, links: 0, pdf: 1, stayed: 0 });
+    assert.deepEqual(r.pages.map((l) => [l.key, l.count]), [['/about', 7], ['/', 3]]);
+    assert.deepEqual(r.clicks.map((l) => [l.key, l.count]), [['pdf', 2]]);
+  });
+
+  test('a young counter is not asked about all days', async () => {
+    const s = stage({ visit: { '2026-12-24': 2, '2026-12-23': 1 }, '/': { '2026-12-24': 2 } });
+    const r = await s.read(90);
+    assert.equal(r.days.length, 90);
+    assert.equal(r.now.visitors, 3);
+    assert.deepEqual(r.before.visitors, 0);
+    assert.ok(s.asked.length < 20, `${s.asked.length} questions`);
+  });
+
+  test('nobody was there yet', async () => {
+    const s = stage({});
+    const r = await s.read();
+    assert.deepEqual([r.now.visitors, r.now.pages, r.days.length], [0, 0, 7]);
+    assert.deepEqual(s.asked, ['visit']);
+  });
+
+  test('without the permission there is no report', async () => {
+    assert.equal(await stage({ visit: { '2026-12-24': 2 } }, { allowed: false }).read(), null);
+  });
 });

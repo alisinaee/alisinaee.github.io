@@ -1,5 +1,6 @@
 import { counterAt, EVENTS, shortUrl } from '../shared/counter.js';
 import { h } from '../shared/dom';
+import { pathsOf } from '../shared/head.js';
 import { glyph, type Glyph } from '../shared/icons';
 import { slugs, workItems } from '../shared/links.js';
 import { logo, logoOf, logoSheet } from '../shared/logos.js';
@@ -9,7 +10,7 @@ import { bars, dayChart, hours, number, type Bar, type Thing } from './chart';
 import { control, isGithubKey, keyField, type FormContext } from './form';
 import { googleShortcuts } from './google';
 import { readToken, type Live } from './live.ts';
-import { readReport, type Hour, type Line, type Report, type Sum } from './stats.ts';
+import { readCounts, readReport, type Hour, type Line, type Report, type Sum } from './stats.ts';
 import type { Field } from './types';
 
 // The page that shows who came to the site and what they opened. The numbers come from
@@ -63,7 +64,8 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
   const site = () => ctx.content().site;
   /** The site counts already, so all that can be missing is the token in this browser. */
   const counts = () => !!site().counter && site().counter === ctx.saved().site.counter;
-  const show = () => root.replaceChildren(...(site().counter && readToken() ? numbers() : ctx.all?.again() ? once() : guide(counts())));
+  const show = () => root.replaceChildren(...(site().counter && readToken() ? numbers() : counts() ? counted() : noKey()));
+  const noKey = () => (ctx.all?.again() ? once() : guide(counts()));
 
   // ------------------------------------------------------------- the way there
 
@@ -162,30 +164,50 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
 
   // -------------------------------------------------------------- the numbers
 
+  /** How many days are shown. */
+  const ranges = (load: () => void) => {
+    const all = RANGES.map((n) => h('button', { type: 'button', 'aria-pressed': String(n === days), onclick: () => (all.forEach((b, i) => b.setAttribute('aria-pressed', String(RANGES[i] === n))), (days = n), load()) }, `${n} days`));
+    return h('div', { className: 'ranges', role: 'group', 'aria-label': 'Time' }, ...all);
+  };
+
+  /** Without a token: what GoatCounter tells everybody. When the owner did not allow that, the way to a token. */
+  function counted(): Node[] {
+    const body = h('div', { className: 'numbers-body' });
+    const said = h('p', { className: 'intro said', role: 'status' });
+    let again = 0;
+    const load = async () => {
+      clearTimeout(again);
+      const which = `open ${site().counter} ${days}`;
+      const paint = () => {
+        said.textContent = `Compared with the ${days} days before. A number can be some hours old.`;
+        body.classList.remove('is-old');
+        body.replaceChildren(...parts(known!.report, labels(ctx.content(), home())).map(([, , draw]) => draw()));
+      };
+      if (known?.key === which) paint();
+      else {
+        said.textContent = 'Asking GoatCounter…';
+        body.classList.add('is-old');
+      }
+      const { contact } = ctx.content();
+      const links = (contact.links ?? []).map((l: { url: string }) => `link/${shortUrl(l.url)}`);
+      const report = await readCounts(site().counter, days, { pages: [...pathsOf(ctx.content()), '/simple'], clicks: ['pdf', 'email', 'phone', ...new Set<string>(links)] }).catch(() => undefined);
+      if (!body.isConnected || which !== `open ${site().counter} ${days}`) return;
+      if (report === null) return root.replaceChildren(...noKey());
+      if (report) {
+        known = { key: which, report };
+        paint();
+      } else said.textContent = 'GoatCounter does not answer now. The panel asks again by itself.';
+      again = window.setTimeout(load, report ? HOUR : 60_000);
+    };
+    load();
+    return [h('header', { className: 'head visitors-head' }, h('div', {}, h('h2', {}, 'Visitors'), said), ranges(load)), body, connection(true), ...(site().google || site().ga ? [google()] : [])];
+  }
+
   function numbers(): Node[] {
     const key = () => `${site().counter} ${days}`;
     const body = h('div', { className: 'numbers-body' });
     const said = h('p', { className: 'intro said', role: 'status' });
     const { live } = ctx;
-    const ranges = h(
-      'div',
-      { className: 'ranges', role: 'group', 'aria-label': 'Time' },
-      ...RANGES.map((n) =>
-        h(
-          'button',
-          {
-            type: 'button',
-            'aria-pressed': String(n === days),
-            onclick: (e: Event) => {
-              days = n;
-              for (const b of ranges.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
-              load();
-            },
-          },
-          `${n} days`,
-        ),
-      ),
-    );
     /** What every part of the page shows now. Only a part with new numbers is drawn again. */
     let shown = new Map<string, { words: string; node: HTMLElement }>();
     /** What was opened in every hour, so new things can be marked. Nothing until the hours were shown once. */
@@ -283,7 +305,7 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
     });
     live.go();
     load();
-    return [h('header', { className: 'head visitors-head' }, h('div', {}, h('h2', {}, 'Visitors'), said), ranges), body, connection(), ...(site().google || site().ga ? [google()] : [])];
+    return [h('header', { className: 'head visitors-head' }, h('div', {}, h('h2', {}, 'Visitors'), said), ranges(load)), body, connection(), ...(site().google || site().ga ? [google()] : [])];
   }
 
   function google() {
@@ -300,7 +322,8 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
     show();
   };
 
-  function connection() {
+  /** `open` are the numbers without a token. */
+  function connection(open = false) {
     return card(
       'Your counter',
       control(ctx.field, site(), 'site', ctx),
@@ -308,9 +331,9 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
         'div',
         { className: 'row' },
         h('a', { className: 'button', href: counterAt(site().counter), target: '_blank', rel: 'noopener' }, glyph('open'), 'Open GoatCounter'),
-        h('button', { type: 'button', className: 'button', onclick: forget }, 'Use another token'),
+        h('button', { type: 'button', className: 'button', onclick: open ? () => root.replaceChildren(...noKey()) : forget }, open ? 'Add a key' : 'Use another token'),
       ),
-      h('p', { className: 'hint' }, 'Your own visits do not count in a browser where you signed in to this panel.'),
+      h('p', { className: 'hint' }, open ? 'These numbers need no key. With one this page is live, and it shows countries, devices and where people come from too. ' : '', 'Your own visits do not count in a browser where you signed in to this panel.'),
     );
   }
 
@@ -320,22 +343,23 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
   function parts(r: Report, names: Names): [string, unknown, () => HTMLElement][] {
     const { now, before } = r;
     const part = (n: Sum) => (n.visitors ? Math.round((Math.min(n.stayed, n.visitors) / n.visitors) * 100) : 0);
-    const tile = (label: string, value: string, change: number, unit = '') =>
+    /** Without `change` nobody knows how it was before. */
+    const tile = (label: string, value: string, change: number | null, unit = '') =>
       h(
         'div',
         { className: 'card tile-number' },
         h('dt', {}, label),
-        h('dd', {}, h('strong', {}, value), h('span', { className: change > 0 ? 'is-up' : change < 0 ? 'is-down' : '' }, change ? glyph(change > 0 ? 'up' : 'down') : null, change ? `${number(Math.abs(change))}${unit} ${change > 0 ? 'more' : 'less'}` : 'the same')),
+        h('dd', {}, h('strong', {}, value), change === null ? null : h('span', { className: change > 0 ? 'is-up' : change < 0 ? 'is-down' : '' }, change ? glyph(change > 0 ? 'up' : 'down') : null, change ? `${number(Math.abs(change))}${unit} ${change > 0 ? 'more' : 'less'}` : 'the same')),
       );
     const list = (title: string, lines: Line[], bar: (l: Line) => Bar) => card(title, bars(title, lines.map(bar), now.visitors, 'Nothing in these days.'));
     const some = now.visitors > 0 || now.pages > 0;
     const tiles = () =>
       h(
         'dl',
-        { className: 'tiles' },
+        { className: r.open ? 'tiles is-four' : 'tiles' },
         tile('Visitors', number(now.visitors), now.visitors - before.visitors),
-        tile('Pages opened', number(now.pages), now.pages - before.pages),
-        tile('Links opened', number(now.links), now.links - before.links),
+        tile('Pages opened', number(now.pages), r.open ? null : now.pages - before.pages),
+        r.open ? null : tile('Links opened', number(now.links), now.links - before.links),
         tile('PDF downloads', number(now.pdf), now.pdf - before.pdf),
         tile('Stayed 30 seconds', `${part(now)}%`, before.visitors ? part(now) - part(before) : 0, '%'),
       );
@@ -344,11 +368,15 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
         'div',
         { className: 'pair' },
         list('Pages they open', r.pages, names.page),
-        list('What they click', r.clicks, names.click),
-        list('Where they come from', r.from, names.from),
-        list('Countries', r.countries, (l) => ({ name: l.key || 'Unknown', count: l.count })),
-        list('Devices', r.devices, (l) => ({ name: l.key || 'Unknown', count: l.count, icon: glyph(({ Phone: 'phone', Tablet: 'tablet', Computer: 'desktop' } as Record<string, Glyph>)[l.key] ?? 'open') })),
-        list('Systems', r.systems, (l) => ({ name: l.key || 'Unknown', count: l.count })),
+        list(r.open ? 'PDF and contact' : 'What they click', r.clicks, names.click),
+        ...(r.open
+          ? []
+          : [
+              list('Where they come from', r.from, names.from),
+              list('Countries', r.countries, (l) => ({ name: l.key || 'Unknown', count: l.count })),
+              list('Devices', r.devices, (l) => ({ name: l.key || 'Unknown', count: l.count, icon: glyph(({ Phone: 'phone', Tablet: 'tablet', Computer: 'desktop' } as Record<string, Glyph>)[l.key] ?? 'open') })),
+              list('Systems', r.systems, (l) => ({ name: l.key || 'Unknown', count: l.count })),
+            ]),
       );
     const tip = () => h('p', { className: 'hint tip-line' }, 'Do you want to know if one company opens your site? Send them a link with their name, like ', h('strong', {}, `${home().replace(/^https?:\/\//, '')}/?ref=acme`), '. Then “acme” stands under “Where they come from”.');
     return [

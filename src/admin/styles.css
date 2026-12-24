@@ -911,6 +911,9 @@ nav a[aria-current] {
   gap: 10px;
   margin: 0;
 }
+.tiles.is-four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
 .tile-number {
   padding: 15px 16px 14px;
 }
@@ -1360,10 +1363,11 @@ nav a[aria-current] {
   .panel.is-visitors {
     grid-template: 'bar' auto 'side' auto 'main' minmax(0, 1fr) / minmax(0, 1fr);
   }
-  .tiles {
+  .tiles,
+  .tiles.is-four {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .tiles > :first-child {
+  .tiles:not(.is-four) > :first-child {
     grid-column: 1 / -1;
   }
   .pair,
