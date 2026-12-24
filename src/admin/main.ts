@@ -10,7 +10,7 @@ import { slugs, workItems } from '../shared/render.js';
 import { cleanLook } from '../shared/schema.js';
 import { ApiError, server } from './api';
 import { cards, control, isGithubKey, keyField, list, type FormContext } from './form';
-import { ANALYTICS_URL, googleShortcuts } from './google';
+import { ANALYTICS_URL, googleShortcuts, googleTools } from './google';
 import { repository } from './github';
 import { GROUPS, type Field } from './types';
 import { visitors } from './visitors';
@@ -387,7 +387,7 @@ function show(key: string) {
     parts.push(list(g.list, draft, '', ctx, () => g.place, previewPlace));
   }
   else parts.push(...cards((g.fields ?? []).filter((f) => !f.apart), draft[g.key], g.key, ctx, () => g.place));
-  if (g.key === 'site') parts.push(google(), analytics());
+  if (g.key === 'site') parts.push(google(), analytics(), checks());
   main.replaceChildren(...parts);
   touched();
 }
@@ -434,6 +434,16 @@ function analytics() {
       h('button', { type: 'button', className: 'button', onclick: () => show('visitors') }, glyph('visitors'), 'Visitors panel'),
     ),
     control(apart('ga'), draft.site, 'site', ctx),
+  );
+}
+
+/** Direct links to public Google SEO and performance checks for this site. */
+function checks() {
+  const at = `${(draft.site.url || location.origin).replace(/\/$/, '')}/`;
+  return card(
+    'Google checks & tools',
+    h('p', { className: 'intro' }, 'Test your live pages in Google’s public SEO and speed tools — no setup needed.'),
+    googleTools(at),
   );
 }
 
