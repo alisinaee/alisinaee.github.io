@@ -138,6 +138,5 @@
   "titleSolid": [10, 100],
   "wordSize": [70, 220],
   "wordWeight": [200, 900],
-  "prism": [0, 100],
-  "spot": [0, 100]
+  "prism": [0, 100]
 }

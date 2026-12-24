@@ -42,7 +42,7 @@ export function lens({ look, lane, time, pointer }: View, size: number, room: nu
     body: [lerp(1, look.contrast / 100, k), (look.tint / 100) * k],
     light: [lerp(9, 0.7, look.spread / 100), look.far / 100],
     rim: [look.rim / 100, look.rimWidth, look.gloss / 100, look.inner / 100],
-    prism: [look.prism ? lerp(0.25, 0.7, look.split / 100) : 0, (look.prism / 100) * k, (look.spot / 100) * k, 90 * s],
+    prism: [(look.prism / 100) * lerp(0.24, 0.6, look.split / 100), Math.min(look.prism / 50, 1) * k],
     shadow: [look.shadowY * s, Math.max(1, look.shadowSize * s), look.shadow / 100, (look.shadow / 100) * 0.45],
   };
 }

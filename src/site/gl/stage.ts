@@ -79,8 +79,8 @@ export interface Lens {
   light: [number, number];
   /** strength, width, gloss, dark inner edge */
   rim: [number, number, number, number];
-  /** how far the colours of the light part, their strength, the light spot and its size */
-  prism: [number, number, number, number];
+  /** how much further blue is bent than red, and how clear the thin edge is */
+  prism: [number, number];
   /** drop, softness, strength, contact strength */
   shadow: [number, number, number, number];
 }
@@ -463,8 +463,7 @@ export class Stage {
     let y1 = 0;
     let most = 0;
     for (const g of live) {
-      // The colours of the rainbow are soft, see parted() in the shader.
-      const sigma = Math.max(g.blur[0], g.blur[1], Math.min(Math.abs(g.edge[1]) * g.prism[0] * 0.3, 7));
+      const sigma = Math.max(g.blur[0], g.blur[1]);
       most = Math.max(most, sigma);
       for (const s of g.shapes) {
         // Light reaches the glass from this far outside of it.
@@ -521,7 +520,7 @@ export class Stage {
     gl.uniform2fv(u.uBody, g.body);
     gl.uniform4f(u.uLight, light[0], light[1], g.light[0], g.light[1]);
     gl.uniform4fv(u.uRim, g.rim);
-    gl.uniform4fv(u.uPrism, g.prism);
+    gl.uniform2fv(u.uPrism, g.prism);
     gl.uniform4f(u.uGlow, g.glow.x, g.glow.y, g.glow.r, g.glow.k);
     this.cover(G, g, g.merge + 2);
   }

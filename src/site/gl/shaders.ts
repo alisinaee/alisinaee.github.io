@@ -209,9 +209,8 @@ void main() {
  *    sharper on the rim.
  * 4. Light: a thin line on the sides that face the light and on the opposite side,
  *    and a glow under the finger. The shadow on the rows is drawn before, see above.
- * 5. It is a prism: the edge bends every colour a little further than the one before, so
- *    bright things get a rainbow there. The light itself is a spot where it comes in, and
- *    a rainbow where it goes out.
+ * 5. Colours: glass bends blue a little further than red, so what lies behind the edge gets
+ *    thin coloured fringes. Nothing is painted on, all of it comes from the rows.
  */
 export const glassFrag = /* glsl */ `#version 300 es
 precision highp float;
@@ -235,7 +234,7 @@ uniform vec2 uBody;      // contrast, tint
 uniform vec4 uLight;     // direction, how tight it is, far side
 uniform vec4 uRim;       // strength, width, gloss, dark inner edge
 uniform vec4 uGlow;      // x, y, radius, strength
-uniform vec4 uPrism;     // how far the colours part, their strength, the light spot, its size
+uniform vec2 uPrism;     // how much further blue is bent than red, how clear the thin edge is
 out vec4 o;
 ${outlines}
 
@@ -309,10 +308,10 @@ vec3 colour(float t) {
   return vec3(1.0 - smoothstep(0.2, 0.62, t) + 0.5 * smoothstep(0.78, 1.0, t), smoothstep(0.08, 0.42, t) * (1.0 - smoothstep(0.55, 0.92, t)), smoothstep(0.46, 0.8, t));
 }
 
-// The rows through a prism: each colour comes from another place along the way.
+// The rows with every colour bent as far as glass bends it: each one comes from another place along the way.
 vec3 parted(vec2 p, vec2 way, float sigma) {
-  float n = clamp(ceil(length(way) / 2.5), 4.0, 10.0);
-  float soft = max(sigma, min(length(way) * 0.3, 7.0));
+  float n = clamp(ceil(length(way)), 3.0, 10.0);
+  float soft = max(sigma, length(way) * 1.2 / n);
   vec3 sum = vec3(0.0);
   vec3 all = vec3(0.0);
   for (float i = 0.5; i < n; i++) {
@@ -342,16 +341,8 @@ void main() {
 
   float sigma = mix(uBlur.y, uBlur.x, smoothstep(0.0, 1.0, g.depth / max(uBlur.z, 0.001)));
   sigma = max(sigma, 0.5 * (squeeze - uPx));
-  vec3 col = rows(at, sigma);
-  vec3 fire = vec3(0.0);
-  // The edge is the prism. The face bends light too, but it has the text on it, so it hardly gets any colours.
-  vec2 way = ((g.at - vP) * 0.08 - n * g.t * g.t * uEdge.y) * uPrism.x;
-  if (dot(way, way) > 0.1) {
-    vec3 c = parted(at, way, sigma);
-    fire = c - col;
-    fire -= uBody.y > 0.0 ? max(max(fire.r, fire.g), fire.b) : min(min(fire.r, fire.g), fire.b);
-    col = c;
-  }
+  vec2 way = (at - vP) * uPrism.x;
+  vec3 col = dot(way, way) > 0.06 ? parted(at, way, sigma) : rows(at, sigma);
 
   if (uEdge.w > 0.0) {
     vec3 mirror = rows(vP + n * (g.depth * 2.2 + 3.0), max(uBlur.y, 2.5));
@@ -359,36 +350,18 @@ void main() {
   }
 
   col = mix(vec3(0.5), col, uBody.x);
-  col = mix(col, vec3(step(0.0, uBody.y)), abs(uBody.y));
+  // Glass takes light away by its thickness, and towards the edge it gets thinner.
+  float thick = mix(1.0, 1.0 - bent, uPrism.y);
+  col = mix(col, vec3(step(0.0, uBody.y)), 1.0 - pow(1.0 - abs(uBody.y), thick));
 
   // Light: the side facing it is bright, and the far side catches the light that went through.
   float facing = dot(n, uLight.xy);
-  vec3 face = clamp(facing + vec3(-0.3, 0.0, 0.3) * uPrism.y * (n.x * uLight.y - n.y * uLight.x), -1.0, 1.0);
-  vec3 lit = pow(max(face, 0.0), vec3(uLight.z)) + uLight.w * pow(max(-face, 0.0), vec3(uLight.z));
+  float lit = pow(max(facing, 0.0), uLight.z) + uLight.w * pow(max(-facing, 0.0), uLight.z);
   float line = smoothstep(0.0, uPx, g.depth) * (1.0 - smoothstep(uRim.y * 0.5, uRim.y * 0.5 + max(uRim.y * 0.6, uPx), g.depth));
   float bevel = g.t * g.t * g.t;
-  float dark = uRim.w * (1.0 - min(lit.g, 1.0));
+  float dark = uRim.w * (1.0 - min(lit, 1.0));
   col *= 1.0 - dark * (line * 0.9 + bevel * 0.45);
-  // The tint takes the brightness of the rows. Their colours are light, so they stay.
-  col += sign(fire) * (1.0 - exp(-abs(fire) * 3.0)) * uPrism.y;
-  vec3 bright = uRim.x * line * (0.12 + lit) + uRim.z * bevel * lit * 0.6;
-
-  // The light stays at the edge, also when the edge is very wide.
-  float deep = g.depth / max(min(uEdge.x, uPrism.w * 0.42), 1.0);
-  if (uPrism.y > 0.0) {
-    float gone = pow(max(-facing, 0.0), 3.0);
-    float u = deep / mix(0.3, 1.1, gone);
-    float beam = smoothstep(0.0, 0.3, u) * (1.0 - smoothstep(0.35, 1.0, u));
-    bright += mix(colour(clamp(1.0 - u, 0.0, 1.0)), vec3(1.0), 0.25) * beam * beam * gone * uLight.w * uPrism.y;
-  }
-  if (uPrism.z > 0.0) {
-    vec2 from = (vP - uBox[0].xy) / uPrism.w;
-    float off = dot(from, vec2(-uLight.y, uLight.x));
-    float run = exp(-off * off);
-    vec3 core = (deep - vec3(0.29, 0.32, 0.35)) / 0.17;
-    core = exp(-core * core - vec3(3.0, 3.4, 3.8) * off * off);
-    bright += uPrism.z * smoothstep(0.0, 1.0, dot(from, uLight.xy)) * (1.5 * core + 0.4 * run * exp(-2.4 * deep));
-  }
+  float bright = uRim.x * line * (0.12 + lit) + uRim.z * bevel * lit * 0.6;
 
   // Touch: the glass lights up from the inside, under the finger.
   vec2 t = (vP - uGlow.xy) / max(uGlow.z, 1.0);

@@ -3,7 +3,7 @@
 /**
  * @typedef {{
  *   zoom: number, bulge: number, dome: number, twist: number, wave: number, waveSize: number, waveSpeed: number, touch: number,
- *   edge: number, bend: number, curve: number, reflect: number, split: number, prism: number, spot: number,
+ *   edge: number, bend: number, curve: number, reflect: number, split: number, prism: number,
  *   blur: number, rimBlur: number, clear: number,
  *   rim: number, rimWidth: number, gloss: number, lightAngle: number, spread: number, far: number, follow: number,
  *   shadow: number, shadowSize: number, shadowY: number, inner: number, tint: number, contrast: number,

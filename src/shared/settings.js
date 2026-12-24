@@ -64,16 +64,8 @@ export const LOOK = [
       range('bend', 'Edge bend', -240, 240, 1, 'px', 80, 'Above 0 the edge shows what lies further inside, like on iOS.'),
       range('curve', 'Edge shape', 1, 6, 0.1, '', 2, 'Low is a slope. High is flat with a steep end.'),
       range('reflect', 'Reflection', 0, 100, 1, '%', 12, 'The edge mirrors what is outside the box.'),
-    ],
-  },
-  {
-    area: 'Glass',
-    title: 'Rainbow and light spot',
-    open: true,
-    fields: [
-      range('prism', 'Rainbow', 0, 100, 1, '%', 85, 'The edge splits the light into its colours, like a prism.'),
+      range('prism', 'Rainbow', 0, 100, 1, '%', 50, 'Glass bends blue a little more than red, so its edge shows thin colours. 0 is off.'),
       range('split', 'Width of the rainbow', 0, 100, 1, '%', 0),
-      range('spot', 'Light spot', 0, 100, 1, '%', 70, 'Where the light falls on the glass.'),
     ],
   },
   {
@@ -403,7 +395,7 @@ const keysOf = (/** @type {string} */ area) => LOOK.filter((p) => p.area === are
 const only = (/** @type {string[]} */ keys, /** @type {any} */ from) => Object.fromEntries(keys.map((k) => [k, from[k]]));
 
 /** Glass without a tint, bent a little across the whole box. The named looks differ from this one. @type {Partial<Look>} */
-const PLAIN = { bulge: 46, zoom: 1.08, touch: 25, edge: 36, bend: 62, blur: 24, rimBlur: 4.5, clear: 34, shadow: 22, shadowSize: 50, shadowY: 18, inner: 22, tint: 0, outline: 0 };
+const PLAIN = { bulge: 46, zoom: 1.08, touch: 25, edge: 36, bend: 62, blur: 24, rimBlur: 4.5, clear: 34, shadow: 22, shadowSize: 50, shadowY: 18, inner: 22, tint: 0, outline: 0, prism: 25 };
 /** Two fonts that go well together: one for the headings and big rows, one for the text. @returns {Partial<Look>} */
 const pair = (/** @type {string} */ head, /** @type {string} */ text, bold = 800) => ({
   headFont: head,
@@ -433,13 +425,12 @@ export const PRESETS = {
     list: [
       ['Default', {}],
       ['Soft lens', PLAIN],
-      ['iOS regular', { ...PLAIN, bulge: 8, zoom: 1, edge: 30, blur: 26, rimBlur: 3, clear: 26, rim: 100, rimWidth: 1.2, touch: 0, prism: 30, spot: 30 }],
-      ['iOS clear', { ...PLAIN, bulge: 0, zoom: 1, edge: 34, bend: 80, blur: 3, rimBlur: 0.5, clear: 30, rim: 120, gloss: 26, touch: 0, outline: 1.4, halo: 150, prism: 45, spot: 45 }],
-      ['Prism', { ...PLAIN, bulge: 30, dome: 2.4, zoom: 1.12, edge: 84, bend: 130, curve: 2.2, blur: 7, rimBlur: 1.5, clear: 90, rim: 130, gloss: 30, touch: 0, tint: -34, outline: 1, halo: 130, prism: 100, split: 60, spot: 85 }],
+      ['iOS regular', { ...PLAIN, bulge: 8, zoom: 1, edge: 30, blur: 26, rimBlur: 3, clear: 26, rim: 100, rimWidth: 1.2, touch: 0 }],
+      ['iOS clear', { ...PLAIN, bulge: 0, zoom: 1, edge: 34, bend: 80, blur: 3, rimBlur: 0.5, clear: 30, rim: 120, gloss: 26, touch: 0, outline: 1.4, halo: 150, prism: 60 }],
       ['Deep lens', { ...PLAIN, bulge: 68, dome: 2.6, zoom: 1.15, edge: 40, bend: 60, blur: 16, rimBlur: 4, clear: 60 }],
       ['Liquid', { ...PLAIN, bulge: 30, wave: 34, waveSize: 320, waveSpeed: 0.8, edge: 40, bend: 60, blur: 14, rimBlur: 4, touch: 50 }],
-      ['Droplet', { ...PLAIN, bulge: 80, dome: 3.2, zoom: 1.3, edge: 120, bend: 130, curve: 2.4, blur: 12, rimBlur: 3, clear: 130, gloss: 40, shadow: 34, prism: 45 }],
-      ['Frosted', { ...PLAIN, bulge: 12, zoom: 1, edge: 24, bend: 30, blur: 36, rimBlur: 18, clear: 30, gloss: 8, prism: 20, spot: 20 }],
+      ['Droplet', { ...PLAIN, bulge: 80, dome: 3.2, zoom: 1.3, edge: 120, bend: 130, curve: 2.4, blur: 12, rimBlur: 3, clear: 130, gloss: 40, shadow: 34 }],
+      ['Frosted', { ...PLAIN, bulge: 12, zoom: 1, edge: 24, bend: 30, blur: 36, rimBlur: 18, clear: 30, gloss: 8 }],
     ],
   },
   Boxes: {
