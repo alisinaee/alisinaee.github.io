@@ -387,7 +387,8 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
             ['lists', [r.pages, r.clicks, r.from, r.countries, r.devices, r.systems], lists],
           ] as [string, unknown, () => HTMLElement][])
         : []),
-      ['tip', 0, tip],
+      // It is about where people come from, and that needs a key.
+      ...(r.open ? [] : ([['tip', 0, tip]] as [string, unknown, () => HTMLElement][])),
     ];
   }
 
