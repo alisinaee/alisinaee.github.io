@@ -16,6 +16,12 @@ import type { Field } from './types';
 // GoatCounter, and new ones appear by themselves, see live.ts.
 
 const RANGES = [7, 30, 90];
+/** Where the token goes. */
+const HOW = {
+  all: 'You do this only once. The token can only read numbers. It goes online, locked with your password for this panel, so every browser where you sign in here is connected too.',
+  later: 'The token can only read numbers, and it stays in this browser. To have it in all of them, connect GitHub on the page Account first.',
+  here: 'You do this only once. The token stays in this browser and can only read numbers.',
+};
 const HOUR = 3_600_000;
 /** All numbers together are five questions, so new visits do not lead to them more often than this. */
 const REST = 90_000;
@@ -29,6 +35,15 @@ export interface VisitorsContext extends FormContext {
   /** Saves when nothing else waits to be saved, and says if it did. */
   save: () => boolean;
   live: Live;
+  /** How this page connects in every browser. Only the panel on GitHub Pages can do that, see vault.ts. */
+  all?: {
+    /** This browser was signed in before there was a key for the lock. */
+    again: () => boolean;
+    signIn: (name: string, password: string) => Promise<void>;
+    /** The token can go online from here. */
+    can: () => boolean;
+    share: (token: string) => void;
+  };
 }
 
 let days = 30;
@@ -48,11 +63,38 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
   const site = () => ctx.content().site;
   /** The site counts already, so all that can be missing is the token in this browser. */
   const counts = () => !!site().counter && site().counter === ctx.saved().site.counter;
-  const show = () => root.replaceChildren(...(site().counter && readToken() ? numbers() : guide(counts())));
+  const show = () => root.replaceChildren(...(site().counter && readToken() ? numbers() : ctx.all?.again() ? once() : guide(counts())));
 
   // ------------------------------------------------------------- the way there
 
   /** With `ready` the steps for the account and the site are done, and it says so. */
+  /** The name and the password once more, because an older panel did not keep the key that is made from them. */
+  function once(): Node[] {
+    const field = (label: string, type: string, auto: AutoFill) => {
+      const input = h('input', { type, id: `again-${type}`, autocomplete: auto, required: true, spellcheck: false });
+      return { input, el: h('div', { className: 'field' }, h('label', { htmlFor: input.id }, label), input) };
+    };
+    const [name, password] = [field('Username', 'text', 'username'), field('Password', 'password', 'current-password')];
+    const error = h('p', { className: 'error', role: 'alert' });
+    const button = h('button', { type: 'submit', className: 'button is-main' }, 'Continue');
+    const send = async (e: SubmitEvent) => {
+      e.preventDefault();
+      error.textContent = '';
+      button.disabled = true;
+      try {
+        await ctx.all!.signIn(name.input.value, password.input.value);
+        show();
+      } catch (err) {
+        error.textContent = (err as Error).message;
+        button.disabled = false;
+      }
+    };
+    return [
+      h('header', { className: 'head' }, h('h2', {}, 'Visitors'), h('p', { className: 'intro' }, 'Sign in to this panel once more. After that this page connects by itself, in every browser where you sign in here.')),
+      h('form', { className: 'card guide', onsubmit: send }, name.el, password.el, error, button),
+    ];
+  }
+
   function guide(ready: boolean): Node[] {
     const name = h('input', { type: 'text', id: 'gc-name', autocomplete: 'off', spellcheck: false, required: true, value: site().counter ?? '', placeholder: 'my-name' });
     const token = keyField('gc-token');
@@ -78,6 +120,7 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
         const fresh = site().counter !== counter;
         site().counter = counter;
         ctx.live.token(key);
+        ctx.all?.share(key);
         ctx.changed();
         show();
         if (fresh) ctx.notice(ctx.save() ? 'Connected. Your site starts to count in about a minute.' : 'Connected. Press Save, and your site starts to count.');
@@ -108,7 +151,7 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
                 h('li', {}, 'Write this name here.', h('div', { className: 'field' }, h('label', { htmlFor: 'gc-name', className: 'sr' }, 'Account name'), h('div', { className: 'with-end' }, name, h('span', {}, '.goatcounter.com')))),
               ]),
           h('li', {}, 'Open ', tokenPage, '. Write any name there, tick only “Read statistics”, and press “Add new”.'),
-          h('li', {}, 'Press “show” next to your new token, copy it, and paste it here.', h('div', { className: 'field' }, h('label', { htmlFor: 'gc-token', className: 'sr' }, 'Token'), token, h('p', { className: 'hint' }, 'You do this only once. The token stays in this browser and can only read numbers.'))),
+          h('li', {}, 'Press “show” next to your new token, copy it, and paste it here.', h('div', { className: 'field' }, h('label', { htmlFor: 'gc-token', className: 'sr' }, 'Token'), token, h('p', { className: 'hint' }, HOW[ctx.all ? (ctx.all.can() ? 'all' : 'later') : 'here']))),
         ),
         error,
         button,
@@ -264,7 +307,7 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
         'div',
         { className: 'row' },
         h('a', { className: 'button', href: counterAt(site().counter), target: '_blank', rel: 'noopener' }, glyph('open'), 'Open GoatCounter'),
-        h('button', { type: 'button', className: 'button', onclick: forget }, 'Forget the token here'),
+        h('button', { type: 'button', className: 'button', onclick: forget }, 'Use another token'),
       ),
       h('p', { className: 'hint' }, 'Your own visits do not count in a browser where you signed in to this panel.'),
     );

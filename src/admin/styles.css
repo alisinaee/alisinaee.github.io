@@ -889,6 +889,10 @@ nav a[aria-current] {
   max-width: 620px;
   padding: 24px;
 }
+.guide > .field {
+  width: 100%;
+  max-width: 340px;
+}
 .guide .steps {
   gap: 18px;
   width: 100%;

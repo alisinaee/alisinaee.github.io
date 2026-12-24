@@ -27,6 +27,8 @@ export async function exportSite({ store = new Store(), dist = join(rootDir, 'di
   });
   const { content } = await store.read();
   const source = await readFile(store.file);
+  /** The token of the visitor counter, locked, for the panel in other browsers. */
+  const counter = await readFile(join(dirname(store.file), 'counter.json')).catch(() => null);
 
   await rm(out, { recursive: true, force: true });
   await cp(dist, out, { recursive: true, filter: (from) => !/[\\/](?:admin|simple|print)\.html$/.test(from) && (repo !== '' || !/[\\/]assets[\\/]admin-[^\\/]*$/.test(from)) });
@@ -74,7 +76,7 @@ export async function exportSite({ store = new Store(), dist = join(rootDir, 'di
     ...(linked ? [put('sitemap.xml', sitemap(content, base, changed))] : []),
     // The name git gives to this content. The admin panel looks here to see when a save is online.
     put('version.txt', createHash('sha1').update(`blob ${source.length}\0`).update(source).digest('hex')),
-    ...(repo ? [put('admin/index.html', guard(admin, policy({ connect: `https://api.github.com ${ANY_COUNTER}` }), `\n    <meta name="github" content="${esc(`${repo} ${branch}`)}" />`)), put('content.json', source)] : []),
+    ...(repo ? [put('admin/index.html', guard(admin, policy({ connect: `https://api.github.com ${ANY_COUNTER}` }), `\n    <meta name="github" content="${esc(`${repo} ${branch}`)}" />`)), put('content.json', source), ...(counter ? [put('counter.json', counter)] : [])] : []),
   ]);
   return { pages: paths.length + Object.keys(PAPERS).length, linked, pdf: own || Boolean(pdf), picture: Boolean(picture) };
 }

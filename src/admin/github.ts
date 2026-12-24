@@ -6,6 +6,7 @@ import { settled } from '../shared/own.ts';
 import { listRepos } from '../shared/repos.js';
 import { cleanContent, ContentError, GROUPS } from '../shared/schema.js';
 import { ApiError, type Api } from './api.ts';
+import { keyOf, SESSION } from './vault.ts';
 
 // GitHub Pages has no server, so there the panel does the work of the server itself. It keeps
 // everything in the repository that the site is built from. A save is one commit, and after
@@ -15,7 +16,6 @@ import { ApiError, type Api } from './api.ts';
 // shows it. The name and the password open no more than that: whoever reads this file could
 // get past them, so they are no lock. The token is.
 
-const SESSION_KEY = 'admin-session';
 const KEY = 'github-token';
 /** the edits of this browser, and the version that was online when they were saved */
 const DEMO_CONTENT = 'demo-content';
@@ -35,6 +35,7 @@ const DEMO_WAIT = 'demo-wait';
 const ACCOUNT = '36c8ee0270a91d0d2dea3893c9ec3c1e538ea85675974e5af520294f369d77e1';
 const CONTENT = 'data/content.json';
 const LOOKS = 'data/looks.json';
+const COUNTER = 'data/counter.json';
 
 type Files = [path: string, file: Blob][];
 
@@ -120,7 +121,7 @@ function setAside() {
 export function repository(repo: string, branch: string, account = ACCOUNT): Api {
   const at = `/repos/${repo}`;
   let token = sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY) ?? '';
-  let signedIn = sessionStorage.getItem(SESSION_KEY) !== null || localStorage.getItem(SESSION_KEY) !== null || token !== '';
+  let signedIn = sessionStorage.getItem(SESSION) !== null || localStorage.getItem(SESSION) !== null || token !== '';
   /** The content that is online, as text, so nothing can change it by accident. */
   let published = '';
   /** Files that were chosen but not saved yet, by their address on the site. */
@@ -209,8 +210,8 @@ export function repository(repo: string, branch: string, account = ACCOUNT): Api
   function forgetAll() {
     forgetToken();
     signedIn = false;
-    sessionStorage.removeItem(SESSION_KEY);
-    localStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem(SESSION);
+    localStorage.removeItem(SESSION);
   }
 
   /** Deletes the edits of this browser. Looks that were kept stay, they have their own buttons. */
@@ -246,10 +247,10 @@ export function repository(repo: string, branch: string, account = ACCOUNT): Api
     'POST /api/login': async ({ username, password, stay = false }) => {
       const hash = await sha256Hex(`${String(username ?? '').trim()}:${String(password ?? '')}`);
       if (hash !== account) throw new ApiError('Wrong username or password.', 401);
-      sessionStorage.removeItem(SESSION_KEY);
-      localStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem(SESSION);
+      localStorage.removeItem(SESSION);
       signedIn = true;
-      (stay ? localStorage : sessionStorage).setItem(SESSION_KEY, '1');
+      (stay ? localStorage : sessionStorage).setItem(SESSION, await keyOf(String(username).trim(), String(password)));
       return { ok: true, github: token !== '' };
     },
     'POST /api/github-token': async ({ token: rawToken, stay = localStorage.getItem(KEY) !== null }) => {
@@ -339,6 +340,18 @@ export function repository(repo: string, branch: string, account = ACCOUNT): Api
       token !== ''
         ? changeLooks('Remove a kept look', (kept) => dropLook(kept, query.get('name')))
         : Promise.resolve(saveLocalLooks(dropLook(localLooks(), query.get('name')))),
+
+    // The token of the visitor counter for all browsers, locked, see vault.ts.
+    'GET /api/counter': async () => {
+      if (token !== '') return (await read(COUNTER).catch(() => ({ data: {} }))).data;
+      const res = await fetch('/counter.json', { cache: 'no-store', signal: AbortSignal.timeout(4_000) }).catch(() => null);
+      return res?.ok ? res.json().catch(() => ({})) : {};
+    },
+    'PUT /api/counter': async ({ counter, box }) => {
+      if (token === '') throw new ApiError('Connect GitHub under Account first.', 400);
+      await commit(async () => ({ message: 'Connect the visitor numbers in every browser', files: [[COUNTER, asFile({ counter, box })]] }));
+      return { ok: true };
+    },
 
     'GET /api/github': async (_data, query) => ({ repos: await listRepos(query.get('user') ?? '', token ? { Authorization: `Bearer ${token}` } : {}) }),
   };

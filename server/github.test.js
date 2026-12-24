@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, test } from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { repository } from '../src/admin/github.ts';
+import { keyOf, lock, panelKey, unlock } from '../src/admin/vault.ts';
 import { contentHash } from '../src/shared/look.js';
 import { settled } from '../src/shared/own.ts';
 import { cleanContent } from '../src/shared/schema.js';
@@ -22,6 +23,60 @@ const storage = () => {
 };
 const text = (data) => `${JSON.stringify(data, null, 2)}\n`;
 const refused = (status, message) => (err) => err.status === status && message.test(err.message);
+
+describe('the token of the visitor counter in every browser', () => {
+  const real = globalThis.fetch;
+  afterEach(() => (globalThis.fetch = real));
+
+  test('only the same name and password open the box', async () => {
+    const [key, other, sam] = await Promise.all([keyOf('sam', 'secret one'), keyOf('sam', 'secret two'), keyOf('max', 'secret one')]);
+    assert.equal(await keyOf('sam', 'secret one'), key);
+    const [one, two] = await Promise.all([lock('a-token', key), lock('a-token', key)]);
+    assert.notEqual(one, two);
+    assert.doesNotMatch(atob(one), /token/);
+    assert.equal(await unlock(one, key), 'a-token');
+    for (const [box, k] of [[one, other], [one, sam], [`${one.slice(0, -6)}AAAA==`, key], ['', key], [undefined, key], ['???', key]]) assert.equal(await unlock(box, k), '');
+  });
+
+  test('one browser puts it online, and another one takes it from there', async () => {
+    const git = fakeGitHub({ repo: REPO, files: { 'README.md': 'Hello', 'data/content.json': text(sample) } });
+    globalThis.fetch = git.fetch;
+    globalThis.sessionStorage = storage();
+    globalThis.localStorage = storage();
+    const first = open();
+    await first('POST', '/api/login', { ...USER, stay: true });
+    const key = panelKey();
+    assert.ok(key.length > 40 && ![...localStorage.all.values()].some((v) => v.includes(USER.password)));
+    await assert.rejects(first('PUT', '/api/counter', { counter: 'sam', box: 'x' }), refused(400, /Connect GitHub/));
+    await first('POST', '/api/github-token', { token: 'may-write', stay: true });
+    assert.deepEqual(await first('GET', '/api/counter'), {});
+    await first('PUT', '/api/counter', { counter: 'sam', box: await lock('a-token', key) });
+    assert.equal((await first('GET', '/api/counter')).counter, 'sam');
+    assert.deepEqual(JSON.parse(git.file('data/content.json')), sample, 'the content stays as it is');
+
+    const file = String(git.file('data/counter.json'));
+    assert.doesNotMatch(file, /a-token/);
+    globalThis.sessionStorage = storage();
+    globalThis.localStorage = storage();
+    const asked = [];
+    globalThis.fetch = async (url) => (asked.push(String(url)), new Response(file));
+    const second = open();
+    await second('POST', '/api/login', { ...USER });
+    const { box } = await second('GET', '/api/counter');
+    assert.equal(await unlock(box, panelKey()), 'a-token');
+    assert.deepEqual(asked, ['/counter.json']);
+    globalThis.fetch = async () => new Response('', { status: 404 });
+    assert.deepEqual(await second('GET', '/api/counter'), {});
+  });
+
+  test('a browser that was signed in before has no key', () => {
+    globalThis.sessionStorage = storage();
+    globalThis.localStorage = storage();
+    assert.equal(panelKey(), '');
+    localStorage.setItem('admin-session', '1');
+    assert.equal(panelKey(), '');
+  });
+});
 
 describe('the admin panel on GitHub', () => {
   const real = globalThis.fetch;

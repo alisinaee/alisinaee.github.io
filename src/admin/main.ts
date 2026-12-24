@@ -14,7 +14,8 @@ import { ANALYTICS_URL, googleShortcuts } from './google';
 import { repository } from './github';
 import { GROUPS, type Field } from './types';
 import { visitors } from './visitors';
-import { follow } from './live.ts';
+import { follow, readToken } from './live.ts';
+import { lock, panelKey, SESSION, unlock } from './vault.ts';
 
 interface Repo {
   repo: string;
@@ -131,6 +132,12 @@ function gate(o: { title: string; text?: string; more?: Node; fields: [string, s
   inputs[0]?.el.focus();
 }
 
+async function logIn(username: string, password: string, stay: boolean) {
+  if (isGithubKey(password)) throw new Error('Your browser filled in your GitHub token here. Type the password of this panel.');
+  const out = await api('POST', '/api/login', { username, password, stay });
+  githubConnected = Boolean(out.github);
+}
+
 const signIn = () =>
   gate(
     repo
@@ -144,9 +151,7 @@ const signIn = () =>
           stay: true,
           action: 'Sign in',
           run: async ({ username, password, stay }) => {
-            if (isGithubKey(password)) throw new Error('Your browser filled in your GitHub token here. Type the password of this panel.');
-            const out = await api('POST', '/api/login', { username, password, stay: stay !== '' });
-            githubConnected = Boolean(out.github);
+            await logIn(username, password, stay !== '');
             await open();
           },
         }
@@ -292,6 +297,36 @@ let current = GROUPS[0].key;
 
 /** The visitors of the last hours, always fresh. It asks nothing before somebody is signed in. */
 const live = follow(() => (nav.isConnected ? (draft?.site.counter ?? '') : ''), () => current === 'visitors');
+/**
+ * Connects the visitor numbers in every browser in which somebody signs in here: the first one
+ * that is connected to GitHub puts the token online, locked, and the others take it from there.
+ */
+async function everywhere() {
+  const key = panelKey();
+  const { counter } = draft.site;
+  if (!repo || !key || !counter) return;
+  const online = await api('GET', '/api/counter');
+  const theirs = online?.counter === counter ? await unlock(online.box, key) : '';
+  const mine = readToken();
+  if (theirs && !mine) live.token(theirs);
+  if (mine && !theirs) await share(mine);
+}
+async function share(token: string) {
+  const key = panelKey();
+  if (repo && key && githubConnected) await api('PUT', '/api/counter', { counter: draft.site.counter, box: await lock(token, key) });
+}
+/** When something goes wrong here the page Visitors says how to connect, and it is tried again the next time. */
+const later = () => {};
+const all = {
+  again: () => !panelKey(),
+  signIn: async (name: string, password: string) => {
+    await logIn(name, password, [SESSION, 'github-token'].some((key) => localStorage.getItem(key) !== null));
+    await everywhere().catch(later);
+  },
+  can: () => githubConnected && panelKey() !== '',
+  share: (token: string) => void share(token).catch(later),
+};
+
 /** The number beside "Visitors" says how many people came today. */
 function paintToday() {
   const link = nav.querySelector('a[href="#visitors"]');
@@ -333,7 +368,7 @@ function show(key: string) {
     return touched();
   }
   if (!g) {
-    main.replaceChildren(...(current === 'visitors' ? [visitors({ ...ctx, content: () => draft, saved: () => JSON.parse(saved), field: apart('counter'), save: saveCounter, live })] : account()));
+    main.replaceChildren(...(current === 'visitors' ? [visitors({ ...ctx, content: () => draft, saved: () => JSON.parse(saved), field: apart('counter'), save: saveCounter, live, all: repo ? all : undefined })] : account()));
     return touched();
   }
   place = g.place;
@@ -919,6 +954,9 @@ async function open() {
   } catch {
     // This browser keeps nothing.
   }
+  const connects = everywhere().catch(later);
+  // In a new browser the numbers are there from the start.
+  if (!readToken()) await connects;
   const left = unsavedLook();
   if (left) draft.look = left;
   progress = '';

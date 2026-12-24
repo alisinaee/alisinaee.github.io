@@ -1066,6 +1066,19 @@ describe('the export', () => {
     assert.match(admin, /noindex/);
     await read('assets/admin-abc.js');
     assert.deepEqual(JSON.parse(await read('content.json')), sample);
+    // The locked token of the counter is only for the panel in other browsers.
+    await missing('counter.json');
+    const box = { counter: 'sam', box: 'locked' };
+    await writeFile(join(dir, 'data', 'counter.json'), JSON.stringify(box));
+    try {
+      await run({ repo: 'sam/sam.github.io' });
+      assert.deepEqual(JSON.parse(await read('counter.json')), box);
+      await run();
+      await missing('counter.json');
+    } finally {
+      await rm(join(dir, 'data', 'counter.json'));
+    }
+    await run({ repo: 'sam/sam.github.io', branch: 'main', origin: 'https://sam.github.io' });
     const page = await read('about/index.html');
     assert.match(page, /<link rel="canonical" href="https:\/\/sam\.github\.io\/about\/">/);
     assert.match(page, /<meta property="og:image" content="https:\/\/sam\.github\.io\/share\.jpg\?v=[0-9a-f]{8}">/);
