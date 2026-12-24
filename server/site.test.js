@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { pageOf, pathsOf, renderHead, robots, short, sitemap } from '../src/shared/head.js';
 import { logoOf } from '../src/shared/logos.js';
 import { FACES, familyOf, fontFile } from '../src/shared/look.js';
@@ -18,6 +19,7 @@ import { exportSite } from './export.js';
 import { createLab } from './lab.js';
 import { Looks } from './looks.js';
 import { describe as withWords } from './pdf.js';
+import { DRAWN } from './share.js';
 import { PNG, sample } from './sample.js';
 import { createSite } from './site.js';
 import { rootDir, Store } from './store.js';
@@ -1018,6 +1020,12 @@ describe('the export', () => {
       await browser.breaks(false);
       console.warn = warn;
     }
+  });
+
+  test('the wide picture waits for a page that is only being opened', async () => {
+    const root = { classList: new Set() };
+    root.classList.contains = root.classList.has;
+    for (const documentElement of [null, root]) assert.equal(await runInNewContext(DRAWN, { document: { documentElement } }), false);
   });
 
   test('a shared link has a wide picture of the first page, or the photo', async () => {

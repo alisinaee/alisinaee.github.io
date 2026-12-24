@@ -87,7 +87,7 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
       }
     };
     return [
-      h('header', { className: 'head' }, h('h2', {}, 'Visitors'), h('p', { className: 'intro' }, 'How many people come to your site, what they open, and where they come from. GoatCounter counts them for you. It is free, and it uses no cookies.')),
+      h('header', { className: 'head' }, h('h2', {}, 'Visitors'), h('p', { className: 'intro' }, ready ? 'Your site counts its visitors already. GoatCounter gives the numbers only to somebody with a token, so this page needs one from you, once. After that everything is here, live.' : 'How many people come to your site, what they open, and where they come from. GoatCounter counts them for you. It is free, and it uses no cookies.')),
       h(
         'form',
         { className: 'card guide', onsubmit: connect },
@@ -98,6 +98,7 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
             ? [
                 done('Your account at GoatCounter is ', h('strong', {}, site().counter), '. ', h('button', { type: 'button', className: 'is-text', onclick: () => root.replaceChildren(...guide(false)) }, 'Use another one')),
                 done('Your site counts its visitors.'),
+                h('li', {}, 'Press the link in the email from GoatCounter, if you did not do it yet.', h('p', { className: 'hint' }, 'Without it you get no token. No email? Look in your spam.')),
                 // Its own step, because GoatCounter forgets where somebody wanted to go before the sign-in.
                 h('li', {}, outside(counterAt(site().counter), 'Sign in at GoatCounter'), '.'),
               ]
@@ -105,7 +106,7 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
                 h('li', {}, outside('https://www.goatcounter.com/signup', 'Make a free account at GoatCounter'), '. The “account name” there is the name of your counter. Then confirm the email that you get.'),
                 h('li', {}, 'Write this name here.', h('div', { className: 'field' }, h('label', { htmlFor: 'gc-name', className: 'sr' }, 'Account name'), h('div', { className: 'with-end' }, name, h('span', {}, '.goatcounter.com')))),
               ]),
-          h('li', {}, 'Open ', tokenPage, '. Write any name there, tick only “Read statistics”, and press “Add new”.', ready ? h('p', { className: 'hint' }, 'If it asks you to verify your email, press the link in GoatCounter’s email first.') : null),
+          h('li', {}, 'Open ', tokenPage, '. Write any name there, tick only “Read statistics”, and press “Add new”.'),
           h('li', {}, 'Press “show” next to your new token, copy it, and paste it here.', h('div', { className: 'field' }, h('label', { htmlFor: 'gc-token', className: 'sr' }, 'Token'), token, h('p', { className: 'hint' }, 'You do this only once. The token stays in this browser and can only read numbers.'))),
         ),
         error,

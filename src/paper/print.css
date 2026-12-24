@@ -13,7 +13,7 @@
   --ink-2: color-mix(in srgb, #000 calc(var(--strength) * 0.72), #fff);
   --line: #dcdce0;
   --w-bold: calc(var(--letters-w) + 200);
-  font: var(--letters-w) calc(8.35pt * var(--k)) / 1.325 var(--letters), 'Lane Mona', Arial, sans-serif;
+  font: var(--letters-w) calc(8.35pt * var(--k) * var(--fit, 1)) / 1.325 var(--letters), 'Lane Mona', Arial, sans-serif;
   font-synthesis: none;
   /* Programs that read a résumé find every letter as it is written. */
   font-variant-ligatures: none;

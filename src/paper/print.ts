@@ -11,10 +11,25 @@ const sheets = document.createElement('div');
 sheets.className = 'sheets';
 document.body.append(sheets);
 
+/** A last page with a few lines looks like a mistake. So the text may be a little smaller, if that saves a page. */
+const FITS = [1, 0.985, 0.97];
+
+function pages(gap: number) {
+  const counts = FITS.map((fit) => {
+    root.style.setProperty('--fit', String(fit));
+    return Math.round((app.scrollWidth + gap) / (app.offsetWidth + gap));
+  });
+  const count = Math.min(...counts);
+  root.style.setProperty('--fit', String(FITS[counts.indexOf(count)]));
+  return count;
+}
+
 function lay() {
+  // On paper there are no columns to count, and the size is found already.
+  if (matchMedia('print').matches) return;
   root.style.setProperty('--zoom', String(Math.min((innerWidth - Math.min(48, innerWidth * 0.06)) / app.offsetWidth, 1.5)));
   const gap = parseFloat(getComputedStyle(app).columnGap);
-  const count = Math.round((app.scrollWidth + gap) / (app.offsetWidth + gap));
+  const count = pages(gap);
   const name = app.querySelector('h1')!.textContent;
   sheets.replaceChildren(
     ...Array.from({ length: count }, (_, i) => {

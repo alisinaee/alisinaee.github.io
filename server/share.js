@@ -18,10 +18,10 @@ const CSS = `
 
 /** Runs in the page. The rules are there before the page measures anything. */
 const DRESS = `{ const css = new CSSStyleSheet(); css.replaceSync(${JSON.stringify(CSS)}); document.adoptedStyleSheets = [css]; }`;
-/** Runs in the page. True when everything is drawn, false while it is not. The logos in the rows come a moment after the rest. */
-const DRAWN = `(async () => {
-  const { classList } = document.documentElement;
-  if (!classList.contains('is-ready') && !classList.contains('no-gl')) return false;
+/** Runs in the page. True when everything is drawn, false while it is not, and at the very start there is not even an element. The logos in the rows come a moment after the rest. */
+export const DRAWN = `(async () => {
+  const { classList } = document.documentElement ?? {};
+  if (!classList?.contains('is-ready') && !classList?.contains('no-gl')) return false;
   await document.fonts.ready;
   await new Promise((ok) => setTimeout(ok, 1000));
   await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
