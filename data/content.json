@@ -590,7 +590,7 @@
       ],
       "start": "2024-10",
       "end": "",
-      "what": "Flutter neobank app of Tourism Bank Iran",
+      "what": "Flutter neobank app of Tourism Bank",
       "summary": "The neobank and virtual branch of Tourism Bank (Bank Gardeshgari), launched in 2021 for Android, iOS and web: account opening, Shetab card transfers, bill payment, top-up, wallet, insurance and loans.",
       "points": [
         "Led Flutter development of financial and security-critical modules: wallet, Shetab transfers and bill payment",
@@ -835,7 +835,7 @@
       ],
       "start": "2024-06",
       "end": "2024-10",
-      "what": "Flutter VPN client with Sing-box and Xray",
+      "what": "Flutter VPN client, Sing-box & Xray",
       "summary": "Cross-platform VPN client built on the Sing-box and Xray cores, for reaching restricted services fast and privately.",
       "points": [
         "One Flutter app for Windows, macOS, Linux, Android and iOS, with VPN, proxy and system-proxy modes",
@@ -896,8 +896,8 @@
       ],
       "start": "2024-04",
       "end": "2024-06",
-      "what": "Flutter app for a GPS fleet tracker",
-      "summary": "Companion app for the Dolphin DC100 fleet GPS tracker (2G and 4G).",
+      "what": "GPS fleet tracker app in Flutter",
+      "summary": "Flutter companion app for the Dolphin DC100 fleet GPS tracker (2G/4G): live tracking, BLE setup, sensor details, firmware updates and alerts.",
       "points": [
         "Bluetooth Low Energy scanning, connection and live sensor details, with settings and firmware updates over the internet",
         "Real-time fleet tracking, route history, and security alerts for ignition and shutdown"
@@ -1281,7 +1281,7 @@
       "platforms": [],
       "start": "2020",
       "end": "2020",
-      "what": "",
+      "what": "software engineering",
       "summary": "",
       "points": [],
       "stack": [],
@@ -1332,7 +1332,7 @@
       "platforms": [],
       "start": "2018-01",
       "end": "2020",
-      "what": "",
+      "what": "freelance engineering",
       "summary": "",
       "points": [],
       "stack": [],
@@ -1413,7 +1413,7 @@
       "pub": "",
       "downloads": 0,
       "start": "2026-04",
-      "what": "OpenAI Codex account switcher",
+      "what": "Codex account switcher app",
       "summary": "Desktop app for OpenAI Codex accounts that keeps switching, quota monitoring and automation in one local workflow.",
       "points": [
         "Local-first profile switching, with rules that change the account by itself at a limit",
@@ -1436,7 +1436,7 @@
       "pub": "",
       "downloads": 0,
       "start": "2026-10",
-      "what": "combine Wi-Fi and Ethernet to download",
+      "what": "multi-network download manager",
       "summary": "Download manager that combines Wi-Fi, Ethernet, tethering and VPN to fetch one file over every network at once.",
       "points": [
         "Splits a file into ranges and fetches each one through a specific network interface, in parallel",
@@ -1687,12 +1687,12 @@
   },
   "site": {
     "title": "Ali Sinaee, Senior Flutter Developer and AI-Agent Engineer",
-    "description": "Senior Flutter developer since 2017: iOS, Android and web apps with 2.3M+ installs, server-driven UI and AI agents. Open to remote freelance work.",
+    "description": "Ali Sinaee — Senior Flutter & Dart developer since 2017. iOS, Android & web apps with 2.3M+ installs, server-driven UI and AI agents. Open to remote freelance.",
     "url": "https://alisinaee.github.io",
-    "aboutTitle": "Freelance Flutter developer for apps and AI agents",
+    "aboutTitle": "Freelance Flutter Developer & AI-Agent Engineer",
     "skillsTitle": "Flutter, Dart, iOS, MCP and AI-agent skills",
-    "experienceTitle": "Flutter developer portfolio: banking, AI, VPN, IoT",
-    "contactTitle": "Hire a remote Flutter developer or AI-agent engineer",
+    "experienceTitle": "Flutter Portfolio: Fintech, AI, VPN & IoT Apps",
+    "contactTitle": "Hire a Remote Flutter & AI-Agent Developer",
     "google": "",
     "counter": "alisinaee"
   }

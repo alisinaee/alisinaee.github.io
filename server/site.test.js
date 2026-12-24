@@ -1032,7 +1032,7 @@ describe('the export', () => {
     // Another picture gets another address, because apps keep the one they know.
     const image = `https://sam.example/share.jpg?v=${createHash('sha1').update(shot).digest('hex').slice(0, 8)}`;
     for (const name of ['index.html', 'about/index.html', 'simple/index.html'])
-      assert.deepEqual(await head(name), { 'og:image': image, 'og:image:alt': sample.site.title, 'og:image:width': '1200', 'og:image:height': '630', 'twitter:card': 'summary_large_image' }, name);
+      assert.deepEqual(await head(name), { 'og:image': image, 'og:image:alt': sample.site.title, 'og:image:type': 'image/jpeg', 'og:image:width': '1200', 'og:image:height': '630', 'twitter:card': 'summary_large_image' }, name);
     // Search engines still get the photo of the person.
     assert.match(await read('index.html'), /"image":"https:\/\/sam\.example\/media\/photo\.png"/);
 

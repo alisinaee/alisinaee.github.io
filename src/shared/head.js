@@ -16,7 +16,7 @@ export const short = (text, most = 158) => {
   return end > most * 0.6 ? room.slice(0, end) : `${room.replace(/[^\p{L}\p{N})+#%]*\s\S*$/u, '')}…`;
 };
 /** Results cut longer titles. */
-const TITLE = 64;
+const TITLE = 60;
 /** As many of these words as there is room for. @param {string[]} words @param {number} room */
 const few = (words, room) => words.reduce((all, word) => (all && all.length + word.length + 2 > room ? all : all ? `${all}, ${word}` : word), '');
 
@@ -53,7 +53,9 @@ export const pageOf = (c, path = '/') => {
   }
   if (x && id === 'skills') {
     const words = few(x.items ?? [], TITLE - x.name.length - p.name.length - 5);
-    return { ...own, title: words ? `${x.name}: ${words} | ${p.name}` : by(x.name), text: short(`${x.name}${x.note ? ` (${x.note.toLowerCase()})` : ''}: ${(x.items ?? []).join(', ')}.`) };
+    const list = `${x.name}${x.note ? ` (${x.note.toLowerCase()})` : ''}: ${(x.items ?? []).join(', ')}.`;
+    const text = list.length < 80 && (x.items ?? []).length >= 3 ? `${list} ${[p.name, p.role].filter(Boolean).join(', ')}.` : list;
+    return { ...own, title: words ? `${x.name}: ${words} | ${p.name}` : by(x.name), text: short(text) };
   }
   if (x) {
     const job = [x.role, x.company && `at ${brief(x.company)}`].filter(Boolean).join(' ');
@@ -96,7 +98,7 @@ const personOf = (c, base, image, offers) => {
     ...(now.size ? { worksFor: [...now].map((name) => ({ '@type': 'Organization', name })) } : {}),
     ...(school ? { alumniOf: { '@type': 'CollegeOrUniversity', name: school } } : {}),
     ...(speaks.length ? { knowsLanguage: speaks } : {}),
-    knowsAbout: p.skills,
+    knowsAbout: [...new Set([...(p.skills ?? []), ...(c.skills ?? []).map((/** @type {any} */ g) => g.name).filter((/** @type {string} */ n) => n && !/^(other|ui and device)/i.test(n))])],
     ...(offers && c.about.services?.length ? { makesOffer: c.about.services.map((/** @type {any} */ s) => ({ '@type': 'Offer', itemOffered: { '@type': 'Service', name: s.title, ...(s.text ? { description: s.text } : {}) } })) } : {}),
     // The page of a package is not a page about its author.
     sameAs: (contact.links ?? []).map((/** @type {any} */ l) => l.url).filter((/** @type {string} */ u) => /^https?:/.test(u) && !/\/packages?\//.test(u)),
@@ -104,6 +106,7 @@ const personOf = (c, base, image, offers) => {
 };
 
 const KINDS = /** @type {Record<string, string>} */ ({ '/': 'ProfilePage', '/about/': 'AboutPage', '/contact/': 'ContactPage', '/skills/': 'CollectionPage', '/experience/': 'CollectionPage' });
+const LANGUAGES = /^(dart|python|swift|typescript|javascript|go|kotlin|java|c\+\+|c#|php|rust)$/i;
 /** What a page is, whom it is about and where it stands on the site, in the words of schema.org. @param {any} c @param {ReturnType<typeof pageOf>} page @param {string} base @param {string} image @param {string} changed */
 const graphOf = (c, page, base, image, changed) => {
   const me = { '@id': `${base}/#person` };
@@ -111,12 +114,13 @@ const graphOf = (c, page, base, image, changed) => {
   const x = page.entry;
   const person = personOf(c, base, image, !x && !list);
   const links = x ? [x.url, ...(x.links ?? []).map((/** @type {any} */ l) => l.url), ...(x.markets ?? []).map((/** @type {any} */ m) => m.url)].filter((u) => /^https?:/.test(u ?? '')) : [];
+  const langs = x?.kind === 'project' ? (x.stack ?? []).filter((/** @type {string} */ s) => LANGUAGES.test(s)) : [];
   const work = x && {
     '@type': x.kind === 'project' ? 'SoftwareSourceCode' : 'CreativeWork',
     name: x.name,
     ...(x.what ? { alternativeHeadline: x.what } : {}),
     description: page.text,
-    ...(x.kind === 'project' ? { author: me, ...(/^https:\/\/github\.com\//.test(x.url) ? { codeRepository: x.url } : {}) } : { contributor: me }),
+    ...(x.kind === 'project' ? { author: me, ...(/^https:\/\/github\.com\//.test(x.url) ? { codeRepository: x.url } : {}), ...(langs.length ? { programmingLanguage: langs } : {}) } : { contributor: me }),
     ...(links.length ? { sameAs: [...new Set(links)] } : {}),
     ...(x.stack?.length ? { keywords: x.stack.join(', ') } : {}),
   };
@@ -132,7 +136,7 @@ const graphOf = (c, page, base, image, changed) => {
         description: page.text,
         inLanguage: 'en',
         ...(changed ? { dateModified: changed } : {}),
-        isPartOf: { '@type': 'WebSite', '@id': `${base}/#site`, url: `${base}/`, name: c.profile.name },
+        isPartOf: { '@type': 'WebSite', '@id': `${base}/#site`, url: `${base}/`, name: c.profile.name, description: c.site.description, author: me },
         ...(x ? { mainEntity: work } : list ? { about: me } : { mainEntity: person }),
       },
       ...(x || list ? [person] : []),
@@ -164,6 +168,9 @@ export const renderHead = (content, origin = '', o = {}) => {
   // Without the wide picture the photo takes its place.
   const wide = o.share && base ? base + o.share : '';
   const { headFont, titleFont, textFont, font, smallFont } = content.look;
+  const [firstName, ...lastParts] = String(profile.name ?? '').trim().split(/\s+/);
+  const lastName = lastParts.join(' ');
+  const pic = wide || image;
   // The first box has no titles.
   return `${preload(o.fonts ?? [textFont, headFont, font, smallFont, ...(page.path === '/' ? [] : [titleFont])])}
 <style>${o.css ?? lookCss(content.look)}</style>
@@ -173,13 +180,19 @@ export const renderHead = (content, origin = '', o = {}) => {
 ${site.google && page.path === '/' ? `<meta name="google-site-verification" content="${esc(site.google)}">` : ''}
 ${url && !o.hidden ? `<link rel="canonical" href="${esc(url)}">` : ''}
 <meta property="og:type" content="${page.path === '/' ? 'profile' : 'website'}">
+<meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="${esc(profile.name)}">
 <meta property="og:title" content="${esc(page.title)}">
 <meta property="og:description" content="${esc(page.text)}">
+${page.path === '/' && firstName ? `<meta property="profile:first_name" content="${esc(firstName)}">` : ''}
+${page.path === '/' && lastName ? `<meta property="profile:last_name" content="${esc(lastName)}">` : ''}
 ${url ? `<meta property="og:url" content="${esc(url)}">` : ''}
-${wide || image ? `<meta property="og:image" content="${esc(wide || image)}">\n<meta property="og:image:alt" content="${esc(site.title)}">` : ''}
-${wide ? `<meta property="og:image:width" content="${SHARE.width}">\n<meta property="og:image:height" content="${SHARE.height}">` : ''}
+${pic ? `<meta property="og:image" content="${esc(pic)}">\n<meta property="og:image:alt" content="${esc(site.title)}">` : ''}
+${wide ? `<meta property="og:image:type" content="image/jpeg">\n<meta property="og:image:width" content="${SHARE.width}">\n<meta property="og:image:height" content="${SHARE.height}">` : ''}
 <meta name="twitter:card" content="${wide ? 'summary_large_image' : 'summary'}">
+<meta name="twitter:title" content="${esc(page.title)}">
+<meta name="twitter:description" content="${esc(page.text)}">
+${pic ? `<meta name="twitter:image" content="${esc(pic)}">\n<meta name="twitter:image:alt" content="${esc(site.title)}">` : ''}
 ${o.hidden ? '' : `<script type="application/ld+json">${json(graphOf(content, page, base, image, o.changed ?? ''))}</script>`}`;
 };
 

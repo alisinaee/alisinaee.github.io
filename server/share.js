@@ -21,12 +21,11 @@ const DRESS = `{ const css = new CSSStyleSheet(); css.replaceSync(${JSON.stringi
 /** Runs in the page. True when everything is drawn, false while it is not. The logos in the rows come a moment after the rest. */
 const DRAWN = `(async () => {
   const { classList } = document.documentElement;
-  if (classList.contains('no-gl')) throw 'it cannot draw the glass';
-  if (!classList.contains('is-ready')) return false;
+  if (!classList.contains('is-ready') && !classList.contains('no-gl')) return false;
   await document.fonts.ready;
   await new Promise((ok) => setTimeout(ok, 1000));
   await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
-  return true;
+  return classList.contains('no-gl') ? 'no-gl' : 'gl';
 })()`;
 
 /** @param {string} url the first page of the site @returns {Promise<Buffer>} a JPEG */
@@ -34,7 +33,8 @@ export async function sharePicture(url) {
   const browser = await findBrowser();
   const dir = await mkdtemp(join(tmpdir(), 'resume-'));
   // It gets its orders over two pipes, so nobody else can talk to it. A server has no graphics card, so the processor draws the glass.
-  const args = ['--headless=new', '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--hide-scrollbars', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', `--user-data-dir=${dir}`];
+  const angle = process.platform === 'linux' ? 'swiftshader-webgl' : 'swiftshader';
+  const args = ['--headless=new', '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-dev-shm-usage', '--hide-scrollbars', '--use-gl=angle', `--use-angle=${angle}`, '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', `--user-data-dir=${dir}`];
   const child = spawn(browser, args, { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
   const gone = new Promise((ok) => child.once('error', ok).once('close', ok));
   let late;
