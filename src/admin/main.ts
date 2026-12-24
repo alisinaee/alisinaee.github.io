@@ -13,6 +13,7 @@ import { cards, control, isGithubKey, keyField, list, type FormContext } from '.
 import { repository } from './github';
 import { GROUPS, type Field } from './types';
 import { visitors } from './visitors';
+import { follow } from './live.ts';
 
 interface Repo {
   repo: string;
@@ -283,9 +284,20 @@ function paintNav() {
   };
   const links = (ofSite: boolean) => GROUPS.filter((g) => ABOUT_SITE.includes(g.key) === ofSite).map((g) => link(g.key, g.label));
   nav.replaceChildren(h('p', { className: 'nav-title' }, 'Content'), ...links(false), h('p', { className: 'nav-title' }, 'Site'), ...links(true), link('visitors', 'Visitors'), link('account', 'Account'));
+  paintToday();
   nav.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 let current = GROUPS[0].key;
+
+/** The visitors of the last hours, always fresh. It asks nothing before somebody is signed in. */
+const live = follow(() => (nav.isConnected ? (draft?.site.counter ?? '') : ''), () => current === 'visitors');
+/** The number beside "Visitors" says how many people came today. */
+function paintToday() {
+  const link = nav.querySelector('a[href="#visitors"]');
+  const today = (live.hours ?? []).filter((hour) => hour.at >= new Date().setHours(0, 0, 0, 0)).reduce((n, hour) => n + hour.visitors, 0);
+  link?.querySelector('.count')?.remove();
+  if (today) link?.append(h('span', { className: 'count', 'aria-hidden': 'true', title: 'Visitors today' }, String(today)));
+}
 
 /** Whose site this is, above the list of its parts. */
 let shownMe = '';
@@ -320,7 +332,7 @@ function show(key: string) {
     return touched();
   }
   if (!g) {
-    main.replaceChildren(...(current === 'visitors' ? [visitors({ ...ctx, content: () => draft, saved: () => JSON.parse(saved), field: apart('counter'), save: saveCounter })] : account()));
+    main.replaceChildren(...(current === 'visitors' ? [visitors({ ...ctx, content: () => draft, saved: () => JSON.parse(saved), field: apart('counter'), save: saveCounter, live })] : account()));
     return touched();
   }
   place = g.place;
@@ -904,6 +916,8 @@ async function open() {
     h('aside', { className: 'preview', 'aria-label': 'Preview' }, play.stage),
   );
   previewing(false);
+  live.on(nav, paintToday);
+  live.go();
   show(expired ? 'account' : location.hash.slice(1) || GROUPS[0].key);
   if (expired) notice('GitHub does not accept the saved token any more. Paste a new one here to publish again.');
   else if (left)

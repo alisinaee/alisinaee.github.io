@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, mock, test } from 'node:test';
 import { setImmediate as breath } from 'node:timers/promises';
-import { readReport } from '../src/admin/stats.ts';
+import { hourReader, readReport } from '../src/admin/stats.ts';
 import { counterAt, shortUrl } from '../src/shared/counter.js';
 import { carry } from '../src/shared/edits.js';
 import { renderHead } from '../src/shared/head.js';
@@ -134,6 +134,67 @@ describe('the numbers in the panel', () => {
     assert.ok(s.asked.some((a) => a.q.exclude_paths === '1,2'));
     const none = await stage().read();
     assert.deepEqual([none.days.length, none.days.at(-1).day, none.now.visitors, none.pages], [7, dayOf(0), 0, []]);
+  });
+
+  test('what cannot change since the last answer is not asked again', async () => {
+    const s = stage({ hits: HITS });
+    const old = await s.read();
+    const asked = s.asked.length;
+    const again = await s.read({ old });
+    assert.deepEqual(again, old);
+    assert.equal(s.asked.length - asked, asked - 1);
+    // On the next day the days before are other ones.
+    const next = s.asked.length;
+    await s.read({ old, now: new Date(2026, 11, 24, 1) });
+    assert.equal(s.asked.length - next, asked);
+  });
+
+  describe('the last 24 hours', () => {
+    /** A counter that answers with hours of the owner's time zone, like the real one: it adds the offset to every full hour of UTC and takes the hour of that. */
+    const counter = (zone, offset, visits) => {
+      const asked = [];
+      const get = async (url) => {
+        const u = new URL(url);
+        asked.push(`${u.pathname}?${u.searchParams.get('start') ?? ''}`);
+        if (u.pathname === '/api/v0/me') return Response.json({ user: { settings: { timezone: zone } } });
+        const [start, end] = ['start', 'end'].map((k) => Date.parse(u.searchParams.get(k)));
+        const slot = (time) => new Date(Math.floor(time / 3_600_000) * 3_600_000 + offset * 60_000).toISOString();
+        const days = [...new Set(Array.from({ length: (end - start) / 3_600_000 + 1 }, (_, i) => slot(start + i * 3_600_000).slice(0, 10)))];
+        const hits = Object.entries(visits).map(([path, times], i) => {
+          const mine = times.map((t) => Date.parse(t)).filter((t) => t >= start && t < end + 3_600_000).map(slot);
+          return { path, path_id: i + 1, title: path, event: !path.startsWith('/'), stats: days.map((day) => { const hourly = Array.from({ length: 24 }, (_, h) => mine.filter((m) => m.startsWith(`${day}T${String(h).padStart(2, '0')}`)).length); return { day, hourly, daily: hourly.reduce((a, b) => a + b) }; }) };
+        });
+        return Response.json({ hits, more: false });
+      };
+      return { asked, read: hourReader('my-name', 'secret', get) };
+    };
+    const at = new Date('2026-12-24T06:40:00Z');
+    const VISITS = { visit: ['2026-12-24T06:05Z', '2026-12-24T06:31Z', '2026-12-23T20:45Z', '2026-12-22T09:00Z'], '/': ['2026-12-24T06:05Z', '2026-12-23T20:45Z'], '/about': ['2026-12-24T06:32Z'], pdf: ['2026-12-23T20:59Z'], menu: ['2026-12-24T01:10Z'], 'stay/30s': ['2026-12-24T06:33Z'] };
+
+    test('every hour has its right moment, whatever the time zone of the owner is', async () => {
+      for (const [zone, offset] of [['IR.Asia/Tehran', 210], ['.UTC', 0], ['US.America/New_York', -300], ['NP.Asia/Kathmandu', 345], ['NZ.Pacific/Auckland', 780]]) {
+        const found = await soon(counter(zone, offset, VISITS).read({ now: at }));
+        assert.deepEqual(found.map((h) => [new Date(h.at).toISOString(), h.visitors]), [['2026-12-24T06:00:00.000Z', 2], ['2026-12-23T20:00:00.000Z', 1]], zone);
+      }
+    });
+
+    test('it says what was opened, and leaves out what only measures', async () => {
+      const [now, before] = await soon(counter('IR.Asia/Tehran', 210, VISITS).read({ now: at }));
+      assert.deepEqual([now.pages.map((l) => l.key), now.clicks], [['/', '/about'], []]);
+      assert.deepEqual([before.pages.map((l) => l.key), before.clicks.map((l) => l.key)], [['/'], ['pdf']]);
+    });
+
+    test('after the first time it is one question', async () => {
+      const c = counter('IR.Asia/Tehran', 210, VISITS);
+      for (let i = 0; i < 3; i++) await soon(c.read({ now: at }));
+      assert.deepEqual(c.asked.map((a) => a.split('?')[0].split('/').pop()), ['me', 'hits', 'hits', 'hits']);
+      assert.equal(c.asked.at(-1).split('?')[1], '2026-12-23T07:00:00Z');
+    });
+
+    test('without a time zone it counts in UTC, and nobody is no hour', async () => {
+      assert.deepEqual(await soon(counter(undefined, 0, {}).read({ now: at })), []);
+      assert.equal((await soon(counter(undefined, 0, VISITS).read({ now: at }))).length, 2);
+    });
   });
 
   test('it never asks faster than GoatCounter allows, and waits when that says so', async () => {

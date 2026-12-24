@@ -5,16 +5,19 @@ import { slugs, workItems } from '../shared/links.js';
 import { logo, logoOf, logoSheet } from '../shared/logos.js';
 import { cleanField } from '../shared/schema.js';
 import type { ApiError } from './api';
-import { bars, dayChart, number, type Bar } from './chart';
+import { bars, dayChart, hours, number, type Bar, type Thing } from './chart';
 import { control, isGithubKey, keyField, type FormContext } from './form';
-import { readReport, type Line, type Report, type Sum } from './stats.ts';
+import { readToken, type Live } from './live.ts';
+import { readReport, type Hour, type Line, type Report, type Sum } from './stats.ts';
 import type { Field } from './types';
 
 // The page that shows who came to the site and what they opened. The numbers come from
-// GoatCounter. Its token stays in this browser and never becomes a part of the site.
+// GoatCounter, and new ones appear by themselves, see live.ts.
 
-const TOKEN = 'goatcounter-token';
 const RANGES = [7, 30, 90];
+const HOUR = 3_600_000;
+/** All numbers together are five questions, so new visits do not lead to them more often than this. */
+const REST = 90_000;
 
 export interface VisitorsContext extends FormContext {
   content: () => any;
@@ -24,6 +27,7 @@ export interface VisitorsContext extends FormContext {
   field: Field;
   /** Saves when nothing else waits to be saved, and says if it did. */
   save: () => boolean;
+  live: Live;
 }
 
 let days = 30;
@@ -32,13 +36,6 @@ let known: { key: string; report: Report } | null = null;
 
 const outside = (href: string, text: string) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
 const card = (title: string, ...body: (Node | null)[]) => h('section', { className: 'part' }, h('h3', {}, title), h('div', { className: 'card' }, ...body));
-const read = () => {
-  try {
-    return localStorage.getItem(TOKEN) ?? '';
-  } catch {
-    return '';
-  }
-};
 /** A real mark of a site. They are drawn once in a hidden sheet, like on the site itself. */
 function sign(name: string) {
   if (!document.querySelector('.logo-sheet')) document.body.insertAdjacentHTML('afterbegin', logoSheet());
@@ -50,7 +47,7 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
   const site = () => ctx.content().site;
   /** The site counts already, so all that can be missing is the token in this browser. */
   const counts = () => !!site().counter && site().counter === ctx.saved().site.counter;
-  const show = () => root.replaceChildren(...(site().counter && read() ? numbers() : guide(counts())));
+  const show = () => root.replaceChildren(...(site().counter && readToken() ? numbers() : guide(counts())));
 
   // ------------------------------------------------------------- the way there
 
@@ -77,9 +74,9 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
         // A key never goes to somebody else than who made it.
         if (isGithubKey(key)) throw new Error('This is your GitHub token. GoatCounter needs its own one, from the page for tokens.');
         known = { key: `${counter} ${days}`, report: await readReport(counter, key, days) };
-        localStorage.setItem(TOKEN, key);
         const fresh = site().counter !== counter;
         site().counter = counter;
+        ctx.live.token(key);
         ctx.changed();
         show();
         if (fresh) ctx.notice(ctx.save() ? 'Connected. Your site starts to count in about a minute.' : 'Connected. Press Save, and your site starts to count.');
@@ -109,7 +106,7 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
                 h('li', {}, 'Write this name here.', h('div', { className: 'field' }, h('label', { htmlFor: 'gc-name', className: 'sr' }, 'Account name'), h('div', { className: 'with-end' }, name, h('span', {}, '.goatcounter.com')))),
               ]),
           h('li', {}, 'Open ', tokenPage, '. Write any name there, tick only “Read statistics”, and press “Add new”.', ready ? h('p', { className: 'hint' }, 'If it asks you to verify your email, press the link in GoatCounter’s email first.') : null),
-          h('li', {}, 'Press “show” next to your new token, copy it, and paste it here.', h('div', { className: 'field' }, h('label', { htmlFor: 'gc-token', className: 'sr' }, 'Token'), token, h('p', { className: 'hint' }, 'It stays in this browser. It can only read numbers.'))),
+          h('li', {}, 'Press “show” next to your new token, copy it, and paste it here.', h('div', { className: 'field' }, h('label', { htmlFor: 'gc-token', className: 'sr' }, 'Token'), token, h('p', { className: 'hint' }, 'You do this only once. The token stays in this browser and can only read numbers.'))),
         ),
         error,
         button,
@@ -122,8 +119,8 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
   function numbers(): Node[] {
     const key = () => `${site().counter} ${days}`;
     const body = h('div', { className: 'numbers-body' });
-    const said = h('p', { className: 'intro', role: 'status' });
-    const again = h('button', { type: 'button', className: 'button is-round', title: 'Ask again', 'aria-label': 'Ask again', onclick: () => load() }, glyph('reset'));
+    const said = h('p', { className: 'intro said', role: 'status' });
+    const { live } = ctx;
     const ranges = h(
       'div',
       { className: 'ranges', role: 'group', 'aria-label': 'Time' },
@@ -143,39 +140,109 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
         ),
       ),
     );
+    /** What every part of the page shows now. Only a part with new numbers is drawn again. */
+    let shown = new Map<string, { words: string; node: HTMLElement }>();
+    /** What was opened in every hour, so new things can be marked. Nothing until the hours were shown once. */
+    let seen: Map<string, number> | null = null;
+    const things = (h: Hour, names: Names): Thing[] =>
+      [...h.pages.map((l) => [l, names.page(l)] as const), ...h.clicks.map((l) => [l, names.click(l)] as const)].map(([l, bar]) => ({ ...bar, fresh: !!seen && l.count > (seen.get(`${h.at} ${l.key}`) ?? 0) }));
+    const paint = () => {
+      if (known?.key !== key()) return;
+      const names = labels(ctx.content(), home());
+      const list = [...parts(known.report, names)];
+      const day = live.hours;
+      const drawDay = () => {
+        const rows = day!.map((h) => ({ time: when(h.at), now: h.at + HOUR > Date.now(), visitors: h.visitors, things: things(h, names) }));
+        seen = new Map(day!.flatMap((h) => [...h.pages, ...h.clicks].map((l) => [`${h.at} ${l.key}`, l.count])));
+        return card('The last 24 hours', rows.length ? hours(rows) : h('p', { className: 'none' }, 'Nobody was here in the last 24 hours. A new visitor shows up here by itself. To try it, open your site on a phone where you never signed in to this panel.'));
+      };
+      if (day) list.splice(1, 0, ['hours', [day, Math.floor(Date.now() / HOUR)], drawDay]);
+      const next = new Map(
+        list.map(([name, data, draw]) => {
+          const words = JSON.stringify(data);
+          const now = shown.get(name);
+          return [name, now?.words === words ? now : { words, node: draw() }];
+        }),
+      );
+      if ([...next.keys()].join() !== [...shown.keys()].join()) body.replaceChildren(...[...next.values()].map((p) => p.node));
+      else
+        for (const [name, { node }] of next) {
+          const now = shown.get(name)!.node;
+          if (now === node) continue;
+          if (now.querySelector('details[open]')) node.querySelector('details')!.open = true;
+          now.replaceWith(node);
+        }
+      shown = next;
+    };
+    /** All numbers are asked for the first time, or for other days. */
+    let waiting = false;
+    let failed = false;
+    /** There was something new since all numbers were read. */
+    let due = false;
+    /** when all numbers were asked the last time */
+    let asked = 0;
+    let later = 0;
     let stop = new AbortController();
-    const load = async () => {
+    const say = (words: string, state?: 'yes' | 'no') => {
+      // Setting the same words again would make a screen reader say them again.
+      if (said.textContent !== words) said.textContent = words;
+      state ? (said.dataset.live = state) : delete said.dataset.live;
+    };
+    const arrive = () => {
+      // The first time it waits for both answers, so nothing is pushed down later.
+      if (waiting || failed || !(live.hours || live.error)) return;
+      paint();
+      body.classList.remove('is-old');
+      if (!live.error) say(`Live. Compared with the ${days} days before.`, 'yes');
+      else say(live.error.status === 401 || live.error.status === 403 ? live.error.message : 'GoatCounter does not answer now. The panel asks again by itself.', 'no');
+    };
+    /** With `quiet` nothing on the page says that it asks: somebody was here, and the numbers just change. */
+    const load = async (quiet = false) => {
+      clearTimeout(later);
       stop.abort();
       const mine = (stop = new AbortController()).signal;
-      const asked = key();
-      // What was there stays until the new numbers are here, so nothing jumps.
-      if (known?.key === asked) fill(known.report);
-      body.classList.add('is-old');
-      again.disabled = true;
-      said.textContent = 'Asking GoatCounter…';
-      try {
-        const report = await readReport(site().counter, read(), days, { stop: mine });
-        if (mine.aborted) return;
-        known = { key: asked, report };
-        fill(report);
-        said.textContent = `Compared with the ${days} days before.`;
-      } catch (err) {
-        if (mine.aborted) return;
-        const e = err as ApiError;
-        said.textContent = '';
-        body.replaceChildren(h('div', { className: 'card' }, h('p', { className: 'error', role: 'alert' }, e.message), e.status === 401 || e.status === 403 ? h('button', { type: 'button', className: 'button', onclick: forget }, 'Use another token') : h('button', { type: 'button', className: 'button', onclick: () => load() }, 'Try again')));
+      const which = key();
+      asked = Date.now();
+      if (!quiet) {
+        // What was there stays until the new numbers are here, so nothing jumps.
+        paint();
+        waiting = true;
+        body.classList.add('is-old');
+        say('Asking GoatCounter…');
       }
-      body.classList.remove('is-old');
-      again.disabled = false;
+      try {
+        const report = await readReport(site().counter, readToken(), days, { stop: mine, old: known?.key === which ? known.report : null });
+        if (mine.aborted) return;
+        known = { key: which, report };
+        waiting = failed = due = false;
+        arrive();
+      } catch (err) {
+        if (mine.aborted || quiet) return;
+        const e = err as ApiError;
+        waiting = false;
+        failed = true;
+        shown = new Map();
+        say('');
+        body.replaceChildren(h('div', { className: 'card' }, h('p', { className: 'error', role: 'alert' }, e.message), e.status === 401 || e.status === 403 ? h('button', { type: 'button', className: 'button', onclick: forget }, 'Use another token') : h('button', { type: 'button', className: 'button', onclick: () => load() }, 'Try again')));
+        body.classList.remove('is-old');
+      }
     };
-    const fill = (report: Report) => body.replaceChildren(...charts(report));
+    live.on(body, (news) => {
+      arrive();
+      // After an error the page gets well by itself when there are answers again.
+      due ||= news || (failed && !live.error);
+      if (!due || waiting) return;
+      clearTimeout(later);
+      later = window.setTimeout(() => body.isConnected && !document.hidden && load(true), Math.max(0, asked + REST - Date.now()));
+    });
+    live.go();
     load();
-    return [h('header', { className: 'head visitors-head' }, h('div', {}, h('h2', {}, 'Visitors'), said), h('div', { className: 'row' }, ranges, again)), body, connection()];
+    return [h('header', { className: 'head visitors-head' }, h('div', {}, h('h2', {}, 'Visitors'), said), ranges), body, connection()];
   }
 
   const forget = () => {
-    localStorage.removeItem(TOKEN);
     known = null;
+    ctx.live.token(null);
     show();
   };
 
@@ -193,9 +260,11 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
     );
   }
 
-  function charts(r: Report): Node[] {
+  const home = () => (site().url || location.origin).replace(/\/$/, '');
+
+  /** The parts of the page after their names, each with the numbers in it. */
+  function parts(r: Report, names: Names): [string, unknown, () => HTMLElement][] {
     const { now, before } = r;
-    const home = (site().url || location.origin).replace(/\/$/, '');
     const part = (n: Sum) => (n.visitors ? Math.round((Math.min(n.stayed, n.visitors) / n.visitors) * 100) : 0);
     const tile = (label: string, value: string, change: number, unit = '') =>
       h(
@@ -204,11 +273,9 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
         h('dt', {}, label),
         h('dd', {}, h('strong', {}, value), h('span', { className: change > 0 ? 'is-up' : change < 0 ? 'is-down' : '' }, change ? glyph(change > 0 ? 'up' : 'down') : null, change ? `${number(Math.abs(change))}${unit} ${change > 0 ? 'more' : 'less'}` : 'the same')),
       );
-    const names = labels(ctx.content(), home);
-    const list = (title: string, lines: Line[], bar: (l: Line) => Bar, none: string) => card(title, bars(lines.map(bar), now.visitors, none));
-    const none = 'Nothing in these days.';
+    const list = (title: string, lines: Line[], bar: (l: Line) => Bar) => card(title, bars(title, lines.map(bar), now.visitors, 'Nothing in these days.'));
     const some = now.visitors > 0 || now.pages > 0;
-    return [
+    const tiles = () =>
       h(
         'dl',
         { className: 'tiles' },
@@ -217,22 +284,29 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
         tile('Links opened', number(now.links), now.links - before.links),
         tile('PDF downloads', number(now.pdf), now.pdf - before.pdf),
         tile('Stayed 30 seconds', `${part(now)}%`, before.visitors ? part(now) - part(before) : 0, '%'),
-      ),
-      some ? card('Visitors per day', dayChart(r.days)) : h('p', { className: 'card empty' }, 'Nobody was counted in these days. A new visitor shows up here after some seconds. To try it, open your site on a phone where you never signed in to this panel.'),
-      some
-        ? h(
-            'div',
-            { className: 'pair' },
-            list('Pages they open', r.pages, names.page, none),
-            list('What they click', r.clicks, names.click, none),
-            list('Where they come from', r.from, names.from, none),
-            list('Countries', r.countries, (l) => ({ name: l.key || 'Unknown', count: l.count }), none),
-            list('Devices', r.devices, (l) => ({ name: l.key || 'Unknown', count: l.count, icon: glyph(({ Phone: 'phone', Tablet: 'tablet', Computer: 'desktop' } as Record<string, Glyph>)[l.key] ?? 'open') }), none),
-            list('Systems', r.systems, (l) => ({ name: l.key || 'Unknown', count: l.count }), none),
-          )
-        : null,
-      h('p', { className: 'hint tip-line' }, 'Do you want to know if one company opens your site? Send them a link with their name, like ', h('strong', {}, `${home.replace(/^https?:\/\//, '')}/?ref=acme`), '. Then “acme” stands under “Where they come from”.'),
-    ].filter((n): n is HTMLElement => n !== null);
+      );
+    const lists = () =>
+      h(
+        'div',
+        { className: 'pair' },
+        list('Pages they open', r.pages, names.page),
+        list('What they click', r.clicks, names.click),
+        list('Where they come from', r.from, names.from),
+        list('Countries', r.countries, (l) => ({ name: l.key || 'Unknown', count: l.count })),
+        list('Devices', r.devices, (l) => ({ name: l.key || 'Unknown', count: l.count, icon: glyph(({ Phone: 'phone', Tablet: 'tablet', Computer: 'desktop' } as Record<string, Glyph>)[l.key] ?? 'open') })),
+        list('Systems', r.systems, (l) => ({ name: l.key || 'Unknown', count: l.count })),
+      );
+    const tip = () => h('p', { className: 'hint tip-line' }, 'Do you want to know if one company opens your site? Send them a link with their name, like ', h('strong', {}, `${home().replace(/^https?:\/\//, '')}/?ref=acme`), '. Then “acme” stands under “Where they come from”.');
+    return [
+      ['tiles', [now, before], tiles],
+      ...(some
+        ? ([
+            ['days', r.days, () => card('Visitors per day', dayChart(r.days))],
+            ['lists', [r.pages, r.clicks, r.from, r.countries, r.devices, r.systems], lists],
+          ] as [string, unknown, () => HTMLElement][])
+        : []),
+      ['tip', 0, tip],
+    ];
   }
 
   show();
@@ -249,6 +323,14 @@ const plain = (part: string) => {
 
 const KNOWN: Record<string, string> = { linkedin: 'LinkedIn', github: 'GitHub', pub: 'pub.dev', telegram: 'Telegram' };
 
+/** "13:30–14:30", because in some time zones the full hours of GoatCounter begin at half past. */
+function when(at: number) {
+  const clock = (time: number) => new Date(time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  if (at + HOUR > Date.now()) return `Since ${clock(at)}`;
+  return `${new Date(at).toDateString() === new Date().toDateString() ? '' : 'Yesterday '}${clock(at)}–${clock(at + HOUR)}`;
+}
+
+type Names = ReturnType<typeof labels>;
 /** The names on the site of what was counted. */
 function labels(content: any, home: string) {
   const items = workItems(content);

@@ -881,14 +881,6 @@ nav a[aria-current] {
   background: var(--fill-2);
   color: var(--ink);
 }
-.button.is-round {
-  width: 40px;
-  padding: 0;
-  background: var(--box);
-}
-.button.is-round svg {
-  margin: 0;
-}
 .guide {
   display: grid;
   justify-items: start;
@@ -966,10 +958,107 @@ nav a[aria-current] {
 .is-down svg {
   color: var(--bad);
 }
-.empty {
-  margin-top: 10px;
-  font-size: 0.9375rem;
+/* the line that says if the numbers are live */
+.said[data-live]::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 9px;
+  border-radius: 50%;
+  background: #30b158;
+}
+.said[data-live='no']::before {
+  background: #ff9f0a;
+}
+@keyframes beat {
+  from {
+    box-shadow: 0 0 0 0 rgb(48 177 88 / 0.55);
+  }
+  60%,
+  to {
+    box-shadow: 0 0 0 9px rgb(48 177 88 / 0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .said[data-live='yes']::before {
+    animation: beat 2.4s ease-out infinite;
+  }
+}
+/* what happened in every hour */
+.hours {
+  display: grid;
+  gap: 14px;
+}
+.hour {
+  display: grid;
+  grid-template-columns: 172px minmax(0, 1fr);
+  gap: 6px 14px;
+}
+.hour-time {
+  padding-top: 5px;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
   color: var(--ink-2);
+}
+.hour-time strong {
+  display: block;
+  font-weight: 620;
+  color: var(--ink);
+}
+.things {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.thing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 3px 13px 3px 7px;
+  border-radius: 17px;
+  background: var(--fill);
+  font-size: 0.875rem;
+  color: inherit;
+  text-decoration: none;
+}
+.thing-icon {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: var(--ink-2);
+}
+.thing-icon :is(img, .logo) {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  stroke: none;
+  color: var(--ink);
+}
+.thing b {
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+}
+@media (hover: hover) {
+  a.thing:hover {
+    background: var(--fill-2);
+  }
+}
+/* It was opened a moment ago. The colour goes away by itself. */
+.is-fresh {
+  animation: fresh 6s ease-out;
+}
+@keyframes fresh {
+  from,
+  35% {
+    background-color: color-mix(in srgb, #30b158 34%, var(--fill));
+  }
 }
 .pair {
   display: grid;
@@ -1286,8 +1375,14 @@ nav a[aria-current] {
   .tiles > :first-child {
     grid-column: 1 / -1;
   }
-  .pair {
+  .pair,
+  .hour {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .hour-time {
+    display: flex;
+    gap: 10px;
+    padding: 0;
   }
   .guide {
     padding: 20px 16px;

@@ -130,9 +130,57 @@ export interface Bar {
   url?: string;
 }
 const FIRST = 7;
+/** Lists that were opened completely. They stay open when new numbers come. */
+const opened = new Set<string>();
 
-/** One bar for each line, the longest first. `whole` is everybody who came, for the share of a line. */
-export function bars(list: Bar[], whole: number, none: string): HTMLElement {
+/** Shows the first lines, and a button for the others. */
+function folded(name: string, list: HTMLElement, first: number): HTMLElement {
+  const rows = [...list.children] as HTMLElement[];
+  const out = h('div', {}, list);
+  if (rows.length <= first || opened.has(name)) return out;
+  rows.slice(first).forEach((r) => (r.hidden = true));
+  const more = h(
+    'button',
+    {
+      type: 'button',
+      className: 'button more',
+      onclick: () => {
+        opened.add(name);
+        rows.forEach((r) => (r.hidden = false));
+        more.remove();
+        rows[first].querySelector<HTMLElement>('a')?.focus();
+      },
+    },
+    `Show ${rows.length - first} more`,
+  );
+  out.append(more);
+  return out;
+}
+
+/** What somebody opened. `fresh` marks what was not there a moment ago. */
+export interface Thing extends Bar {
+  fresh?: boolean;
+}
+export interface HourRow {
+  time: string;
+  now: boolean;
+  visitors: number;
+  things: Thing[];
+}
+
+/** The hours in which somebody was here, and what they opened. */
+export function hours(rows: HourRow[]): HTMLElement {
+  const thing = (t: Thing) => {
+    const inside = [t.icon ? h('span', { className: 'thing-icon', 'aria-hidden': 'true' }, t.icon) : null, h('span', { className: 'thing-name' }, t.name), t.count > 1 ? h('b', {}, `×${number(t.count)}`) : null];
+    const className = `thing${t.fresh ? ' is-fresh' : ''}`;
+    return h('li', {}, t.url ? h('a', { className, href: t.url, target: '_blank', rel: 'noopener' }, ...inside) : h('span', { className }, ...inside));
+  };
+  const row = (r: HourRow) => h('li', { className: `hour${r.now ? ' is-now' : ''}` }, h('p', { className: 'hour-time' }, r.time, r.visitors ? h('strong', {}, people(r.visitors)) : null), h('ul', { className: 'things' }, ...r.things.map(thing)));
+  return folded('hours', h('ol', { className: 'hours' }, ...rows.map(row)), 8);
+}
+
+/** One bar for each line, the longest first. `whole` is everybody who came, for the share of a line. `name` is only for remembering that all lines are shown. */
+export function bars(name: string, list: Bar[], whole: number, none: string): HTMLElement {
   if (!list.length) return h('p', { className: 'none' }, none);
   const most = list[0].count;
   const share = (n: number) => (whole ? `${Math.min(100, Math.round((n / whole) * 100))}% of your visitors` : '');
@@ -142,24 +190,5 @@ export function bars(list: Bar[], whole: number, none: string): HTMLElement {
     const inside = [b.icon ? h('span', { className: 'bar-icon', 'aria-hidden': 'true' }, b.icon) : null, h('span', { className: 'bar-name' }, b.name), h('span', { className: 'bar-count' }, number(b.count)), h('span', { className: 'bar-track', 'aria-hidden': 'true' }, fill), h('span', { className: 'tip' }, share(b.count))];
     return h('li', {}, b.url ? h('a', { className: 'bar-row', href: b.url, target: '_blank', rel: 'noopener' }, ...inside) : h('div', { className: 'bar-row' }, ...inside));
   };
-  const rows = list.map(row);
-  rows.slice(FIRST).forEach((r) => (r.hidden = true));
-  const out = h('div', {}, h('ol', { className: `bars${list.some((b) => b.icon) ? ' has-icons' : ''}` }, ...rows));
-  if (list.length > FIRST) {
-    const more = h(
-      'button',
-      {
-        type: 'button',
-        className: 'button more',
-        onclick: () => {
-          rows.forEach((r) => (r.hidden = false));
-          more.remove();
-          rows[FIRST].querySelector<HTMLElement>('a')?.focus();
-        },
-      },
-      `Show ${list.length - FIRST} more`,
-    );
-    out.append(more);
-  }
-  return out;
+  return folded(name, h('ol', { className: `bars${list.some((b) => b.icon) ? ' has-icons' : ''}` }, ...list.map(row)), FIRST);
 }
