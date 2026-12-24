@@ -73,12 +73,14 @@ export interface Lens {
   edge: [number, number, number, number];
   /** middle, edge, width of the sharper edge */
   blur: [number, number, number];
-  /** contrast, tint, colour split */
-  body: [number, number, number];
+  /** contrast, tint */
+  body: [number, number];
   /** how tight the light is, and its strength on the far side */
   light: [number, number];
   /** strength, width, gloss, dark inner edge */
   rim: [number, number, number, number];
+  /** how far the colours of the light part, their strength, the light spot and its size */
+  prism: [number, number, number, number];
   /** drop, softness, strength, contact strength */
   shadow: [number, number, number, number];
 }
@@ -461,12 +463,13 @@ export class Stage {
     let y1 = 0;
     let most = 0;
     for (const g of live) {
-      const sigma = Math.max(g.blur[0], g.blur[1]);
+      // The colours of the rainbow are soft, see parted() in the shader.
+      const sigma = Math.max(g.blur[0], g.blur[1], Math.min(Math.abs(g.edge[1]) * g.prism[0] * 0.3, 7));
       most = Math.max(most, sigma);
       for (const s of g.shapes) {
         // Light reaches the glass from this far outside of it.
         const out = Math.max(0, g.warp[0] * (1 + Math.max(0, -g.warp[1])) - 1) * 0.5;
-        const pad = sigma * 3 + g.wave[0] * 1.5 + Math.max(0, -g.edge[1]) + g.edge[0] * (g.edge[3] ? 1.3 : 0) + 24;
+        const pad = sigma * 3 + g.wave[0] * 1.5 + Math.max(0, -g.edge[1]) * (1 + g.prism[0]) + g.edge[0] * (g.edge[3] ? 1.3 : 0) + 24;
         x0 = Math.min(x0, s.x - s.w * out - pad);
         y0 = Math.min(y0, s.y - s.h * out - pad);
         x1 = Math.max(x1, s.x + s.w * (1 + out) + pad);
@@ -515,9 +518,10 @@ export class Stage {
     gl.uniform4fv(u.uTouch, g.touch);
     gl.uniform4fv(u.uEdge, g.edge);
     gl.uniform3fv(u.uBlur, g.blur);
-    gl.uniform3fv(u.uBody, g.body);
+    gl.uniform2fv(u.uBody, g.body);
     gl.uniform4f(u.uLight, light[0], light[1], g.light[0], g.light[1]);
     gl.uniform4fv(u.uRim, g.rim);
+    gl.uniform4fv(u.uPrism, g.prism);
     gl.uniform4f(u.uGlow, g.glow.x, g.glow.y, g.glow.r, g.glow.k);
     this.cover(G, g, g.merge + 2);
   }

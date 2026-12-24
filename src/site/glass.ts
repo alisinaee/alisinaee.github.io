@@ -39,9 +39,10 @@ export function lens({ look, lane, time, pointer }: View, size: number, room: nu
     touch: [pointer.x, pointer.y, 130 * s, (look.touch / 100) * pointer.k * k * 0.7],
     edge: [Math.min(look.edge * s, room * 0.48), look.bend * s * come * flex, look.curve, (look.reflect / 100) * k],
     blur: [look.blur * soft, look.rimBlur * soft, look.clear * s],
-    body: [lerp(1, look.contrast / 100, k), (look.tint / 100) * k, look.split * 0.0008],
+    body: [lerp(1, look.contrast / 100, k), (look.tint / 100) * k],
     light: [lerp(9, 0.7, look.spread / 100), look.far / 100],
     rim: [look.rim / 100, look.rimWidth, look.gloss / 100, look.inner / 100],
+    prism: [look.prism ? lerp(0.25, 0.7, look.split / 100) : 0, (look.prism / 100) * k, (look.spot / 100) * k, 90 * s],
     shadow: [look.shadowY * s, Math.max(1, look.shadowSize * s), look.shadow / 100, (look.shadow / 100) * 0.45],
   };
 }

@@ -73,6 +73,7 @@ const SIZES: Record<string, [number, number]> = { tablet: [820, 1180], phone: [3
 const RANDOM: [Key, number, number][] = [
   ['bulge', -30, 85], ['dome', 1.5, 5], ['zoom', 0.9, 1.7], ['edge', 14, 130], ['bend', 20, 150], ['curve', 1.5, 4], ['blur', 9, 30],
   ['rimBlur', 0, 9], ['clear', 14, 130], ['wave', -30, 45], ['waveSize', 160, 600], ['gloss', 0, 50], ['rim', 50, 150],
+  ['prism', 0, 100], ['split', 0, 70], ['spot', 0, 90],
 ];
 const any = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 const between = (key: string, a: number, b: number) => tidy(SETTINGS.find((s) => s.key === key)!, a + Math.random() * (b - a));
