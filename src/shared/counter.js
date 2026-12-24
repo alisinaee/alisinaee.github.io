@@ -6,6 +6,11 @@ export const counterAt = (name) => `https://${name}.goatcounter.com`;
 /** The panel may ask any of them, because the owner types the name in there. */
 export const ANY_COUNTER = counterAt('*');
 
+/** What Google Analytics 4 needs in the Content-Security-Policy when a Measurement ID is set. */
+export const GA_SCRIPT = 'https://www.googletagmanager.com';
+export const GA_CONNECT = 'https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com';
+export const GA_IMG = 'https://*.google-analytics.com https://*.googletagmanager.com';
+
 /** The same short name for every way to write an address. @param {string} url */
 export const shortUrl = (url) => {
   const { host, pathname, search } = new URL(url);

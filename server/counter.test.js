@@ -17,22 +17,24 @@ describe('the name of the counter and the code from Google', () => {
   test('every way to paste them gives the part that is needed', () => {
     for (const typed of ['my-name', ' my-name ', 'my-name.goatcounter.com', 'https://my-name.goatcounter.com', 'https://my-name.goatcounter.com/user/api']) assert.equal(withSite({ counter: typed }).site.counter, 'my-name', typed);
     for (const typed of [CODE, `<meta name="google-site-verification" content="${CODE}" />`, `<meta name='google-site-verification' content='${CODE}'>`, `<meta content="${CODE}" name="google-site-verification">`]) assert.equal(withSite({ google: typed }).site.google, CODE, typed);
-    assert.deepEqual([withSite({ counter: '', google: '' }).site.counter, withSite({}).site.google], ['', '']);
+    for (const typed of ['G-ABC12345', ' g-abc12345 ']) assert.equal(withSite({ ga: typed }).site.ga.toUpperCase(), 'G-ABC12345', typed);
+    assert.deepEqual([withSite({ counter: '', google: '', ga: '' }).site.counter, withSite({}).site.google, withSite({}).site.ga], ['', '', '']);
   });
 
   test('anything else is refused, because it goes into the rules of the pages', () => {
     for (const counter of ['two words', "x; script-src *", 'evil.com/', 'https://evil.com', 'my-name.goatcounter.com.evil.com', '*', 'a.b', '-x', 'x"y']) assert.throws(() => withSite({ counter }), (e) => e instanceof ContentError && e.path === 'site.counter', counter);
     for (const google of ['short', `${CODE}"><script>`, `<script>${CODE}</script>`, 'two words of text here and more']) assert.throws(() => withSite({ google }), (e) => e instanceof ContentError && e.path === 'site.google', google);
+    for (const ga of ['UA-12345-1', 'G-1', 'G-ABC;script-src *', 'https://evil.com']) assert.throws(() => withSite({ ga }), (e) => e instanceof ContentError && e.path === 'site.ga', ga);
   });
 
   test('edits from a panel that did not know them keep the ones online', () => {
     const older = structuredClone(sample);
-    for (const key of ['counter', 'google']) delete older.site[key];
+    for (const key of ['counter', 'google', 'ga']) delete older.site[key];
     const mine = structuredClone(older);
     mine.profile.role = 'Mine';
-    const online = withSite({ counter: 'my-name', google: CODE });
+    const online = withSite({ counter: 'my-name', google: CODE, ga: 'G-ABC12345' });
     const out = cleanContent(carry(older, mine, online));
-    assert.deepEqual([out.profile.role, out.site.counter, out.site.google], ['Mine', 'my-name', CODE]);
+    assert.deepEqual([out.profile.role, out.site.counter, out.site.google, out.site.ga], ['Mine', 'my-name', CODE, 'G-ABC12345']);
   });
 });
 
@@ -42,6 +44,12 @@ describe('what the pages may talk to', () => {
   test('only the counter with the name that the owner chose, and nothing without a name', () => {
     const rules = (content) => [fillPage(page, content, 'https://sam.example'), fillPaper(page, 'simple', content, 'https://sam.example')].map(policy);
     for (const r of rules(withSite({ counter: 'my-name' }))) assert.match(r, /connect-src 'self' https:\/\/my-name\.goatcounter\.com;/);
+    for (const r of rules(withSite({ counter: 'my-name', ga: 'G-ABC12345' }))) {
+      assert.match(r, /script-src 'self' https:\/\/www\.googletagmanager\.com;/);
+      assert.match(r, /img-src 'self' blob: data: https:\/\/\*\.google-analytics\.com https:\/\/\*\.googletagmanager\.com;/);
+      assert.match(r, /connect-src 'self' https:\/\/my-name\.goatcounter\.com https:\/\/\*\.google-analytics\.com https:\/\/\*\.analytics\.google\.com https:\/\/\*\.googletagmanager\.com;/);
+      assert.doesNotMatch(r, /unsafe/);
+    }
     for (const r of rules(sample)) assert.match(r, /connect-src 'self';/);
   });
 

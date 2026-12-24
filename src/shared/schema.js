@@ -224,6 +224,7 @@ export const GROUPS = [
       { key: 'experienceTitle', label: 'Work', type: 'text', max: 70 },
       { key: 'contactTitle', label: 'Contact', type: 'text', max: 70, hint: 'Use the words that people search for. Your name comes behind them by itself, and an empty title is made from your data.' },
       { key: 'google', label: 'Line or code from Google', type: 'text', max: 300, apart: true, take: /^(?:<meta\s[^>]*?content=["'])?([\w-]{20,100})(?:["'][^<]*)?$/i, wrong: 'copy the whole line from Google, or only the code in it.' },
+      { key: 'ga', label: 'Google Analytics ID', type: 'text', max: 40, apart: true, take: /^(G-[A-Z0-9]{6,20})$/i, wrong: 'write your Measurement ID, like "G-XXXXXXXXXX".', hint: 'Leave it empty to stop Google Analytics.' },
       { key: 'counter', label: 'Name at GoatCounter', type: 'text', max: 120, apart: true, take: /^(?:https?:\/\/)?([a-z\d][a-z\d-]{0,60})(?:\.goatcounter\.com(?:\/.*)?)?$/i, wrong: 'write only the name, like "my-name".', hint: 'Leave it empty to stop counting.' },
     ],
   },

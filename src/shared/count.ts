@@ -1,7 +1,14 @@
-import { counterAt, EVENTS, shortUrl } from './counter.js';
+import { counterAt, EVENTS, GA_SCRIPT, shortUrl } from './counter.js';
 
 // Tells the counter of the owner that somebody is here, and what they open. The counter itself
-// takes care that one person counts once.
+// takes care that one person counts once. When a GA4 Measurement ID is set, events go there too.
+
+declare global {
+  interface Window {
+    dataLayer?: unknown[];
+    gtag?: (...args: unknown[]) => void;
+  }
+}
 
 export interface Counter {
   /** Somebody looks at a page. */
@@ -31,17 +38,55 @@ const sender = () => {
   return from ?? (document.referrer.startsWith(location.origin) ? '' : document.referrer);
 };
 
+/** Initializes Google Analytics 4 without inline scripts, so the strict CSP stays clean. */
+function startGa(raw: string) {
+  const id = raw.trim().toUpperCase();
+  if (!/^G-[A-Z0-9]{6,20}$/.test(id)) return null;
+  if (!window.gtag) {
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function gtag() {
+      // GA4 expects the Arguments object in dataLayer.
+      // eslint-disable-next-line prefer-rest-params
+      window.dataLayer!.push(arguments);
+    };
+    window.gtag('js', new Date());
+    window.gtag('config', id, { send_page_view: false });
+    if (!document.querySelector(`script[src^="${GA_SCRIPT}/gtag/js"]`)) {
+      const s = document.createElement('script');
+      s.async = true;
+      s.src = `${GA_SCRIPT}/gtag/js?id=${encodeURIComponent(id)}`;
+      document.head.append(s);
+    }
+  }
+  return window.gtag;
+}
+
 /** `within` is for a page inside of the site: the site counts the visit, and this page only what is clicked in it. */
-export function counter(site: { counter?: string; url?: string }, within = false): Counter {
-  if (!site.counter || !isVisitor(site.url ?? '')) return { page() {}, happens() {} };
-  const to = `${counterAt(site.counter)}/count?`;
+export function counter(site: { counter?: string; ga?: string; url?: string }, within = false): Counter {
+  const hasGc = Boolean(site.counter);
+  const hasGa = Boolean(site.ga);
+  if ((!hasGc && !hasGa) || !isVisitor(site.url ?? '')) return { page() {}, happens() {} };
+  const ga = hasGa ? startGa(site.ga!) : null;
+  const to = hasGc ? `${counterAt(site.counter!)}/count?` : '';
   const told = new Set<string>();
+  const gaEvent = (what: string, title: string) => {
+    if (!ga) return;
+    if (what === 'pdf') ga('event', 'file_download', { file_name: title || 'resume.pdf', file_extension: 'pdf' });
+    else if (what === 'email' || what === 'phone') ga('event', 'contact_click', { method: what });
+    else if (what.startsWith('link/')) ga('event', 'outbound_click', { link_url: what.slice(5), link_text: title });
+    else if (what === 'stay/30s' || what === 'stay/2min') ga('event', 'engaged_read', { duration: what.slice(5) });
+    else if (what === 'menu') ga('event', 'open_menu');
+  };
   const tell = (path: string, title: string, more: Record<string, string> = {}) => {
     if (told.has(path)) return;
     told.add(path);
-    navigator.sendBeacon(to + new URLSearchParams({ p: path, t: title, s: String(screen.width), b: '0', ...more, rnd: Math.random().toString(36).slice(2, 7) }));
+    if (to) navigator.sendBeacon(to + new URLSearchParams({ p: path, t: title, s: String(screen.width), b: '0', ...more, rnd: Math.random().toString(36).slice(2, 7) }));
   };
-  const happens = (what: string, title: string = EVENTS[what as keyof typeof EVENTS], more = {}) => tell(what, title, { e: 'true', ...more });
+  const happens = (what: string, title: string = EVENTS[what as keyof typeof EVENTS], more = {}) => {
+    const first = !told.has(what);
+    tell(what, title, { e: 'true', ...more });
+    if (first) gaEvent(what, title);
+  };
 
   const clicked = (e: MouseEvent) => {
     const a = (e.target as Element).closest<HTMLAnchorElement>('a[href]');
@@ -74,7 +119,11 @@ export function counter(site: { counter?: string; url?: string }, within = false
     // Whoever only passes by with the arrow keys does not read it.
     page(path) {
       clearTimeout(soon);
-      soon = window.setTimeout(() => tell(path.replace(/(?<=.)\/$/, ''), document.title, { r: from }), 1000);
+      const clean = path.replace(/(?<=.)\/$/, '');
+      soon = window.setTimeout(() => {
+        tell(clean, document.title, { r: from });
+        if (ga) ga('event', 'page_view', { page_path: clean, page_title: document.title, page_location: location.href });
+      }, 1000);
     },
     happens,
   };

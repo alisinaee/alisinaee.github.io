@@ -351,7 +351,7 @@ function show(key: string) {
     parts.push(list(g.list, draft, '', ctx, () => g.place, previewPlace));
   }
   else parts.push(...cards((g.fields ?? []).filter((f) => !f.apart), draft[g.key], g.key, ctx, () => g.place));
-  if (g.key === 'site') parts.push(google());
+  if (g.key === 'site') parts.push(google(), analytics());
   main.replaceChildren(...parts);
   touched();
 }
@@ -373,6 +373,15 @@ function google() {
       h('li', {}, 'When your site is updated, press “Verify” there.'),
       h('li', {}, 'Then open “Sitemaps” there, write ', h('strong', {}, 'sitemap.xml'), ' and press “Submit”.'),
     ),
+  );
+}
+
+/** Optional Google Analytics 4 Measurement ID. */
+function analytics() {
+  return card(
+    'Google Analytics',
+    h('p', { className: 'intro' }, 'Connect Google Analytics 4 to see visitors, traffic sources, countries, devices and clicks in Google Analytics alongside GoatCounter.'),
+    control(apart('ga'), draft.site, 'site', ctx),
   );
 }
 
