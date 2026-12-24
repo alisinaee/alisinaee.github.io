@@ -25,7 +25,7 @@ Open **Playground** in the admin panel. It has the settings on the left and a la
 
 | Part | What you can set |
 | --- | --- |
-| **Glass** | warp, edge, light, blur and colour |
+| **Glass** | warp, edge, rainbow, light, blur and colour |
 | **Boxes** | width and height in % of the screen, for computers and phones |
 | **Text** | fonts, sizes, boldness and opacity, separately for your name, the titles in the boxes, the text, the small text and the words in Skills |
 | **Rows** | big rows, small rows and menu rows, each with its own font. The menu has its own black and white, and you set how big the row under the pointer gets |
@@ -87,7 +87,7 @@ Open **Visitors** in the admin panel. It shows how many people came each day, wh
 
 1. Make an account there. Its account name is the name of your counter.
 2. Make a token there that may only read statistics.
-3. Put both into the panel. The name becomes a part of the site, and the token stays in your browser.
+3. Put both into the panel. The name becomes a part of the site. On GitHub Pages the token goes online too, locked with your password for the panel, so every browser where you sign in is connected by itself. That is no strong lock, so the token must not be able to do more than read statistics. On your own server it stays in your browser.
 
 Without a name the site counts nothing. Your own visits, previews and copies of the site on your computer are never counted. To see if one company opened your site, send them a link like `https://your-site/?ref=acme`.
 
