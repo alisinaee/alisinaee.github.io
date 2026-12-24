@@ -7,6 +7,7 @@ import { cleanField } from '../shared/schema.js';
 import type { ApiError } from './api';
 import { bars, dayChart, hours, number, type Bar, type Thing } from './chart';
 import { control, isGithubKey, keyField, type FormContext } from './form';
+import { googleShortcuts } from './google';
 import { readToken, type Live } from './live.ts';
 import { readReport, type Hour, type Line, type Report, type Sum } from './stats.ts';
 import type { Field } from './types';
@@ -238,7 +239,15 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
     });
     live.go();
     load();
-    return [h('header', { className: 'head visitors-head' }, h('div', {}, h('h2', {}, 'Visitors'), said), ranges), body, connection()];
+    return [h('header', { className: 'head visitors-head' }, h('div', {}, h('h2', {}, 'Visitors'), said), ranges), body, connection(), ...(site().google || site().ga ? [google()] : [])];
+  }
+
+  function google() {
+    return card(
+      'Google',
+      h('p', { className: 'intro' }, 'Jump straight to your search queries, indexing status, and sitemaps.'),
+      googleShortcuts(home(), { compact: true, hasGa: Boolean(site().ga) }),
+    );
   }
 
   const forget = () => {

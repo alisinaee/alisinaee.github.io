@@ -10,6 +10,7 @@ import { slugs, workItems } from '../shared/render.js';
 import { cleanLook } from '../shared/schema.js';
 import { ApiError, server } from './api';
 import { cards, control, isGithubKey, keyField, list, type FormContext } from './form';
+import { ANALYTICS_URL, googleShortcuts } from './google';
 import { repository } from './github';
 import { GROUPS, type Field } from './types';
 import { visitors } from './visitors';
@@ -362,6 +363,15 @@ const apart = (key: string): Field => GROUPS.find((g) => g.key === 'site')!.fiel
 /** The way to the numbers of Google: what people searched for before they found the site. */
 function google() {
   const at = `${(draft.site.url || location.origin).replace(/\/$/, '')}/`;
+  const verified = Boolean(draft.site.google && draft.site.google === JSON.parse(saved).site.google);
+  if (verified) {
+    return card(
+      'Google Search Console',
+      h('p', { className: 'intro' }, glyph('done'), ' Connected to ', h('strong', {}, at), '. Open any report directly:'),
+      googleShortcuts(at),
+      control(apart('google'), draft.site, 'site', ctx),
+    );
+  }
   return card(
     'Google',
     h('p', { className: 'intro' }, 'Google Search Console shows what people searched for before they found you. It also tells Google about all your pages.'),
@@ -376,11 +386,18 @@ function google() {
   );
 }
 
-/** Optional Google Analytics 4 Measurement ID. */
+/** Optional Google Analytics 4 Measurement ID and shortcuts. */
 function analytics() {
+  const id = String(draft.site.ga ?? '').trim().toUpperCase();
   return card(
     'Google Analytics',
-    h('p', { className: 'intro' }, 'Connect Google Analytics 4 to see visitors, traffic sources, countries, devices and clicks in Google Analytics alongside GoatCounter.'),
+    h('p', { className: 'intro' }, id ? `Connected to Google Analytics 4 (${id}) alongside GoatCounter.` : 'Connect Google Analytics 4 to see visitors, traffic sources, countries, devices and clicks alongside GoatCounter.'),
+    h(
+      'div',
+      { className: 'row' },
+      h('a', { className: 'button', href: ANALYTICS_URL, target: '_blank', rel: 'noopener' }, glyph('open'), 'Open Google Analytics'),
+      h('button', { type: 'button', className: 'button', onclick: () => show('visitors') }, glyph('visitors'), 'Visitors panel'),
+    ),
     control(apart('ga'), draft.site, 'site', ctx),
   );
 }
