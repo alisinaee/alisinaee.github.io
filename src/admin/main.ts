@@ -554,6 +554,7 @@ function connect() {
       dialog.close();
       if (dirty()) await store();
       else notice('Connected. From now on Save puts your changes online.');
+      void everywhere().catch(later);
     } catch (err) {
       error.textContent = (err as Error).message;
       button.disabled = false;

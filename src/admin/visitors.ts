@@ -19,7 +19,7 @@ const RANGES = [7, 30, 90];
 /** Where the token goes. */
 const HOW = {
   all: 'You do this only once. The token can only read numbers. It goes online, locked with your password for this panel, so every browser where you sign in here is connected too.',
-  later: 'The token can only read numbers, and it stays in this browser. To have it in all of them, connect GitHub on the page Account first.',
+  later: 'You do this only once. The token can only read numbers. Your other browsers get it as soon as this one is connected to GitHub.',
   here: 'You do this only once. The token stays in this browser and can only read numbers.',
 };
 const HOUR = 3_600_000;
@@ -67,7 +67,6 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
 
   // ------------------------------------------------------------- the way there
 
-  /** With `ready` the steps for the account and the site are done, and it says so. */
   /** The name and the password once more, because an older panel did not keep the key that is made from them. */
   function once(): Node[] {
     const field = (label: string, type: string, auto: AutoFill) => {
@@ -95,13 +94,16 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
     ];
   }
 
+  /** With `ready` the site counts already. Then only the token is missing, and GoatCounter gives none before the email is confirmed. */
   function guide(ready: boolean): Node[] {
     const name = h('input', { type: 'text', id: 'gc-name', autocomplete: 'off', spellcheck: false, required: true, value: site().counter ?? '', placeholder: 'my-name' });
     const token = keyField('gc-token');
     const error = h('p', { className: 'error', role: 'alert' });
     const button = h('button', { type: 'submit', className: 'button is-main' }, 'Show my visitors');
     const tokenPage = h('a', { target: '_blank', rel: 'noopener' }, 'the page for tokens');
-    const done = (...text: (Node | string)[]) => h('li', { className: 'is-done' }, glyph('done'), h('span', { className: 'sr' }, 'Done: '), ...text);
+    const go = (href: string, text: string) => h('p', {}, h('a', { className: 'button', href, target: '_blank', rel: 'noopener' }, text));
+    const gmail = /@gmail\.com$/i.test(ctx.content().contact?.email ?? '');
+    const paste = h('div', { className: 'field' }, h('label', { htmlFor: 'gc-token', className: 'sr' }, 'Token'), token);
     const lead = () => (tokenPage.href = /^[\w-]+$/.test(name.value.trim()) ? `${counterAt(name.value.trim())}/user/api` : 'https://www.goatcounter.com/help/api');
     name.addEventListener('input', lead);
     lead();
@@ -131,7 +133,7 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
       }
     };
     return [
-      h('header', { className: 'head' }, h('h2', {}, 'Visitors'), h('p', { className: 'intro' }, ready ? 'Your site counts its visitors already. GoatCounter gives the numbers only to somebody with a token, so this page needs one from you, once. After that everything is here, live.' : 'How many people come to your site, what they open, and where they come from. GoatCounter counts them for you. It is free, and it uses no cookies.')),
+      h('header', { className: 'head' }, h('h2', {}, 'Visitors'), h('p', { className: 'intro' }, ready ? 'Your site counts already. This page only needs a key from GoatCounter, one time. After that the numbers are here by themselves, live, and you never see this again.' : 'How many people come to your site, what they open, and where they come from. GoatCounter counts them for you. It is free, and it uses no cookies.')),
       h(
         'form',
         { className: 'card guide', onsubmit: connect },
@@ -140,21 +142,20 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
           { className: 'steps' },
           ...(ready
             ? [
-                done('Your account at GoatCounter is ', h('strong', {}, site().counter), '. ', h('button', { type: 'button', className: 'is-text', onclick: () => root.replaceChildren(...guide(false)) }, 'Use another one')),
-                done('Your site counts its visitors.'),
-                h('li', {}, 'Press the link in the email from GoatCounter, if you did not do it yet.', h('p', { className: 'hint' }, 'Without it you get no token. No email? Look in your spam.')),
-                // Its own step, because GoatCounter forgets where somebody wanted to go before the sign-in.
-                h('li', {}, outside(counterAt(site().counter), 'Sign in at GoatCounter'), '.'),
+                h('li', {}, 'Press the link in the email from GoatCounter.', gmail ? go('https://mail.google.com/mail/u/0/#search/in%3Aanywhere+goatcounter', 'Find the email') : h('p', { className: 'hint' }, 'Not there? Look in your spam.')),
+                h('li', {}, 'Make a token: any name, only “Read statistics”, “Add new”. Then press “show” and copy it.', go(tokenPage.href, 'Open the page for tokens'), h('p', { className: 'hint' }, 'If it asks you to sign in first, press this button once more after that.')),
+                h('li', {}, 'Paste it here.', paste),
               ]
             : [
                 h('li', {}, outside('https://www.goatcounter.com/signup', 'Make a free account at GoatCounter'), '. The “account name” there is the name of your counter. Then confirm the email that you get.'),
                 h('li', {}, 'Write this name here.', h('div', { className: 'field' }, h('label', { htmlFor: 'gc-name', className: 'sr' }, 'Account name'), h('div', { className: 'with-end' }, name, h('span', {}, '.goatcounter.com')))),
+                h('li', {}, 'Open ', tokenPage, '. Write any name there, tick only “Read statistics”, and press “Add new”.'),
+                h('li', {}, 'Press “show” next to your new token, copy it, and paste it here.', paste),
               ]),
-          h('li', {}, 'Open ', tokenPage, '. Write any name there, tick only “Read statistics”, and press “Add new”.'),
-          h('li', {}, 'Press “show” next to your new token, copy it, and paste it here.', h('div', { className: 'field' }, h('label', { htmlFor: 'gc-token', className: 'sr' }, 'Token'), token, h('p', { className: 'hint' }, HOW[ctx.all ? (ctx.all.can() ? 'all' : 'later') : 'here']))),
         ),
         error,
         button,
+        h('p', { className: 'hint' }, HOW[ctx.all ? (ctx.all.can() ? 'all' : 'later') : 'here'], ...(ready ? [' Your account there is ', h('strong', {}, site().counter), '. ', h('button', { type: 'button', className: 'is-text', onclick: () => root.replaceChildren(...guide(false)) }, 'Use another one')] : [])),
       ),
     ];
   }

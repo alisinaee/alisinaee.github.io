@@ -221,22 +221,8 @@ textarea {
 .steps strong {
   overflow-wrap: anywhere;
 }
-/* A finished step has a tick in the place of its number. */
-.steps .is-done {
-  position: relative;
-  list-style: none;
-  color: var(--ink-2);
-}
-.steps .is-done > svg {
-  position: absolute;
-  top: 0.15em;
-  left: -1.4em;
-  width: 1.2em;
-  height: 1.2em;
-  color: #30b158;
-}
-.steps .is-done strong {
-  color: var(--ink);
+.steps .button {
+  margin-top: 8px;
 }
 .is-text {
   padding: 0;
@@ -246,7 +232,7 @@ textarea {
   text-decoration: underline;
   cursor: pointer;
 }
-.steps .is-text,
+.hint .is-text,
 .steps a,
 .hint a,
 .intro a,
