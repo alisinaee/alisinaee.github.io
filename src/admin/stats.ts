@@ -30,7 +30,7 @@ export interface Hour {
   clicks: Line[];
 }
 export interface Report {
-  /** These are the numbers that everybody may read, see readCounts. Some things are not in them. */
+  /** These are the numbers that everybody may read, see server/numbers.js. Some things are not in them. */
   open?: true;
   /** the moment the first day began */
   start: number;
@@ -43,6 +43,12 @@ export interface Report {
   countries: Line[];
   devices: Line[];
   systems: Line[];
+}
+/** What the site brings along, for every number of days that the panel can show. */
+export interface Numbers {
+  /** when it was counted */
+  at: number;
+  reports: Record<number, Report>;
 }
 
 interface Hit {
@@ -204,62 +210,5 @@ export async function readReport(name: string, token: string, days: number, { ol
     countries: lines(countries),
     devices: lines(sizes, (s) => DEVICES[s.id ?? ''] ?? ''),
     systems: lines(systems),
-  };
-}
-
-/** A few questions at a time are enough for a small server. */
-const FEW = 8;
-
-/**
- * What GoatCounter tells everybody when the owner allows it there (“Allow adding visitor counts on
- * your website”): one number for every page and event. It needs no token, but a number can be some
- * hours old, and nothing says where people came from. When it is not allowed the answer is null.
- */
-export async function readCounts(name: string, days: number, { pages, clicks }: { pages: string[]; clicks: string[] }, { now = new Date(), get = fetch }: Asking = {}): Promise<Report | null> {
-  /** How many people since a day began, or since always. */
-  const count = async (path: string, from = ''): Promise<number> => {
-    const res = await get(`${counterAt(name)}/counter/${encodeURIComponent(path)}.json${from && `?start=${from}`}`, { signal: AbortSignal.timeout(30_000) });
-    return Number((await res.json()).count.replace(/\D/g, ''));
-  };
-  /** Here the days are the ones of UTC. */
-  const day = (back: number) => new Date(now.getTime() - back * DAY).toISOString().slice(0, 10);
-  const ever = await count('visit').catch(() => null);
-  if (ever === null) return null;
-
-  /** Everybody since today, since yesterday and so on, until nobody is missing. */
-  const since: number[] = [];
-  while (since.length < days && (since.at(-1) ?? 0) < ever) {
-    const next = Array.from({ length: Math.min(FEW, days - since.length) }, (_, i) => day(since.length + i));
-    since.push(...(await Promise.all(next.map((from) => count('visit', from)))));
-  }
-  const until = (back: number) => (back < 0 ? 0 : since[Math.min(back, since.length - 1)] ?? 0);
-  const visitors = until(days - 1);
-  const first = day(days - 1);
-  /** The days before are only asked for when somebody was there. */
-  const older = visitors < ever ? day(2 * days - 1) : '';
-  const both = async (path: string, is?: number) => {
-    const here = is ?? (ever ? await count(path, first) : 0);
-    return [here, older ? Math.max(0, (await count(path, older)) - here) : 0];
-  };
-  const lines = async (paths: string[]) => {
-    const found: Line[] = [];
-    for (let i = 0; visitors && i < paths.length; i += FEW) found.push(...(await Promise.all(paths.slice(i, i + FEW).map(async (path) => ({ key: path, title: path, count: await count(path, first) })))));
-    return found.filter((l) => l.count).sort((a, b) => b.count - a.count);
-  };
-  const [came, pdf, stayed] = await Promise.all([both('visit', visitors), both('pdf'), both('stay/30s')]);
-  const opened = await lines(pages);
-  const sums = (i: number): Sum => ({ visitors: came[i], pages: i ? 0 : sum(opened.map((l) => l.count)), links: 0, pdf: pdf[i], stayed: stayed[i] });
-  return {
-    open: true,
-    start: Date.parse(first),
-    days: Array.from({ length: days }, (_, i) => days - 1 - i).map((back) => ({ day: day(back), visitors: Math.max(0, until(back) - until(back - 1)), pages: 0 })),
-    now: sums(0),
-    before: sums(1),
-    pages: opened,
-    clicks: await lines(clicks),
-    from: [],
-    countries: [],
-    devices: [],
-    systems: [],
   };
 }

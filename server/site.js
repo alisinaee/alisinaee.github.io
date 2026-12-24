@@ -9,6 +9,7 @@ import { baseOf, pageOf, robots, sitemap } from '../src/shared/head.js';
 import { pdfPath, sceneOf } from '../src/shared/render.js';
 import { createApi } from './api.js';
 import { Auth } from './auth.js';
+import { numbersOf } from './numbers.js';
 import { fillPage, fillPaper, originOf, PAPERS, policy } from './page.js';
 import { pdfOf } from './pdf.js';
 import { rootDir, Store } from './store.js';
@@ -91,6 +92,9 @@ export async function createSite({ store = new Store(), dist = join(rootDir, 'di
     return pages.get(key);
   }
 
+  /** How many people came, asked again after a quarter of an hour. */
+  let visitors = { at: 0, all: /** @type {ReturnType<typeof numbersOf> | null} */ (null) };
+
   const server = createServer(async (req, res) => {
     try {
       if ((await api(req, res)) || (await pdf(req, res))) return;
@@ -100,6 +104,10 @@ export async function createSite({ store = new Store(), dist = join(rootDir, 'di
       }
       const path = decodeURIComponent(new URL(req.url, 'http://local').pathname).replace(/(?<=.)\/$/, '');
       if (path === '/admin') return send(req, res, { ...files.get('/admin.html'), policy: rules({ connect: ANY_COUNTER }) }, 'no-cache');
+      if (path === '/numbers.json') {
+        if (visitors.at < Date.now() - 900_000) visitors = { at: Date.now(), all: numbersOf((await store.read()).content) };
+        return send(req, res, await pack(Buffer.from(JSON.stringify(await visitors.all)), TYPES['.json']), 'no-cache');
+      }
       if (path === '/robots.txt' || path === '/sitemap.xml') {
         const { content } = await store.read();
         const base = baseOf(content, home ?? originOf(req));

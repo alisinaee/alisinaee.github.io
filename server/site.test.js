@@ -1078,6 +1078,13 @@ describe('the export', () => {
     } finally {
       await rm(join(dir, 'data', 'counter.json'));
     }
+    // Neither are the visitors, which are asked while the site is made.
+    await missing('numbers.json');
+    const counts = async (_, { before }) => ({ at: 1, reports: {}, before });
+    await run({ repo: 'sam/sam.github.io', origin: 'https://sam.github.io', counts });
+    assert.deepEqual(JSON.parse(await read('numbers.json')), { at: 1, reports: {}, before: 'https://sam.github.io/numbers.json' });
+    await run({ counts });
+    await missing('numbers.json');
     await run({ repo: 'sam/sam.github.io', branch: 'main', origin: 'https://sam.github.io' });
     const page = await read('about/index.html');
     assert.match(page, /<link rel="canonical" href="https:\/\/sam\.github\.io\/about\/">/);

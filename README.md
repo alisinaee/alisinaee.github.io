@@ -85,9 +85,12 @@ Write the name of a package from pub.dev into its project, under **Package on pu
 
 Open **Visitors** in the admin panel. It shows how many people came each day, which pages they opened, what they clicked, and where they came from. [GoatCounter](https://www.goatcounter.com) counts them. It is free and uses no cookies.
 
-1. Make an account there. Its account name is the name of your counter.
-2. Make a token there that may only read statistics.
-3. Put both into the panel. The name becomes a part of the site. On GitHub Pages the token goes online too, locked with your password for the panel, so every browser where you sign in is connected by itself. That is no strong lock, so the token must not be able to do more than read statistics. On your own server it stays in your browser.
+1. Make an account there. Its account name is the name of your counter. Write it into the panel.
+2. In the settings there, tick **Allow adding visitor counts on your website**.
+
+That is all. The site asks GoatCounter while it is built, on GitHub Pages every three hours, and brings the numbers along for the panel. So they show up in every browser, also in one that blocks counters. Everybody can read how many people opened a page then, but not who they are.
+
+For live numbers, countries, devices and where people come from, make a token there that may only read statistics, and put it into the panel. On GitHub Pages the token goes online too, locked with your password for the panel, so every browser where you sign in is connected by itself. That is no strong lock, so the token must not be able to do more than read statistics. On your own server it stays in your browser.
 
 Without a name the site counts nothing. Your own visits, previews and copies of the site on your computer are never counted. To see if one company opened your site, send them a link like `https://your-site/?ref=acme`.
 

@@ -1,6 +1,5 @@
-import { counterAt, EVENTS, shortUrl } from '../shared/counter.js';
+import { counterAt, EVENTS, RANGES, shortUrl } from '../shared/counter.js';
 import { h } from '../shared/dom';
-import { pathsOf } from '../shared/head.js';
 import { glyph, type Glyph } from '../shared/icons';
 import { slugs, workItems } from '../shared/links.js';
 import { logo, logoOf, logoSheet } from '../shared/logos.js';
@@ -10,13 +9,12 @@ import { bars, dayChart, hours, number, type Bar, type Thing } from './chart';
 import { control, isGithubKey, keyField, type FormContext } from './form';
 import { googleShortcuts } from './google';
 import { readToken, type Live } from './live.ts';
-import { readCounts, readReport, type Hour, type Line, type Report, type Sum } from './stats.ts';
+import { readReport, type Hour, type Line, type Numbers, type Report, type Sum } from './stats.ts';
 import type { Field } from './types';
 
 // The page that shows who came to the site and what they opened. The numbers come from
 // GoatCounter, and new ones appear by themselves, see live.ts.
 
-const RANGES = [7, 30, 90];
 /** Where the token goes. */
 const HOW = {
   all: 'You do this only once. The token can only read numbers. It goes online, locked with your password for this panel, so every browser where you sign in here is connected too.',
@@ -50,6 +48,8 @@ export interface VisitorsContext extends FormContext {
 let days = 30;
 /** The last answer, so the page is there at once when somebody comes back to it. */
 let known: { key: string; report: Report } | null = null;
+/** The numbers that came with the site, for the same reason. */
+let brought: Numbers | null = null;
 
 const outside = (href: string, text: string) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
 const card = (title: string, ...body: (Node | null)[]) => h('section', { className: 'part' }, h('h3', {}, title), h('div', { className: 'card' }, ...body));
@@ -170,37 +170,28 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
     return h('div', { className: 'ranges', role: 'group', 'aria-label': 'Time' }, ...all);
   };
 
-  /** Without a token: what GoatCounter tells everybody. When the owner did not allow that, the way to a token. */
+  /** Without a token: the numbers that the site brings along, see server/numbers.js. No browser can block them, because they come from here. */
   function counted(): Node[] {
     const body = h('div', { className: 'numbers-body' });
     const said = h('p', { className: 'intro said', role: 'status' });
-    let again = 0;
-    const load = async () => {
-      clearTimeout(again);
-      const which = `open ${site().counter} ${days}`;
-      const paint = () => {
-        said.textContent = `Compared with the ${days} days before. A number can be some hours old.`;
-        body.classList.remove('is-old');
-        body.replaceChildren(...parts(known!.report, labels(ctx.content(), home())).map(([, , draw]) => draw()));
-      };
-      if (known?.key === which) paint();
-      else {
-        said.textContent = 'Asking GoatCounter…';
-        body.classList.add('is-old');
-      }
-      const { contact } = ctx.content();
-      const links = (contact.links ?? []).map((l: { url: string }) => `link/${shortUrl(l.url)}`);
-      const report = await readCounts(site().counter, days, { pages: [...pathsOf(ctx.content()), '/simple'], clicks: ['pdf', 'email', 'phone', ...new Set<string>(links)] }).catch(() => undefined);
-      if (!body.isConnected || which !== `open ${site().counter} ${days}`) return;
-      if (report === null) return root.replaceChildren(...noKey());
-      if (report) {
-        known = { key: which, report };
-        paint();
-      } else said.textContent = 'GoatCounter does not answer now. The panel asks again by itself.';
-      again = window.setTimeout(load, report ? HOUR : 60_000);
+    const paint = () => {
+      const report = brought?.reports[days];
+      said.textContent = report ? `Counted ${ago(brought!.at)}, compared with the ${days} days before.` : 'Your numbers are on their way. They come here by themselves.';
+      if (report) body.replaceChildren(...parts(report, labels(ctx.content(), home())).map(([, , draw]) => draw()));
     };
+    const load = async () => {
+      const all = await fetch('/numbers.json', { cache: 'no-cache', signal: AbortSignal.timeout(10_000) })
+        .then((res) => (res.ok ? res.json() : null))
+        .catch(() => null);
+      if (!body.isConnected) return;
+      const fresh = all && all.at !== brought?.at;
+      brought = all ?? brought;
+      if (fresh || !brought) paint();
+      window.setTimeout(() => body.isConnected && load(), brought ? 15 * 60_000 : 60_000);
+    };
+    if (brought) paint();
     load();
-    return [h('header', { className: 'head visitors-head' }, h('div', {}, h('h2', {}, 'Visitors'), said), ranges(load)), body, connection(true), ...(site().google || site().ga ? [google()] : [])];
+    return [h('header', { className: 'head visitors-head' }, h('div', {}, h('h2', {}, 'Visitors'), said), ranges(paint)), body, connection(true), ...(site().google || site().ga ? [google()] : [])];
   }
 
   function numbers(): Node[] {
@@ -287,6 +278,8 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
       } catch (err) {
         if (mine.aborted || quiet) return;
         const e = err as ApiError;
+        // This browser does not let the questions through, but it lets through what the site brings along.
+        if (!e.status) return root.replaceChildren(...counted());
         waiting = false;
         failed = true;
         shown = new Map();
@@ -331,9 +324,11 @@ export function visitors(ctx: VisitorsContext): HTMLElement {
         'div',
         { className: 'row' },
         h('a', { className: 'button', href: counterAt(site().counter), target: '_blank', rel: 'noopener' }, glyph('open'), 'Open GoatCounter'),
-        h('button', { type: 'button', className: 'button', onclick: open ? () => root.replaceChildren(...noKey()) : forget }, open ? 'Add a key' : 'Use another token'),
+        open ? null : h('button', { type: 'button', className: 'button', onclick: forget }, 'Use another token'),
       ),
-      h('p', { className: 'hint' }, open ? 'These numbers need no key. With one this page is live, and it shows countries, devices and where people come from too. ' : '', 'Your own visits do not count in a browser where you signed in to this panel.'),
+      h('p', { className: 'hint' }, 'Your own visits do not count in a browser where you signed in to this panel.'),
+      // Nobody has to do this, so it is the last thing on the page.
+      open ? h('p', { className: 'hint' }, 'Countries, devices and live numbers are extra. ', h('button', { type: 'button', className: 'is-text', onclick: () => root.replaceChildren(...noKey()) }, 'Set them up')) : null,
     );
   }
 
@@ -405,6 +400,13 @@ const plain = (part: string) => {
 };
 
 const KNOWN: Record<string, string> = { linkedin: 'LinkedIn', github: 'GitHub', pub: 'pub.dev', telegram: 'Telegram' };
+
+/** "today at 13:10" */
+function ago(at: number) {
+  const time = new Date(at);
+  const day = time.toDateString() === new Date().toDateString() ? 'today' : time.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+  return `${day} at ${time.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+}
 
 /** "13:30–14:30", because in some time zones the full hours of GoatCounter begin at half past. */
 function when(at: number) {

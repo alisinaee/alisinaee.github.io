@@ -9,6 +9,7 @@ import { ANY_COUNTER } from '../src/shared/counter.js';
 import { baseOf, pathsOf, robots, sitemap } from '../src/shared/head.js';
 import { downloadsOf, freshen, packages } from '../src/shared/pub.js';
 import { esc, pdfPath, pdfUrl } from '../src/shared/render.js';
+import { numbersOf } from './numbers.js';
 import { fillPage, fillPaper, PAPERS, policy } from './page.js';
 import { pdfOf } from './pdf.js';
 import { sharePicture } from './share.js';
@@ -16,12 +17,12 @@ import { createSite } from './site.js';
 import { rootDir, Store } from './store.js';
 
 /**
- * @param {{ store?: Store, dist?: string, out?: string, origin?: string, repo?: string, branch?: string, changed?: string, loads?: typeof downloadsOf }} o
+ * @param {{ store?: Store, dist?: string, out?: string, origin?: string, repo?: string, branch?: string, changed?: string, loads?: typeof downloadsOf, counts?: typeof numbersOf }} o
  * `origin` is the address the site will have. With `repo` ("owner/name") the admin panel is
  * part of it, and saves to that repository on GitHub. `changed` is the day of the last change,
- * and `loads` finds out how often a package was downloaded.
+ * `loads` finds out how often a package was downloaded, and `counts` how many people came.
  */
-export async function exportSite({ store = new Store(), dist = join(rootDir, 'dist'), out = join(rootDir, 'out'), origin = '', repo = '', branch = 'main', changed = '', loads = downloadsOf }) {
+export async function exportSite({ store = new Store(), dist = join(rootDir, 'dist'), out = join(rootDir, 'out'), origin = '', repo = '', branch = 'main', changed = '', loads = downloadsOf, counts = numbersOf }) {
   const [template, admin, simple, print] = await Promise.all(['index', 'admin', 'simple', 'print'].map((name) => readFile(join(dist, `${name}.html`), 'utf8'))).catch(() => {
     throw new Error('The site is not built yet. Run "npm run build" first.');
   });
@@ -38,6 +39,8 @@ export async function exportSite({ store = new Store(), dist = join(rootDir, 'di
   const guard = (html, rules, more = '') => html.replace('<head>', () => `<head>\n    <meta http-equiv="Content-Security-Policy" content="${rules}" />${more}`);
   // Not everybody can open pub.dev, so the pages have the number of today. The content stays as it is.
   const numbers = new Map(await Promise.all(packages(content).map(async (name) => /** @type {[string, number | null]} */ ([name, await loads(name)]))));
+  /** For the page Visitors of the panel. */
+  const visitors = repo ? await counts(content, { before: origin && `${origin}/numbers.json` }) : null;
   const plain = ({ html, ...rules }) => guard(freshen(html, numbers), policy(rules));
   const put = async (name, text) => {
     const file = join(out, name);
@@ -76,7 +79,7 @@ export async function exportSite({ store = new Store(), dist = join(rootDir, 'di
     ...(linked ? [put('sitemap.xml', sitemap(content, base, changed))] : []),
     // The name git gives to this content. The admin panel looks here to see when a save is online.
     put('version.txt', createHash('sha1').update(`blob ${source.length}\0`).update(source).digest('hex')),
-    ...(repo ? [put('admin/index.html', guard(admin, policy({ connect: `https://api.github.com ${ANY_COUNTER}` }), `\n    <meta name="github" content="${esc(`${repo} ${branch}`)}" />`)), put('content.json', source), ...(counter ? [put('counter.json', counter)] : [])] : []),
+    ...(repo ? [put('admin/index.html', guard(admin, policy({ connect: `https://api.github.com ${ANY_COUNTER}` }), `\n    <meta name="github" content="${esc(`${repo} ${branch}`)}" />`)), put('content.json', source), ...(visitors ? [put('numbers.json', JSON.stringify(visitors))] : []), ...(counter ? [put('counter.json', counter)] : [])] : []),
   ]);
   return { pages: paths.length + Object.keys(PAPERS).length, linked, pdf: own || Boolean(pdf), picture: Boolean(picture) };
 }

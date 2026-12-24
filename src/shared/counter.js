@@ -11,6 +11,9 @@ export const GA_SCRIPT = 'https://www.googletagmanager.com';
 export const GA_CONNECT = 'https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com';
 export const GA_IMG = 'https://*.google-analytics.com https://*.googletagmanager.com';
 
+/** The panel shows the last 7, 30 or 90 days. */
+export const RANGES = [7, 30, 90];
+
 /** The same short name for every way to write an address. @param {string} url */
 export const shortUrl = (url) => {
   const { host, pathname, search } = new URL(url);
